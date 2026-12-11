@@ -1,0 +1,22 @@
+{
+  "name": "@dungeon/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Servidor autoritativo WebSocket de salas de mazmorra.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "tsx watch --conditions=source src/index.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@dungeon/shared": "0.1.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}
