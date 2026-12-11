@@ -9,6 +9,7 @@ import {
   getTile,
   isWall,
   opposite,
+  SKILLS,
   type Direction,
   type DungeonMap,
   type Entity,
@@ -24,6 +25,31 @@ import {
   skeletonTexture,
   textSprite,
 } from './sprites';
+import {
+  CELL_FEET,
+  isSheetLoaded,
+  poseCell,
+  preloadSheets,
+  sheetFor,
+  sheetTexture,
+  sheetWorldSize,
+  showCell,
+  type SheetDef,
+  type SheetPose,
+  type SheetView,
+} from './spriteSheets';
+
+/** Duraciones de las poses puntuales (ms). */
+const ATTACK_POSE_MS = 320;
+const CAST_POSE_MS = 420;
+const HURT_POSE_MS = 260;
+const STEP_POSE_MS = 280;
+const DYING_POSE_MS = 300;
+/** Los restos quedan en el suelo este tiempo y luego se desvanecen. */
+const CORPSE_MS = 8000;
+const CORPSE_FADE_MS = 1000;
+/** Producto escalar orientación·cámara a partir del cual se ve de frente / de espaldas. */
+const FACING_THRESHOLD = 0.6;
 
 export const TILE = 2;
 export const WALL_H = 2.4;
@@ -89,6 +115,15 @@ interface EntityVisual {
   lungeDir: THREE.Vector3;
   deathAt: number | null;
   windup: boolean;
+  /** Animación por hoja de sprites (null = sprite procedural estático). */
+  sheet: { def: SheetDef; base: THREE.Texture; tex: THREE.Texture } | null;
+  facing: Direction;
+  attackUntil: number;
+  castUntil: number;
+  blockUntil: number;
+  hurtUntil: number;
+  stepUntil: number;
+  stepCount: number;
 }
 
 interface Fx {
@@ -146,6 +181,7 @@ export class DungeonRenderer {
 
     this.materials = materials;
     this.scene.add(this.mapGroup);
+    preloadSheets();
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -515,15 +551,29 @@ export class DungeonRenderer {
     let v = this.entities.get(e.id);
     const target = new THREE.Vector3(worldX(e.x), 0, worldZ(e.y));
     if (!v) {
+      const def = sheetFor(e);
+      let sheet: EntityVisual['sheet'] = null;
+      if (def) {
+        const base = sheetTexture(def);
+        // Clon por entidad: comparte la imagen pero no el offset/repeat de la celda.
+        sheet = { def, base, tex: base.clone() };
+      }
       const material = new THREE.SpriteMaterial({
-        map: e.kind === 'ENEMY' ? this.skeletonTex : adventurerTexture(e.characterClass ?? 'WARRIOR'),
+        map: sheet ? sheet.tex : e.kind === 'ENEMY' ? this.skeletonTex : adventurerTexture(e.characterClass ?? 'WARRIOR'),
         transparent: true,
         alphaTest: 0.1,
       });
       const sprite = new THREE.Sprite(material);
-      sprite.scale.set(0.95, 1.9, 1);
-      sprite.position.y = 0.95;
-      sprite.center.set(0.5, 0.5);
+      if (sheet) {
+        const size = sheetWorldSize(sheet.def);
+        sprite.scale.set(size.w, size.h, 1);
+        sprite.center.set(0.5, CELL_FEET); // anclado a los pies
+        sprite.position.y = 0;
+      } else {
+        sprite.scale.set(0.95, 1.9, 1);
+        sprite.position.y = 0.95;
+        sprite.center.set(0.5, 0.5);
+      }
       const group = new THREE.Group();
       group.add(sprite);
       let hp: EntityVisual['hp'] = null;
@@ -548,13 +598,19 @@ export class DungeonRenderer {
         id: e.id, group, sprite, material, hp, alert,
         from: target.clone(), to: target.clone(), t0: now,
         flashUntil: 0, lungeUntil: 0, lungeDir: new THREE.Vector3(), deathAt: null, windup: false,
+        sheet, facing: e.facing,
+        attackUntil: 0, castUntil: 0, blockUntil: 0, hurtUntil: 0, stepUntil: 0, stepCount: 0,
       };
       this.entities.set(e.id, v);
     }
+    v.facing = e.facing;
     if (!v.to.equals(target)) {
       v.from.copy(v.group.position);
       v.to.copy(target);
       v.t0 = now;
+      // Cada casilla avanzada alterna el pie: paso A, paso B, paso A...
+      v.stepCount++;
+      v.stepUntil = now + STEP_POSE_MS;
       if (e.alive && v.deathAt !== null) v.deathAt = null; // reaparición
     }
     const windup = e.ai?.state === 'WINDUP';
@@ -563,6 +619,7 @@ export class DungeonRenderer {
       const fv = DIR_VECTORS[e.facing];
       v.lungeDir.set(fv.dx, 0, fv.dy);
       v.lungeUntil = now + 220;
+      v.attackUntil = now + ATTACK_POSE_MS;
     }
     v.windup = windup;
     v.hp?.set(e.hp / e.maxHp, windup);
@@ -582,6 +639,7 @@ export class DungeonRenderer {
         const v = this.entities.get(ev.targetId);
         if (v) {
           v.flashUntil = now + 140;
+          if (!ev.blocked) v.hurtUntil = now + HURT_POSE_MS;
           this.spawnFloatingText(`-${ev.amount}`, ev.blocked ? '#9ec5ff' : '#ff5a3a', v.group.position, now);
         }
         if (ev.cause === 'TRAP') {
@@ -595,6 +653,12 @@ export class DungeonRenderer {
         break;
       }
       case 'SKILL_USED': {
+        const caster = this.entities.get(ev.sourceId);
+        if (caster) {
+          if (ev.skill === 'STRIKE') caster.attackUntil = now + ATTACK_POSE_MS;
+          else if (ev.skill === 'BOLT') caster.castUntil = now + CAST_POSE_MS;
+          else if (ev.skill === 'BLOCK') caster.blockUntil = now + (SKILLS.BLOCK.durationMs ?? 0);
+        }
         if (ev.skill !== 'BOLT') break;
         const src = entities.get(ev.sourceId);
         if (!src) break;
@@ -769,6 +833,10 @@ export class DungeonRenderer {
       r = g = bl = 2.2;
     }
     v.material.color.setRGB(r, g, bl);
+    if (v.sheet) {
+      this.updateSheetFrame(v, v.sheet, now);
+      return;
+    }
     // Muerte: se hunde y desvanece.
     if (v.deathAt !== null) {
       const k = clamp01((now - v.deathAt) / 700);
@@ -784,5 +852,59 @@ export class DungeonRenderer {
       v.material.opacity = 1;
       if (v.hp) v.hp.sprite.visible = true;
     }
+  }
+
+  /** Elige la celda de la hoja según la orientación respecto a la cámara y la acción en curso. */
+  private updateSheetFrame(v: EntityVisual, sheet: NonNullable<EntityVisual['sheet']>, now: number): void {
+    // Hasta que llega la imagen no se dibuja (evita un rectángulo blanco). El clon
+    // comparte la fuente de la textura base, así que recibe la imagen a la vez.
+    v.sprite.visible = isSheetLoaded(sheet.base);
+
+    // Vista: orientación de la entidad frente a la dirección hacia la cámara.
+    const fv = DIR_VECTORS[v.facing];
+    const toCamX = this.camera.position.x - v.group.position.x;
+    const toCamZ = this.camera.position.z - v.group.position.z;
+    const len = Math.hypot(toCamX, toCamZ) || 1;
+    const towardCam = (fv.dx * toCamX + fv.dy * toCamZ) / len;
+    let view: SheetView = 'side';
+    if (towardCam > FACING_THRESHOLD) view = 'front';
+    else if (towardCam < -FACING_THRESHOLD) view = 'back';
+    // El perfil de la hoja mira a la derecha: se refleja si mira a la izquierda de la pantalla.
+    const yaw = this.camera.rotation.y;
+    const facesScreenRight = fv.dx * Math.cos(yaw) - fv.dy * Math.sin(yaw) > 0;
+    const flip = view === 'side' && !facesScreenRight;
+
+    const { actions } = sheet.def;
+    const action = (a: keyof typeof actions) => actions[a] ?? null;
+    let cell: readonly [number, number] | null = null;
+    let opacity = 1;
+
+    if (v.deathAt !== null) {
+      const t = now - v.deathAt;
+      cell = t < DYING_POSE_MS ? action('dying') ?? action('hurt') : action('dead');
+      opacity = 1 - clamp01((t - CORPSE_MS) / CORPSE_FADE_MS);
+      if (v.hp) v.hp.sprite.visible = false;
+      if (v.alert) v.alert.visible = false;
+    } else {
+      if (v.hp) v.hp.sprite.visible = true;
+      const front = view === 'front';
+      // Las acciones de la fila 3 están dibujadas de frente; desde otros ángulos
+      // se usa la pose direccional más parecida (ataque) o la de reposo.
+      if (now < v.hurtUntil && front) cell = action('hurt');
+      else if (v.windup) cell = front ? action('windup') : null;
+      else if (now < v.castUntil && front) cell = action('cast');
+      else if (now < v.blockUntil && front) cell = action('block');
+      let pose: SheetPose = 'idle';
+      if (v.windup || now < v.attackUntil || now < v.castUntil) pose = 'attack';
+      else if (now < v.stepUntil) pose = v.stepCount % 2 ? 'walkA' : 'walkB';
+      if (now < v.attackUntil) cell = null; // el golpe manda sobre bloqueo/lanzamiento
+      if (!cell) cell = poseCell(view, pose);
+    }
+
+    if (!cell) cell = poseCell(view, 'idle');
+    // Solo las poses de perfil se reflejan; las acciones van siempre de frente.
+    showCell(sheet.tex, cell[0], cell[1], flip && cell[0] === poseCell('side', 'idle')[0]);
+    v.material.opacity = opacity;
+    v.group.visible = opacity > 0;
   }
 }

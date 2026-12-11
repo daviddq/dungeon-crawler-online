@@ -121,6 +121,21 @@ La piedra (paredes, suelo y techo) se genera por código al cargar la página, s
   - **Alta:** 1024 px, geometría subdividida y desplazamiento.
   - **Baja:** 512 px, solo mapa de normales. Para GPUs modestas.
 
+#### Personajes y enemigos
+
+Los personajes son billboards animados a partir de hojas de sprites pintadas (`packages/client/public/sprites/*.webp`). Cada hoja es un atlas de 4×4 celdas de 512×768:
+
+| Fila | Contenido |
+| --- | --- |
+| 0 · 1 · 2 | Vista de frente, de perfil (mirando a la derecha; la izquierda se refleja) y de espaldas: reposo · paso A · paso B · ataque |
+| 3 | Acciones de frente. Esqueleto: preparar golpe · recibir golpe · desmoronarse · muerto. Clases: bloquear · lanzar habilidad · recibir golpe · caído |
+
+Hay hojas para el esqueleto, el guerrero, el mago y la exploradora. El clérigo usa todavía el sprite procedural (le falta la tira de acciones).
+
+El cliente elige la vista comparando hacia dónde mira la entidad con la dirección a la cámara, y la pose según los eventos (`WINDUP`, `SKILL_USED`, `DAMAGE`, muerte) y el movimiento por casillas. La disposición de cada hoja está en `src/render/spriteSheets.ts`; las entidades sin hoja usan el sprite procedural.
+
+Las hojas se montan con `python tools/sprites/build_sheets.py` (Pillow + NumPy + SciPy) a partir de 4 tiras 16:9 por personaje sobre fondo magenta, guardadas en `art/raw/` (no versionado). El script recorta el fondo, separa las figuras, iguala escala y línea de pies, y genera el atlas y una vista previa en `art/preview/`.
+
 ### Cómo superar la Cripta de Pruebas
 
 1. Gira hacia el oeste en la sala inicial y acciona la **palanca** (abre la puerta del este).
