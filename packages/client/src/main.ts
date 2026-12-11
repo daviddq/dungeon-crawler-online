@@ -1,4 +1,3 @@
-import './style.css';
 import { CLASSES, type CharacterClass } from '@dungeon/shared';
 import type { GameConnection, GameMode } from './net/connection';
 import { OfflineConnection } from './net/offline';
