@@ -32,3 +32,6 @@ Thumbs.db
 # Vite
 .vite/
 packages/client/.vite/
+
+# Arte fuente de sprites (tiras originales y vistas previas; ver tools/sprites)
+art/

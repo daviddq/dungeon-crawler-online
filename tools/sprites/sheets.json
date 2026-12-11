@@ -1,0 +1,97 @@
+{
+  "cell": [
+    512,
+    768
+  ],
+  "feetY": 0.97,
+  "standHeight": 0.74,
+  "characters": {
+    "skeleton": {
+      "rows": [
+        {
+          "src": "skeleton_front.jpg",
+          "ref": 0
+        },
+        {
+          "src": "skeleton_side.jpg",
+          "ref": 0
+        },
+        {
+          "src": "skeleton_back.jpg",
+          "ref": 0,
+          "flip": [
+            0
+          ]
+        },
+        {
+          "src": "skeleton_actions.jpg",
+          "ref": 1,
+          "refHeight": 0.92
+        }
+      ]
+    },
+    "warrior": {
+      "rows": [
+        {
+          "src": "warrior_front.jpg",
+          "ref": 0
+        },
+        {
+          "src": "warrior_side.jpg",
+          "ref": 0
+        },
+        {
+          "src": "warrior_back.jpg",
+          "ref": 0
+        },
+        {
+          "src": "warrior_actions.jpg",
+          "ref": 2,
+          "refHeight": 0.95
+        }
+      ]
+    },
+    "mage": {
+      "rows": [
+        {
+          "src": "mage_front.jpg",
+          "ref": 0
+        },
+        {
+          "src": "mage_side.jpg",
+          "ref": 0
+        },
+        {
+          "src": "mage_back.jpg",
+          "ref": 0
+        },
+        {
+          "src": "mage_actions.jpg",
+          "ref": 2,
+          "refHeight": 0.95
+        }
+      ]
+    },
+    "ranger": {
+      "rows": [
+        {
+          "src": "ranger_front.jpg",
+          "ref": 0
+        },
+        {
+          "src": "ranger_side.jpg",
+          "ref": 0
+        },
+        {
+          "src": "ranger_back.jpg",
+          "ref": 0
+        },
+        {
+          "src": "ranger_actions.jpg",
+          "ref": 2,
+          "refHeight": 0.95
+        }
+      ]
+    }
+  }
+}
