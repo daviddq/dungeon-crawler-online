@@ -1,0 +1,23 @@
+{
+  "name": "@dungeon/client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cliente 3D (Vite + Three.js + Tailwind).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@dungeon/shared": "0.1.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/three": "^0.187.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.2"
+  }
+}

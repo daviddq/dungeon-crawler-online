@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dungeon Crawler Online</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕯️</text></svg>" />
+  </head>
+  <body class="bg-black text-stone-200 overflow-hidden select-none font-medieval">
+    <canvas id="scene" class="fixed inset-0 h-full w-full block"></canvas>
+
+    <!-- ===================== HUD ===================== -->
+    <div id="hud" class="pointer-events-none fixed inset-0 hidden">
+      <!-- Viñeta de daño -->
+      <div id="vignette" class="absolute inset-0 opacity-0 transition-opacity duration-300"></div>
+      <!-- Tajo de ataque -->
+      <div id="slash" class="absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 opacity-0"></div>
+
+      <!-- Arriba izquierda: minimapa -->
+      <div class="panel absolute left-4 top-4 p-2">
+        <div class="mb-1 flex items-center justify-between gap-3 px-1 text-xs uppercase tracking-widest text-amber-200/80">
+          <span id="dungeon-name">Mazmorra</span>
+          <span id="compass" class="font-bold text-amber-300">N</span>
+        </div>
+        <canvas id="minimap" width="192" height="192" class="block rounded-sm"></canvas>
+        <div class="mt-1 flex items-center justify-between px-1 text-[11px] text-stone-400">
+          <span id="coords">x 0 · y 0</span>
+          <span id="mode-badge" class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"></span>
+        </div>
+      </div>
+
+      <!-- Arriba centro: pista de interacción / objetivo -->
+      <div class="absolute left-1/2 top-4 -translate-x-1/2 text-center">
+        <div id="target-frame" class="panel hidden min-w-56 px-3 py-1.5">
+          <div class="flex items-center justify-between gap-3 text-sm">
+            <span id="target-name" class="font-bold text-red-300">Enemigo</span>
+            <span id="target-hp-text" class="text-xs text-stone-400"></span>
+          </div>
+          <div class="mt-1 h-2 overflow-hidden rounded-sm bg-black/70">
+            <div id="target-hp" class="h-full bg-gradient-to-r from-red-800 to-red-500 transition-[width] duration-200"></div>
+          </div>
+          <div id="target-windup" class="mt-1 hidden text-xs font-bold tracking-wider text-orange-400">¡PREPARA UN GOLPE!</div>
+        </div>
+        <div id="hint" class="mt-2 text-sm text-amber-100/90 drop-shadow"></div>
+      </div>
+
+      <!-- Arriba derecha: grupo -->
+      <div id="party" class="absolute right-4 top-4 flex w-64 flex-col gap-2"></div>
+
+      <!-- Abajo izquierda: log de combate + chat -->
+      <div class="panel pointer-events-auto absolute bottom-4 left-4 flex w-[26rem] max-w-[38vw] flex-col p-2">
+        <div class="mb-1 flex gap-3 px-1 text-[11px] uppercase tracking-widest text-amber-200/70">
+          <span>Registro</span><span class="text-stone-500">Intro: chatear</span>
+        </div>
+        <div id="log" class="log h-44 space-y-0.5 overflow-y-auto pr-1 text-[13px] leading-snug"></div>
+        <input
+          id="chat-input"
+          maxlength="140"
+          placeholder="Pulsa Intro para hablar…"
+          class="mt-2 w-full rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1 text-sm text-stone-100 placeholder-stone-500 outline-none focus:border-amber-500"
+        />
+      </div>
+
+      <!-- Abajo centro: controles + habilidades -->
+      <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-end gap-4">
+        <div id="dpad" class="panel pointer-events-auto grid grid-cols-3 gap-1 p-2"></div>
+        <div class="panel pointer-events-auto p-2">
+          <div id="gcd-bar" class="mb-2 h-1 overflow-hidden rounded bg-black/60"><div class="h-full w-0 bg-amber-400/80"></div></div>
+          <div id="skills" class="flex gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Abajo derecha: estado de puzles -->
+      <div id="puzzle" class="panel absolute bottom-4 right-4 w-64 p-3 text-sm"></div>
+
+      <!-- Muerte / victoria -->
+      <div id="death-overlay" class="absolute inset-0 hidden items-center justify-center bg-red-950/50">
+        <div class="text-center">
+          <div class="text-5xl font-bold tracking-widest text-red-300 drop-shadow-lg">HAS CAÍDO</div>
+          <div id="respawn-timer" class="mt-3 text-lg text-stone-300">Reapareciendo…</div>
+        </div>
+      </div>
+      <div id="victory" class="absolute left-1/2 top-1/3 hidden -translate-x-1/2 text-center">
+        <div class="text-4xl font-bold tracking-widest text-amber-300 drop-shadow-lg">¡MAZMORRA SUPERADA!</div>
+        <div class="mt-2 text-stone-300">En el juego final, esto valida la mazmorra para publicarla.</div>
+      </div>
+    </div>
+
+    <!-- ===================== Pantalla inicial ===================== -->
+    <div id="start-screen" class="fixed inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#2a1a0e_0%,#000_70%)]">
+      <div class="panel w-[30rem] max-w-[92vw] p-6">
+        <h1 class="text-center text-3xl font-bold tracking-[0.2em] text-amber-300">DUNGEON CRAWLER</h1>
+        <p class="mb-5 mt-1 text-center text-xs uppercase tracking-[0.35em] text-stone-400">prototipo · fases 1 y 2</p>
+
+        <label class="mb-1 block text-xs uppercase tracking-widest text-amber-200/80" for="player-name">Nombre</label>
+        <input id="player-name" maxlength="20" class="mb-4 w-full rounded-sm border border-amber-900/60 bg-black/60 px-3 py-2 text-stone-100 outline-none focus:border-amber-500" />
+
+        <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Clase</div>
+        <div id="class-picker" class="mb-4 grid grid-cols-4 gap-2"></div>
+
+        <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Modo</div>
+        <div id="mode-picker" class="mb-2 grid grid-cols-2 gap-2"></div>
+        <input id="server-url" class="mb-4 hidden w-full rounded-sm border border-amber-900/60 bg-black/60 px-3 py-1.5 text-sm text-stone-100 outline-none focus:border-amber-500" />
+
+        <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Controles</div>
+        <div id="scheme-picker" class="mb-4 grid grid-cols-2 gap-2"></div>
+
+        <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Gráficos</div>
+        <div id="quality-picker" class="mb-4 grid grid-cols-2 gap-2"></div>
+
+        <button id="start-btn" class="w-full rounded-sm border border-amber-600 bg-gradient-to-b from-amber-700 to-amber-900 py-2.5 font-bold tracking-widest text-amber-50 shadow-lg hover:from-amber-600 hover:to-amber-800">
+          ENTRAR EN LA MAZMORRA
+        </button>
+        <div id="start-status" class="mt-3 min-h-5 text-center text-sm text-red-300"></div>
+        <div id="controls-hint" class="mt-3 text-center text-[11px] leading-relaxed text-stone-500"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

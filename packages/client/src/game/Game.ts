@@ -1,0 +1,297 @@
+// Orquestador del cliente: une transporte (offline/online), renderer, HUD e input.
+import {
+  canUseSkill,
+  getTile,
+  opposite,
+  parseDungeon,
+  relativeToAbsolute,
+  SKILLS,
+  step,
+  type DungeonMap,
+  type DungeonMapData,
+  type Entity,
+  type GameEvent,
+  type GameSnapshot,
+  type PlayerCommand,
+} from '@dungeon/shared';
+import type { ConnectionStatus, GameConnection, JoinRequest } from '../net/connection';
+import { DungeonRenderer } from '../render/DungeonRenderer';
+import type { DungeonMaterials } from '../render/textures';
+import { Hud, type PartyMember } from '../hud/Hud';
+import { Minimap } from '../hud/Minimap';
+import { Input } from './Input';
+import { MockParty } from './MockParty';
+import { controlsSummary, saveKeyScheme, type KeyScheme } from './controls';
+
+export class Game {
+  private readonly renderer: DungeonRenderer;
+  private readonly hud: Hud;
+  private readonly minimap: Minimap;
+  private readonly input: Input;
+  private readonly mockParty: MockParty | null;
+  private map: DungeonMap | null = null;
+  private snapshot: GameSnapshot | null = null;
+  private entityIndex = new Map<string, Entity>();
+  private myId: string | null = null;
+  private lastPose = '';
+  private lastFrame = performance.now();
+  private lastMoveDir: PlayerCommand | null = null;
+  private wasCleared = false;
+  private running = false;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly connection: GameConnection,
+    private readonly join: JoinRequest,
+    private readonly onStatus: (status: ConnectionStatus, detail?: string) => void,
+    private keyScheme: KeyScheme,
+    materials: DungeonMaterials,
+  ) {
+    this.renderer = new DungeonRenderer(canvas, materials);
+    this.minimap = new Minimap(document.getElementById('minimap') as HTMLCanvasElement);
+    this.hud = new Hud({
+      onCommand: (cmd) => (cmd.type === 'MOVE' || cmd.type === 'TURN' ? this.input.queue(cmd) : this.sendAction(cmd)),
+      onChat: (text) => this.connection.send({ type: 'CHAT', text }),
+      onToggleKeyScheme: () => this.setKeyScheme(this.keyScheme === 'TURN_AD' ? 'TURN_QE' : 'TURN_AD'),
+    });
+    this.input = new Input(
+      {
+        isTyping: () => this.hud.isTyping(),
+        focusChat: () => this.hud.focusChat(),
+        sendMovement: (cmd) => this.sendMovement(cmd),
+        sendAction: (cmd) => this.sendAction(cmd),
+      },
+      canvas,
+      keyScheme,
+    );
+    this.mockParty = connection.mode === 'offline' ? new MockParty() : null;
+  }
+
+  start(): void {
+    this.connection.connect(this.join, {
+      onWelcome: (playerId, mapData, snapshot) => this.onWelcome(playerId, mapData, snapshot),
+      onState: (snapshot) => this.onState(snapshot),
+      onEvents: (events) => events.forEach((e) => this.onEvent(e)),
+      onStatus: (status, detail) => {
+        this.onStatus(status, detail);
+        if (status === 'disconnected' && this.running) this.hud.addLog('Conexión con el servidor perdida.', 'warn');
+      },
+    });
+  }
+
+  private onWelcome(playerId: string, mapData: DungeonMapData, snapshot: GameSnapshot): void {
+    this.myId = playerId;
+    this.map = parseDungeon(mapData);
+    this.renderer.setLocalPlayer(playerId);
+    this.renderer.buildMap(this.map);
+    this.minimap.setMap(this.map);
+    this.hud.show(this.connection.mode, this.map.name, this.join.characterClass, this.keyScheme);
+    this.hud.addLog(`Bienvenido a ${this.map.name}. Busca la palanca para abrir la puerta.`, 'system');
+    this.hud.addLog(`${controlsSummary(this.keyScheme)} · F interactuar · 1-4 habilidades.`, 'system');
+    this.onState(snapshot);
+    const me = this.entityIndex.get(playerId);
+    if (me) this.renderer.setPlayerPose(me.x, me.y, me.facing, performance.now(), true);
+    if (!this.running) {
+      this.running = true;
+      requestAnimationFrame((t) => this.frame(t));
+    }
+  }
+
+  private onState(snapshot: GameSnapshot): void {
+    this.snapshot = snapshot;
+    this.entityIndex = new Map(snapshot.entities.map((e) => [e.id, e]));
+    if (this.map) {
+      for (const [id, open] of Object.entries(snapshot.doors)) {
+        const d = this.map.doors.get(id);
+        if (d) d.isOpen = open;
+      }
+    }
+    const now = performance.now();
+    this.renderer.syncSnapshot(snapshot, now);
+    const me = this.me();
+    if (me) {
+      const pose = `${me.x},${me.y},${me.facing},${me.alive}`;
+      if (pose !== this.lastPose) {
+        const teleported = this.lastPose !== '' && !me.alive;
+        this.renderer.setPlayerPose(me.x, me.y, me.facing, now, teleported);
+        this.minimap.reveal(me);
+        this.lastPose = pose;
+      }
+      if (snapshot.clearedBy.includes(me.id) && !this.wasCleared) {
+        this.wasCleared = true;
+        this.hud.showVictory();
+      }
+    }
+  }
+
+  setKeyScheme(scheme: KeyScheme): void {
+    this.keyScheme = scheme;
+    saveKeyScheme(scheme);
+    this.input.setScheme(scheme);
+    this.hud.setKeyScheme(scheme);
+    this.hud.addLog(`Controles: ${controlsSummary(scheme)}.`, 'system');
+  }
+
+  private me(): Entity | undefined {
+    return this.myId ? this.entityIndex.get(this.myId) : undefined;
+  }
+
+  private nameOf(id: string | undefined): string {
+    if (!id) return '???';
+    return this.entityIndex.get(id)?.name ?? 'alguien';
+  }
+
+  // ------------------------------------------------------------ comandos
+  private sendMovement(cmd: PlayerCommand): void {
+    const me = this.me();
+    if (!me?.alive) return;
+    this.lastMoveDir = cmd;
+    this.connection.send(cmd);
+  }
+
+  private sendAction(cmd: PlayerCommand): void {
+    const me = this.me();
+    if (!me) return;
+    if (cmd.type === 'SKILL') {
+      const check = canUseSkill(me, cmd.skill, this.connection.serverNow());
+      if (!check.ok) {
+        // El servidor también lo rechazaría: evitamos tráfico inútil.
+        this.hud.denySkill(cmd.skill);
+        return;
+      }
+    }
+    this.connection.send(cmd);
+  }
+
+  // ------------------------------------------------------------ eventos
+  private onEvent(ev: GameEvent): void {
+    const myId = this.myId;
+    const now = performance.now();
+    this.renderer.handleEvent(ev, now, this.entityIndex);
+    switch (ev.type) {
+      case 'LOG':
+        if (!ev.onlyFor || ev.onlyFor === myId) this.hud.addLog(ev.text, ev.tone);
+        break;
+      case 'CHAT':
+        this.hud.addLog(`[${ev.name}] ${ev.text}`, 'chat');
+        break;
+      case 'DAMAGE': {
+        const target = this.nameOf(ev.targetId);
+        const blocked = ev.blocked ? ' (bloqueado)' : '';
+        if (ev.targetId === myId) {
+          this.hud.flashDamage(ev.blocked);
+          this.hud.portraitHit(ev.targetId);
+          if (ev.cause === 'TRAP') this.hud.addLog(`Las púas te hieren: −${ev.amount} PV.`, 'warn');
+          else this.hud.addLog(`${this.nameOf(ev.sourceId)} te golpea: −${ev.amount} PV${blocked}.`, 'warn');
+        } else if (ev.sourceId === myId) {
+          this.hud.addLog(`Golpeas a ${target}: ${ev.amount} de daño.`, 'combat');
+        } else if (ev.sourceId) {
+          this.hud.addLog(`${this.nameOf(ev.sourceId)} golpea a ${target}: ${ev.amount}${blocked}.`, 'combat');
+          this.hud.portraitHit(ev.targetId);
+        }
+        break;
+      }
+      case 'HEAL':
+        if (ev.targetId === myId) this.hud.addLog(`Bebes una poción: +${ev.amount} PV.`, 'success');
+        break;
+      case 'SKILL_USED':
+        if (ev.sourceId !== myId) break;
+        if (ev.skill === 'STRIKE') this.hud.swing();
+        if (ev.skill === 'BLOCK') {
+          this.hud.addLog('Alzas el escudo.', 'info');
+          this.hud.flashDamage(true);
+        }
+        if (ev.skill === 'BOLT' && !ev.targetId) this.hud.addLog(`Tu ${SKILLS.BOLT.name.toLowerCase()} se pierde en la oscuridad.`, 'info');
+        break;
+      case 'WINDUP': {
+        const me = this.me();
+        if (me && ev.x === me.x && ev.y === me.y) {
+          this.hud.addLog(`¡${this.nameOf(ev.sourceId)} alza su arma! ¡Apártate o bloquea!`, 'warn');
+        }
+        break;
+      }
+      case 'MISS':
+        if (ev.sourceId === myId) this.hud.addLog('Golpeas el aire.', 'info');
+        else if (this.entityIndex.get(ev.sourceId)?.kind === 'ENEMY') {
+          const me = this.me();
+          if (me && Math.abs(me.x - ev.x) + Math.abs(me.y - ev.y) <= 1) {
+            this.hud.addLog(`¡Esquivas! ${this.nameOf(ev.sourceId)} golpea el aire.`, 'success');
+          }
+        }
+        break;
+      case 'BUMP':
+        if (ev.entityId === myId && (ev.reason === 'WALL' || ev.reason === 'DOOR_CLOSED' || ev.reason === 'OCCUPIED' || ev.reason === 'PIT')) {
+          const me = this.me();
+          const cmd = this.lastMoveDir;
+          if (me && cmd?.type === 'MOVE') this.renderer.bump(relativeToAbsolute(me.facing, cmd.dir), now);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------ frame
+  private interactionHint(me: Entity): { hint: string; target: Entity | null } {
+    const map = this.map;
+    if (!map) return { hint: '', target: null };
+    const front = step(me.x, me.y, me.facing);
+    let target: Entity | null = null;
+    for (const e of this.entityIndex.values()) {
+      if (e.kind === 'ENEMY' && e.alive && e.x === front.x && e.y === front.y) target = e;
+    }
+    if (target) return { hint: '', target };
+    // Enemigo visible en línea recta
+    for (let i = 2; i <= 5 && !target; i++) {
+      const p = step(me.x, me.y, me.facing, i);
+      const t = getTile(map, p.x, p.y);
+      if (!t || t.type === 'WALL' || (t.door && !t.door.isOpen)) break;
+      for (const e of this.entityIndex.values()) {
+        if (e.kind === 'ENEMY' && e.alive && e.x === p.x && e.y === p.y) target = e;
+      }
+    }
+    const tile = getTile(map, front.x, front.y);
+    if (tile?.wall?.leverId && tile.wall.leverFace === opposite(me.facing)) return { hint: '[F] Accionar palanca', target };
+    if (tile?.door && !tile.door.isOpen) {
+      const locked = tile.door.lockedBy && tile.door.lockedBy.length > 0;
+      return { hint: locked ? (tile.door.kind === 'PORTCULLIS' ? 'Una reja cerrada por un mecanismo' : 'Puerta sin picaporte') : '[F] Abrir puerta', target };
+    }
+    return { hint: '', target };
+  }
+
+  private party(me: Entity, now: number): PartyMember[] {
+    const real: PartyMember[] = [...this.entityIndex.values()]
+      .filter((e) => e.kind === 'PLAYER')
+      .sort((a, b) => (a.id === me.id ? -1 : b.id === me.id ? 1 : a.name.localeCompare(b.name)))
+      .map((e) => ({
+        id: e.id,
+        name: e.name,
+        characterClass: e.characterClass ?? 'WARRIOR',
+        hp: e.hp,
+        maxHp: e.maxHp,
+        alive: e.alive,
+        blocking: now < e.blockUntil,
+        isMe: e.id === me.id,
+        simulated: false,
+      }));
+    if (this.mockParty) real.push(...this.mockParty.members(performance.now(), 4 - real.length));
+    return real;
+  }
+
+  private frame(t: number): void {
+    const dt = Math.min(0.1, (t - this.lastFrame) / 1000);
+    this.lastFrame = t;
+    this.input.update(t);
+    const me = this.me();
+    const snapshot = this.snapshot;
+    if (me && snapshot && this.map && this.myId) {
+      const simNow = this.connection.serverNow();
+      const { hint, target } = this.interactionHint(me);
+      this.hud.update({ me, snapshot, map: this.map, now: simNow, party: this.party(me, simNow), hint, target });
+      this.minimap.draw(snapshot, this.myId, t);
+    }
+    this.renderer.render(t, dt);
+    requestAnimationFrame((n) => this.frame(n));
+  }
+}
+
