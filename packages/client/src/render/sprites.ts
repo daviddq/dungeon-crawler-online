@@ -1,0 +1,240 @@
+// Sprites 2D dibujados proceduralmente en canvas (billboards).
+import * as THREE from 'three';
+import type { CharacterClass } from '@dungeon/shared';
+
+function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext('2d') as CanvasRenderingContext2D];
+}
+
+function tex(c: HTMLCanvasElement): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Esqueleto con espada oxidada (256x512). */
+export function skeletonTexture(): THREE.CanvasTexture {
+  const [c, g] = canvas(256, 512);
+  const bone = '#ddd3b8';
+  const boneDark = '#8f846b';
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const stroke = (w: number, color: string, pts: [number, number][]) => {
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i === 0 ? g.moveTo(x, y) : g.lineTo(x, y)));
+    g.stroke();
+  };
+  const boneLine = (w: number, pts: [number, number][]) => {
+    stroke(w + 4, '#2a241a', pts);
+    stroke(w, bone, pts);
+    stroke(Math.max(1, w * 0.3), '#fffbe9', pts.map(([x, y]) => [x - w * 0.18, y - 1]));
+  };
+  // Piernas
+  boneLine(11, [[108, 300], [100, 395], [104, 490]]);
+  boneLine(11, [[148, 300], [158, 395], [154, 490]]);
+  boneLine(9, [[104, 490], [84, 500]]);
+  boneLine(9, [[154, 490], [176, 500]]);
+  // Pelvis
+  g.fillStyle = bone;
+  g.strokeStyle = '#2a241a';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.ellipse(128, 292, 34, 18, 0, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  // Columna
+  boneLine(9, [[128, 282], [126, 150]]);
+  // Costillas
+  for (let i = 0; i < 5; i++) {
+    const y = 160 + i * 20;
+    const w = 46 - i * 4;
+    g.strokeStyle = '#2a241a';
+    g.lineWidth = 9;
+    g.beginPath();
+    g.ellipse(127, y + 4, w, 12, 0, Math.PI * 0.05, Math.PI * 0.95);
+    g.stroke();
+    g.strokeStyle = bone;
+    g.lineWidth = 5;
+    g.stroke();
+  }
+  // Clavículas y brazos (el derecho sostiene la espada)
+  boneLine(9, [[82, 150], [174, 150]]);
+  boneLine(9, [[82, 152], [66, 225], [72, 290]]);
+  boneLine(9, [[174, 152], [196, 215], [214, 250]]);
+  // Espada oxidada
+  stroke(14, '#2a241a', [[214, 250], [236, 70]]);
+  stroke(9, '#7d6a55', [[214, 250], [236, 70]]);
+  stroke(3, '#b59c7a', [[212, 248], [233, 72]]);
+  stroke(10, '#3a2a1a', [[196, 262], [234, 240]]);
+  // Cráneo
+  const grd = g.createRadialGradient(118, 80, 8, 128, 96, 60);
+  grd.addColorStop(0, '#fffbe9');
+  grd.addColorStop(1, boneDark);
+  g.fillStyle = grd;
+  g.strokeStyle = '#2a241a';
+  g.lineWidth = 5;
+  g.beginPath();
+  g.ellipse(128, 92, 42, 48, 0, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  // Mandíbula
+  g.beginPath();
+  g.roundRect(104, 120, 48, 28, 8);
+  g.fill();
+  g.stroke();
+  g.strokeStyle = '#2a241a';
+  g.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    g.beginPath();
+    g.moveTo(108 + i * 8, 124);
+    g.lineTo(108 + i * 8, 142);
+    g.stroke();
+  }
+  // Cuencas con brillo
+  for (const ex of [110, 146]) {
+    g.fillStyle = '#0b0705';
+    g.beginPath();
+    g.ellipse(ex, 92, 12, 14, 0, 0, Math.PI * 2);
+    g.fill();
+    const eye = g.createRadialGradient(ex, 94, 0, ex, 94, 9);
+    eye.addColorStop(0, '#ffe2a0');
+    eye.addColorStop(0.4, '#ff5a1a');
+    eye.addColorStop(1, 'rgba(255,60,0,0)');
+    g.fillStyle = eye;
+    g.beginPath();
+    g.arc(ex, 94, 9, 0, Math.PI * 2);
+    g.fill();
+  }
+  // Nariz
+  g.fillStyle = '#0b0705';
+  g.beginPath();
+  g.moveTo(128, 104);
+  g.lineTo(121, 116);
+  g.lineTo(135, 116);
+  g.fill();
+  return tex(c);
+}
+
+const CLASS_COLORS: Record<CharacterClass, string> = {
+  WARRIOR: '#9c2f2f',
+  MAGE: '#3a4fb0',
+  RANGER: '#2f7a3a',
+  CLERIC: '#c9b26a',
+};
+
+/** Aventurero encapuchado (otros jugadores en modo online). */
+export function adventurerTexture(cls: CharacterClass): THREE.CanvasTexture {
+  const [c, g] = canvas(256, 512);
+  const color = CLASS_COLORS[cls];
+  // Capa
+  const cloak = g.createLinearGradient(0, 100, 0, 500);
+  cloak.addColorStop(0, color);
+  cloak.addColorStop(1, '#120c08');
+  g.fillStyle = cloak;
+  g.strokeStyle = '#100a06';
+  g.lineWidth = 5;
+  g.beginPath();
+  g.moveTo(128, 40);
+  g.bezierCurveTo(70, 50, 64, 130, 74, 170);
+  g.lineTo(44, 495);
+  g.lineTo(212, 495);
+  g.lineTo(182, 170);
+  g.bezierCurveTo(192, 130, 186, 50, 128, 40);
+  g.fill();
+  g.stroke();
+  // Rostro en sombra
+  g.fillStyle = '#0d0907';
+  g.beginPath();
+  g.ellipse(128, 120, 30, 38, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#e8c07a';
+  g.beginPath();
+  g.arc(117, 120, 3.5, 0, Math.PI * 2);
+  g.arc(139, 120, 3.5, 0, Math.PI * 2);
+  g.fill();
+  // Cinturón
+  g.fillStyle = '#3b2412';
+  g.fillRect(70, 290, 116, 14);
+  g.fillStyle = '#c9a24a';
+  g.fillRect(120, 288, 16, 18);
+  return tex(c);
+}
+
+/** Destello radial aditivo (llamas, proyectiles, runas). */
+export function glowTexture(inner = '#fff6d0', outer = 'rgba(255,120,20,0)'): THREE.CanvasTexture {
+  const [c, g] = canvas(128, 128);
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, inner);
+  grd.addColorStop(0.25, inner);
+  grd.addColorStop(1, outer);
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  return tex(c);
+}
+
+/** Llama con forma de gota. */
+export function flameTexture(): THREE.CanvasTexture {
+  const [c, g] = canvas(64, 128);
+  const grd = g.createRadialGradient(32, 92, 2, 32, 80, 60);
+  grd.addColorStop(0, 'rgba(255,255,220,1)');
+  grd.addColorStop(0.25, 'rgba(255,200,80,0.95)');
+  grd.addColorStop(0.6, 'rgba(255,90,10,0.6)');
+  grd.addColorStop(1, 'rgba(120,20,0,0)');
+  g.fillStyle = grd;
+  g.beginPath();
+  g.moveTo(32, 4);
+  g.bezierCurveTo(48, 40, 62, 70, 56, 96);
+  g.bezierCurveTo(50, 122, 14, 122, 8, 96);
+  g.bezierCurveTo(2, 70, 16, 40, 32, 4);
+  g.fill();
+  return tex(c);
+}
+
+/** Barra de vida flotante; devuelve una función para redibujarla. */
+export function createHealthBar(): { sprite: THREE.Sprite; set(fraction: number, windup: boolean): void } {
+  const [c, g] = canvas(128, 20);
+  const texture = tex(c);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: true, transparent: true, fog: false }));
+  sprite.scale.set(0.7, 0.1, 1);
+  let last = -1;
+  let lastWindup = false;
+  const set = (fraction: number, windup: boolean) => {
+    const f = Math.max(0, Math.min(1, fraction));
+    if (Math.abs(f - last) < 0.002 && windup === lastWindup) return;
+    last = f;
+    lastWindup = windup;
+    g.clearRect(0, 0, 128, 20);
+    g.fillStyle = 'rgba(0,0,0,0.75)';
+    g.fillRect(0, 0, 128, 20);
+    g.fillStyle = windup ? '#ff8a1a' : f > 0.5 ? '#c0392b' : '#e74c3c';
+    g.fillRect(3, 3, 122 * f, 14);
+    g.strokeStyle = windup ? '#ffd27a' : '#5a1a10';
+    g.lineWidth = 2;
+    g.strokeRect(1, 1, 126, 18);
+    texture.needsUpdate = true;
+  };
+  set(1, false);
+  return { sprite, set };
+}
+
+/** Texto flotante (números de daño, avisos). */
+export function textSprite(text: string, color: string, size = 64): THREE.Sprite {
+  const [c, g] = canvas(256, 96);
+  g.font = `bold ${size}px Georgia, serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineWidth = 8;
+  g.strokeStyle = 'rgba(0,0,0,0.85)';
+  g.strokeText(text, 128, 48);
+  g.fillStyle = color;
+  g.fillText(text, 128, 48);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(c), transparent: true, depthTest: false, fog: false }));
+  sprite.scale.set(0.9, 0.34, 1);
+  sprite.renderOrder = 10;
+  return sprite;
+}

@@ -1,0 +1,788 @@
+// Renderizado 3D de la mazmorra: geometría procedural, antorchas con luz
+// dinámica y sombras, mecanismos animados y entidades como billboards.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {
+  DIR_VECTORS,
+  DIRECTIONS,
+  dirIndex,
+  getTile,
+  isWall,
+  opposite,
+  type Direction,
+  type DungeonMap,
+  type Entity,
+  type GameEvent,
+  type GameSnapshot,
+} from '@dungeon/shared';
+import type { DungeonMaterials } from './textures';
+import {
+  adventurerTexture,
+  createHealthBar,
+  flameTexture,
+  glowTexture,
+  skeletonTexture,
+  textSprite,
+} from './sprites';
+
+export const TILE = 2;
+export const WALL_H = 2.4;
+const EYE_HEIGHT = 1.12;
+const CAM_BACK = 0.55;
+const PIT_DEPTH = 5;
+/** Duración de la interpolación de movimiento / giro (ms). */
+export const MOVE_LERP_MS = 150;
+
+const worldX = (x: number) => x * TILE;
+const worldZ = (y: number) => y * TILE;
+/** Yaw para que el +Z local apunte en `dir` (normal de una cara). */
+const normalYaw = (dir: Direction) => ({ N: Math.PI, E: Math.PI / 2, S: 0, W: -Math.PI / 2 })[dir];
+/** Yaw de cámara mirando hacia `dir` (la cámara mira a -Z). */
+const cameraYaw = (dir: Direction) => -dirIndex(dir) * (Math.PI / 2);
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+
+interface Torch {
+  light: THREE.PointLight;
+  worldPos: THREE.Vector3;
+  flame: THREE.Sprite;
+  glow: THREE.Sprite;
+  seed: number;
+  base: number;
+}
+
+interface Mechanism {
+  pos: THREE.Vector3;
+  open: number;
+  target: number;
+  object: THREE.Object3D;
+  lift: number;
+}
+
+interface LeverVisual {
+  pos: THREE.Vector3;
+  pivot: THREE.Object3D;
+  angle: number;
+  target: number;
+}
+
+interface PlateVisual {
+  pos: THREE.Vector3;
+  mesh: THREE.Mesh;
+  material: THREE.MeshStandardMaterial;
+  pressed: number;
+  target: number;
+}
+
+interface EntityVisual {
+  id: string;
+  group: THREE.Group;
+  sprite: THREE.Sprite;
+  material: THREE.SpriteMaterial;
+  hp: ReturnType<typeof createHealthBar> | null;
+  alert: THREE.Sprite | null;
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  t0: number;
+  flashUntil: number;
+  lungeUntil: number;
+  lungeDir: THREE.Vector3;
+  deathAt: number | null;
+  windup: boolean;
+}
+
+interface Fx {
+  object: THREE.Object3D;
+  update(t: number): boolean; // false => eliminar
+}
+
+export class DungeonRenderer {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera: THREE.PerspectiveCamera;
+  private materials: DungeonMaterials;
+  private mapGroup = new THREE.Group();
+  private torches: Torch[] = [];
+  private doors = new Map<string, Mechanism>();
+  private levers = new Map<string, LeverVisual>();
+  private plates = new Map<string, PlateVisual>();
+  private spikes = new Map<string, { group: THREE.Group; until: number; y: number }>();
+  private exitFx: { ring: THREE.Mesh; glow: THREE.Sprite } | null = null;
+  private entities = new Map<string, EntityVisual>();
+  private fx: Fx[] = [];
+  private readonly skeletonTex = skeletonTexture();
+  private readonly flameTex = flameTexture();
+  private readonly glowTex = glowTexture();
+  private readonly boltTex = glowTexture('#f2e6ff', 'rgba(140,60,255,0)');
+  private readonly playerLight: THREE.PointLight;
+  private myId: string | null = null;
+
+  // Cámara interpolada
+  private cam = { fromX: 0, fromZ: 0, fromYaw: 0, toX: 0, toZ: 0, toYaw: 0, t0: 0, moved: false };
+  private bumpDir = new THREE.Vector3();
+  private bumpUntil = 0;
+  private shakeUntil = 0;
+
+  constructor(canvas: HTMLCanvasElement, materials: DungeonMaterials) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    this.camera = new THREE.PerspectiveCamera(72, 1, 0.05, 60);
+    this.camera.rotation.order = 'YXZ';
+    this.scene.add(this.camera);
+    this.scene.background = new THREE.Color(0x020101);
+    this.scene.fog = new THREE.Fog(0x030201, 2.5, 17);
+    this.scene.add(new THREE.HemisphereLight(0x5a6478, 0x241a12, 0.55));
+
+    // Linterna/aura del propio jugador: evita la oscuridad total en pasillos.
+    this.playerLight = new THREE.PointLight(0xffd2a8, 3.4, 7.5, 1.8);
+    this.playerLight.position.set(0, 0.1, 0.2);
+    this.camera.add(this.playerLight);
+
+    this.materials = materials;
+    this.scene.add(this.mapGroup);
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  resize(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  // ======================================================================
+  // Construcción del mapa
+  // ======================================================================
+  buildMap(map: DungeonMap): void {
+    this.mapGroup.clear();
+    this.torches = [];
+    this.doors.clear();
+    this.levers.clear();
+    this.plates.clear();
+    this.spikes.clear();
+
+    const mats = this.materials;
+    const hi = mats.quality === 'high';
+    // Subdivisión para el desplazamiento real (displacementMap).
+    const seg = hi ? { wallX: 32, wallY: 36, floor: 20, ceil: 8 } : { wallX: 1, wallY: 1, floor: 1, ceil: 1 };
+    const walls: THREE.BufferGeometry[][] = mats.walls.map(() => []);
+    const floors: THREE.BufferGeometry[][] = mats.floors.map(() => []);
+    const flatFloors: THREE.BufferGeometry[] = [];
+    const ceilings: THREE.BufferGeometry[] = [];
+    const pitBottoms: THREE.BufferGeometry[] = [];
+    const variant = (n: number, ...k: number[]) => {
+      let h = 2166136261;
+      for (const v of k) h = Math.imul(h ^ (v + 0x9e3779b9), 16777619);
+      return ((h >>> 0) % n + n) % n;
+    };
+
+    for (const row of map.tiles) {
+      for (const tile of row) {
+        if (tile.type === 'WALL') continue;
+        const cx = worldX(tile.x);
+        const cz = worldZ(tile.y);
+        ceilings.push(new THREE.PlaneGeometry(TILE, TILE, seg.ceil, seg.ceil).rotateX(Math.PI / 2).translate(cx, WALL_H, cz));
+        if (tile.type === 'FLOOR') {
+          const flat = !!(tile.floor?.isExit || tile.floor?.plateId || tile.floor?.trapType === 'SPIKES');
+          const fv = variant(floors.length, tile.x, tile.y);
+          (flat ? flatFloors : (floors[fv] as THREE.BufferGeometry[])).push(
+            new THREE.PlaneGeometry(TILE, TILE, seg.floor, seg.floor)
+              // Rotación aleatoria de 90° para romper la repetición.
+              .rotateZ((variant(4, tile.y, tile.x, 7) * Math.PI) / 2)
+              .rotateX(-Math.PI / 2)
+              .translate(cx, 0, cz),
+          );
+        } else {
+          // Foso: pozo con paredes que caen hacia la oscuridad.
+          for (const d of DIRECTIONS) {
+            const v = DIR_VECTORS[d];
+            (walls[0] as THREE.BufferGeometry[]).push(
+              new THREE.PlaneGeometry(TILE, PIT_DEPTH)
+                .rotateY(normalYaw(opposite(d)))
+                .translate(cx + (v.dx * TILE) / 2, -PIT_DEPTH / 2, cz + (v.dy * TILE) / 2),
+            );
+          }
+          pitBottoms.push(new THREE.PlaneGeometry(TILE, TILE).rotateX(-Math.PI / 2).translate(cx, -PIT_DEPTH, cz));
+        }
+        for (const d of DIRECTIONS) {
+          const v = DIR_VECTORS[d];
+          if (!isWall(map, tile.x + v.dx, tile.y + v.dy)) continue;
+          const wv = variant(walls.length, tile.x, tile.y, dirIndex(d));
+          (walls[wv] as THREE.BufferGeometry[]).push(
+            new THREE.PlaneGeometry(TILE, WALL_H, seg.wallX, seg.wallY)
+              .rotateY(normalYaw(opposite(d)))
+              .translate(cx + (v.dx * TILE) / 2, WALL_H / 2, cz + (v.dy * TILE) / 2),
+          );
+        }
+        if (tile.door) this.buildDoor(map, tile.x, tile.y, tile.door.id, tile.door.kind, tile.door.isOpen);
+        if (tile.floor?.plateId) this.buildPlate(tile.x, tile.y, tile.floor.plateId);
+        if (tile.floor?.trapType === 'SPIKES') this.buildSpikes(tile.x, tile.y);
+        if (tile.floor?.isExit) this.buildExit(tile.x, tile.y);
+      }
+    }
+
+    const addMerged = (geos: THREE.BufferGeometry[], mat: THREE.Material, cast: boolean) => {
+      if (geos.length === 0) return;
+      const mesh = new THREE.Mesh(mergeGeometries(geos), mat);
+      mesh.castShadow = cast;
+      mesh.receiveShadow = true;
+      this.mapGroup.add(mesh);
+    };
+    walls.forEach((g, i) => addMerged(g, mats.walls[i] as THREE.Material, true));
+    floors.forEach((g, i) => addMerged(g, mats.floors[i] as THREE.Material, false));
+    addMerged(flatFloors, mats.floorFlat, false);
+    addMerged(ceilings, mats.ceiling, false);
+    addMerged(pitBottoms, this.materials.pitBottom, false);
+
+    // Elementos de pared: antorchas y palancas.
+    for (const row of map.tiles) {
+      for (const tile of row) {
+        if (tile.type !== 'WALL' || !tile.wall) continue;
+        if (tile.wall.hasTorch) {
+          const face = tile.wall.torchFace ?? this.firstOpenFace(map, tile.x, tile.y);
+          if (face) this.buildTorch(tile.x, tile.y, face);
+        }
+        if (tile.wall.leverId && tile.wall.leverFace) this.buildLever(tile.x, tile.y, tile.wall.leverFace, tile.wall.leverId);
+      }
+    }
+  }
+
+  private get wallMaterial(): THREE.MeshStandardMaterial {
+    return this.materials.walls[0] as THREE.MeshStandardMaterial;
+  }
+
+  private firstOpenFace(map: DungeonMap, x: number, y: number): Direction | null {
+    for (const d of DIRECTIONS) {
+      const v = DIR_VECTORS[d];
+      const t = getTile(map, x + v.dx, y + v.dy);
+      if (t && t.type !== 'WALL') return d;
+    }
+    return null;
+  }
+
+  /** Grupo orientado sobre la cara `face` de la pared (x,y), +Z hacia fuera. */
+  private wallMount(x: number, y: number, face: Direction, height: number): THREE.Group {
+    const v = DIR_VECTORS[face];
+    const g = new THREE.Group();
+    g.position.set(worldX(x) + (v.dx * TILE) / 2, height, worldZ(y) + (v.dy * TILE) / 2);
+    g.rotation.y = normalYaw(face);
+    this.mapGroup.add(g);
+    return g;
+  }
+
+  private buildTorch(x: number, y: number, face: Direction): void {
+    const g = this.wallMount(x, y, face, 1.5);
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.12), this.materials.iron);
+    bracket.position.set(0, -0.05, 0.06);
+    bracket.castShadow = false;
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.028, 0.5, 8), this.materials.wood);
+    stick.position.set(0, 0.06, 0.17);
+    stick.rotation.x = 0.38;
+    const flame = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.flameTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
+    );
+    flame.position.set(0, 0.42, 0.27);
+    flame.scale.set(0.2, 0.38, 1);
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35, fog: false }),
+    );
+    glow.position.copy(flame.position);
+    glow.scale.set(1.2, 1.2, 1);
+    const light = new THREE.PointLight(0xffad6b, 9, 11, 1.7);
+    light.position.set(0, 0.5, 0.55);
+    light.castShadow = true;
+    // La geometría es estática: los mapas de sombra solo se recalculan cuando
+    // se mueve un mecanismo cercano (ver markShadowsNear).
+    light.shadow.autoUpdate = false;
+    light.shadow.needsUpdate = true;
+    light.shadow.mapSize.set(1024, 1024);
+    light.shadow.camera.near = 0.1;
+    light.shadow.camera.far = 12;
+    light.shadow.bias = -0.004;
+    light.shadow.radius = 3;
+    g.add(bracket, stick, flame, glow, light);
+    g.updateMatrixWorld(true);
+    const worldPos = light.getWorldPosition(new THREE.Vector3());
+    this.torches.push({ light, worldPos, flame, glow, seed: Math.random() * 100, base: light.intensity });
+  }
+
+  private buildLever(x: number, y: number, face: Direction, id: string): void {
+    const g = this.wallMount(x, y, face, 1.15);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.4, 0.07), this.materials.iron);
+    base.position.z = 0.035;
+    base.castShadow = true;
+    const pivot = new THREE.Group();
+    pivot.position.set(0, 0, 0.07);
+    const handleGeo = new THREE.CylinderGeometry(0.025, 0.03, 0.36, 8).translate(0, 0.18, 0);
+    const handle = new THREE.Mesh(handleGeo, this.materials.wood);
+    handle.castShadow = true;
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), this.materials.iron);
+    knob.position.y = 0.37;
+    pivot.add(handle, knob);
+    g.add(base, pivot);
+    const angle = Math.PI - 0.65; // abajo
+    pivot.rotation.x = angle;
+    this.levers.set(id, { pos: g.position.clone(), pivot, angle, target: angle });
+  }
+
+  private buildPlate(x: number, y: number, id: string): void {
+    const material = this.materials.plate.clone();
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 1.15), material);
+    mesh.position.set(worldX(x), 0.02, worldZ(y));
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    this.mapGroup.add(mesh);
+    this.plates.set(id, { pos: mesh.position.clone(), mesh, material, pressed: 0, target: 0 });
+  }
+
+  private buildSpikes(x: number, y: number): void {
+    const grate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.02, 1.3), this.materials.iron);
+    grate.position.set(worldX(x), 0.01, worldZ(y));
+    grate.receiveShadow = true;
+    this.mapGroup.add(grate);
+    const cones: THREE.BufferGeometry[] = [];
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        cones.push(new THREE.ConeGeometry(0.06, 0.4, 6).translate(i * 0.38, 0.2, j * 0.38));
+      }
+    }
+    const group = new THREE.Group();
+    const spikes = new THREE.Mesh(mergeGeometries(cones), this.materials.iron);
+    spikes.castShadow = true;
+    group.add(spikes);
+    group.position.set(worldX(x), -0.42, worldZ(y));
+    this.mapGroup.add(group);
+    this.spikes.set(`${x},${y}`, { group, until: 0, y: -0.42 });
+  }
+
+  private buildExit(x: number, y: number): void {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.62, 48).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    ring.position.set(worldX(x), 0.03, worldZ(y));
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: glowTexture('#d8fbff', 'rgba(40,180,255,0)'),
+        blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55,
+      }),
+    );
+    glow.position.set(worldX(x), 0.5, worldZ(y));
+    glow.scale.set(1.6, 1.6, 1);
+    const light = new THREE.PointLight(0x55ccff, 2.5, 5, 2);
+    light.position.set(worldX(x), 0.8, worldZ(y));
+    this.mapGroup.add(ring, glow, light);
+    this.exitFx = { ring, glow };
+  }
+
+  private buildDoor(map: DungeonMap, x: number, y: number, id: string, kind: 'DOOR' | 'PORTCULLIS', isOpen: boolean): void {
+    const group = new THREE.Group();
+    group.position.set(worldX(x), 0, worldZ(y));
+    // Si hay muros al N y al S, el paso es E-O y la hoja se orienta en Z.
+    const passageEW = isWall(map, x, y - 1) && isWall(map, x, y + 1);
+    group.rotation.y = passageEW ? Math.PI / 2 : 0;
+    this.mapGroup.add(group);
+
+    // Marco de piedra
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, WALL_H, 0.36), this.wallMaterial);
+      post.position.set(sx * (TILE / 2 - 0.08), WALL_H / 2, 0);
+      post.castShadow = true;
+      post.receiveShadow = true;
+      group.add(post);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(TILE, 0.22, 0.36), this.wallMaterial);
+    lintel.position.set(0, WALL_H - 0.11, 0);
+    lintel.castShadow = true;
+    group.add(lintel);
+
+    const leaf = new THREE.Group();
+    group.add(leaf);
+    let lift = WALL_H - 0.2;
+    if (kind === 'DOOR') {
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(TILE - 0.32, WALL_H - 0.22, 0.12), this.materials.door);
+      slab.position.y = (WALL_H - 0.22) / 2;
+      slab.castShadow = true;
+      slab.receiveShadow = true;
+      leaf.add(slab);
+    } else {
+      const bars: THREE.BufferGeometry[] = [];
+      const width = TILE - 0.34;
+      for (let i = 0; i < 8; i++) {
+        const bx = -width / 2 + (i + 0.5) * (width / 8);
+        bars.push(new THREE.CylinderGeometry(0.03, 0.03, WALL_H - 0.25, 6).translate(bx, (WALL_H - 0.25) / 2 + 0.05, 0));
+        bars.push(new THREE.ConeGeometry(0.045, 0.14, 6).rotateX(Math.PI).translate(bx, 0.02, 0));
+      }
+      for (let j = 0; j < 4; j++) {
+        bars.push(new THREE.BoxGeometry(width, 0.05, 0.05).translate(0, 0.35 + j * 0.55, 0));
+      }
+      const grid = new THREE.Mesh(mergeGeometries(bars), this.materials.iron);
+      grid.castShadow = true;
+      leaf.add(grid);
+      lift = WALL_H - 0.35;
+    }
+    const open = isOpen ? 1 : 0;
+    leaf.position.y = open * lift;
+    this.doors.set(id, { pos: group.position.clone(), open, target: open, object: leaf, lift });
+  }
+
+  // ======================================================================
+  // Estado dinámico
+  // ======================================================================
+  setLocalPlayer(id: string): void {
+    this.myId = id;
+  }
+
+  /** Coloca la cámara (interpolada) en la casilla del jugador. */
+  setPlayerPose(x: number, y: number, facing: Direction, now: number, immediate = false): void {
+    const tx = worldX(x);
+    const tz = worldZ(y);
+    let tyaw = cameraYaw(facing);
+    if (immediate) {
+      Object.assign(this.cam, { fromX: tx, fromZ: tz, fromYaw: tyaw, toX: tx, toZ: tz, toYaw: tyaw, t0: now - MOVE_LERP_MS, moved: false });
+      return;
+    }
+    if (tx === this.cam.toX && tz === this.cam.toZ && Math.abs(this.normalizedYawDelta(tyaw, this.cam.toYaw)) < 1e-4) return;
+    const cur = this.currentCam(now);
+    // Giro por el camino más corto.
+    tyaw = cur.yaw + this.normalizedYawDelta(tyaw, cur.yaw);
+    const moved = tx !== this.cam.toX || tz !== this.cam.toZ;
+    Object.assign(this.cam, { fromX: cur.x, fromZ: cur.z, fromYaw: cur.yaw, toX: tx, toZ: tz, toYaw: tyaw, t0: now, moved });
+  }
+
+  private normalizedYawDelta(a: number, b: number): number {
+    let d = (a - b) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  private currentCam(now: number) {
+    const t = smooth(clamp01((now - this.cam.t0) / MOVE_LERP_MS));
+    return {
+      x: this.cam.fromX + (this.cam.toX - this.cam.fromX) * t,
+      z: this.cam.fromZ + (this.cam.toZ - this.cam.fromZ) * t,
+      yaw: this.cam.fromYaw + (this.cam.toYaw - this.cam.fromYaw) * t,
+      t,
+    };
+  }
+
+  /** Pequeño empujón contra un obstáculo. */
+  bump(dir: Direction, now: number): void {
+    const v = DIR_VECTORS[dir];
+    this.bumpDir.set(v.dx, 0, v.dy);
+    this.bumpUntil = now + 180;
+  }
+
+  shake(now: number): void {
+    this.shakeUntil = now + 260;
+  }
+
+  syncSnapshot(snapshot: GameSnapshot, now: number): void {
+    for (const [id, isOpen] of Object.entries(snapshot.doors)) {
+      const d = this.doors.get(id);
+      if (d) d.target = isOpen ? 1 : 0;
+    }
+    for (const [id, active] of Object.entries(snapshot.triggers)) {
+      const lever = this.levers.get(id);
+      if (lever) lever.target = active ? 0.65 : Math.PI - 0.65;
+      const plate = this.plates.get(id);
+      if (plate) plate.target = active ? 1 : 0;
+    }
+    const seen = new Set<string>();
+    for (const e of snapshot.entities) {
+      if (e.id === this.myId) continue;
+      seen.add(e.id);
+      this.syncEntity(e, now);
+    }
+    for (const [id, v] of this.entities) {
+      if (!seen.has(id)) {
+        this.scene.remove(v.group);
+        this.entities.delete(id);
+      }
+    }
+  }
+
+  private syncEntity(e: Entity, now: number): void {
+    let v = this.entities.get(e.id);
+    const target = new THREE.Vector3(worldX(e.x), 0, worldZ(e.y));
+    if (!v) {
+      const material = new THREE.SpriteMaterial({
+        map: e.kind === 'ENEMY' ? this.skeletonTex : adventurerTexture(e.characterClass ?? 'WARRIOR'),
+        transparent: true,
+        alphaTest: 0.1,
+      });
+      const sprite = new THREE.Sprite(material);
+      sprite.scale.set(0.95, 1.9, 1);
+      sprite.position.y = 0.95;
+      sprite.center.set(0.5, 0.5);
+      const group = new THREE.Group();
+      group.add(sprite);
+      let hp: EntityVisual['hp'] = null;
+      let alert: THREE.Sprite | null = null;
+      if (e.kind === 'ENEMY') {
+        hp = createHealthBar();
+        hp.sprite.position.y = 2.08;
+        group.add(hp.sprite);
+        alert = textSprite('!', '#ffb030', 84);
+        alert.position.y = 2.45;
+        alert.visible = false;
+        group.add(alert);
+      } else {
+        const label = textSprite(e.name, '#f3dfb0', 40);
+        label.position.y = 2.1;
+        label.scale.set(1.2, 0.45, 1);
+        group.add(label);
+      }
+      group.position.copy(target);
+      this.scene.add(group);
+      v = {
+        id: e.id, group, sprite, material, hp, alert,
+        from: target.clone(), to: target.clone(), t0: now,
+        flashUntil: 0, lungeUntil: 0, lungeDir: new THREE.Vector3(), deathAt: null, windup: false,
+      };
+      this.entities.set(e.id, v);
+    }
+    if (!v.to.equals(target)) {
+      v.from.copy(v.group.position);
+      v.to.copy(target);
+      v.t0 = now;
+      if (e.alive && v.deathAt !== null) v.deathAt = null; // reaparición
+    }
+    const windup = e.ai?.state === 'WINDUP';
+    if (v.windup && !windup && e.alive) {
+      // Acaba de golpear: estocada hacia delante.
+      const fv = DIR_VECTORS[e.facing];
+      v.lungeDir.set(fv.dx, 0, fv.dy);
+      v.lungeUntil = now + 220;
+    }
+    v.windup = windup;
+    v.hp?.set(e.hp / e.maxHp, windup);
+    if (!e.alive && v.deathAt === null) v.deathAt = now;
+    if (e.alive && v.deathAt !== null) {
+      v.deathAt = null;
+      v.group.position.copy(target);
+    }
+  }
+
+  // ======================================================================
+  // Eventos -> efectos visuales
+  // ======================================================================
+  handleEvent(ev: GameEvent, now: number, entities: ReadonlyMap<string, Entity>): void {
+    switch (ev.type) {
+      case 'DAMAGE': {
+        const v = this.entities.get(ev.targetId);
+        if (v) {
+          v.flashUntil = now + 140;
+          this.spawnFloatingText(`-${ev.amount}`, ev.blocked ? '#9ec5ff' : '#ff5a3a', v.group.position, now);
+        }
+        if (ev.cause === 'TRAP') {
+          const target = entities.get(ev.targetId);
+          if (target) {
+            const s = this.spikes.get(`${target.x},${target.y}`);
+            if (s) s.until = now + 800;
+          }
+        }
+        if (ev.targetId === this.myId) this.shake(now);
+        break;
+      }
+      case 'SKILL_USED': {
+        if (ev.skill !== 'BOLT') break;
+        const src = entities.get(ev.sourceId);
+        if (!src) break;
+        const from = ev.sourceId === this.myId
+          ? this.camera.position.clone().add(new THREE.Vector3(0.2, -0.25, 0))
+          : new THREE.Vector3(worldX(src.x), 1.1, worldZ(src.y));
+        const to = new THREE.Vector3(worldX(ev.toX), 1.1, worldZ(ev.toY));
+        this.spawnBolt(from, to, now);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private spawnFloatingText(text: string, color: string, at: THREE.Vector3, now: number): void {
+    const s = textSprite(text, color, 60);
+    s.position.set(at.x + (Math.random() - 0.5) * 0.3, 2.2, at.z);
+    this.scene.add(s);
+    const t0 = now;
+    const mat = s.material;
+    this.fx.push({
+      object: s,
+      update: (t) => {
+        const k = (t - t0) / 900;
+        s.position.y = 2.2 + k * 0.7;
+        mat.opacity = 1 - k;
+        return k < 1;
+      },
+    });
+  }
+
+  private spawnBolt(from: THREE.Vector3, to: THREE.Vector3, now: number): void {
+    const s = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.boltTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
+    );
+    s.scale.set(0.5, 0.5, 1);
+    s.position.copy(from);
+    this.scene.add(s);
+    const dur = Math.max(120, from.distanceTo(to) * 35);
+    const t0 = now;
+    this.fx.push({
+      object: s,
+      update: (t) => {
+        const k = (t - t0) / dur;
+        if (k < 1) {
+          s.position.lerpVectors(from, to, k);
+          return true;
+        }
+        // Impacto
+        const burst = (t - t0 - dur) / 220;
+        s.position.copy(to);
+        s.scale.setScalar(0.5 + burst * 1.6);
+        s.material.opacity = 1 - burst;
+        return burst < 1;
+      },
+    });
+  }
+
+  // ======================================================================
+  // Bucle de render
+  // ======================================================================
+  render(now: number, dt: number): void {
+    // Cámara
+    const c = this.currentCam(now);
+    const fwdX = -Math.sin(c.yaw);
+    const fwdZ = -Math.cos(c.yaw);
+    let px = c.x - fwdX * CAM_BACK;
+    let pz = c.z - fwdZ * CAM_BACK;
+    let py = EYE_HEIGHT + (this.cam.moved ? Math.sin(c.t * Math.PI) * 0.035 : 0);
+    if (now < this.bumpUntil) {
+      const k = Math.sin(((this.bumpUntil - now) / 180) * Math.PI) * 0.12;
+      px += this.bumpDir.x * k;
+      pz += this.bumpDir.z * k;
+    }
+    if (now < this.shakeUntil) {
+      const k = (this.shakeUntil - now) / 260;
+      px += (Math.random() - 0.5) * 0.08 * k;
+      py += (Math.random() - 0.5) * 0.08 * k;
+    }
+    this.camera.position.set(px, py, pz);
+    this.camera.rotation.set(0, c.yaw, 0);
+
+    // Antorchas: parpadeo
+    const t = now / 1000;
+    for (const torch of this.torches) {
+      const n =
+        Math.sin(t * 9.1 + torch.seed) * 0.5 + Math.sin(t * 23.7 + torch.seed * 2.1) * 0.3 + Math.sin(t * 3.3 + torch.seed) * 0.2;
+      torch.light.intensity = torch.base * (0.86 + n * 0.12);
+      torch.flame.scale.set(0.2 + n * 0.02, 0.38 + n * 0.05, 1);
+      torch.glow.material.opacity = 0.3 + n * 0.06;
+    }
+    this.playerLight.intensity = 3.4 + Math.sin(t * 7) * 0.12;
+
+    // Mecanismos
+    const k = 1 - Math.exp(-dt * 4);
+    const EPS = 1e-3;
+    for (const d of this.doors.values()) {
+      if (Math.abs(d.target - d.open) > EPS) this.markShadowsNear(d.pos);
+      d.open += (d.target - d.open) * (d.target > d.open ? 1 - Math.exp(-dt * 2.2) : 1 - Math.exp(-dt * 7));
+      d.object.position.y = d.open * d.lift;
+    }
+    for (const l of this.levers.values()) {
+      if (Math.abs(l.target - l.angle) > EPS) this.markShadowsNear(l.pos);
+      l.angle += (l.target - l.angle) * (1 - Math.exp(-dt * 14));
+      l.pivot.rotation.x = l.angle;
+    }
+    for (const p of this.plates.values()) {
+      if (Math.abs(p.target - p.pressed) > EPS) this.markShadowsNear(p.pos);
+      p.pressed += (p.target - p.pressed) * k;
+      p.mesh.position.y = 0.02 - p.pressed * 0.045;
+      p.material.emissive.setRGB(0.5 * p.pressed, 0.22 * p.pressed, 0.02 * p.pressed);
+    }
+    for (const s of this.spikes.values()) {
+      const target = now < s.until ? 0 : -0.42;
+      if (Math.abs(target - s.y) > EPS) this.markShadowsNear(s.group.position);
+      s.y += (target - s.y) * (target > s.y ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 4));
+      s.group.position.y = s.y;
+    }
+    if (this.exitFx) {
+      this.exitFx.ring.rotation.y = t * 0.6;
+      this.exitFx.glow.material.opacity = 0.45 + Math.sin(t * 2.4) * 0.12;
+    }
+
+    // Entidades
+    for (const v of this.entities.values()) this.updateEntityVisual(v, now);
+
+    // Efectos
+    this.fx = this.fx.filter((f) => {
+      const alive = f.update(now);
+      if (!alive) this.scene.remove(f.object);
+      return alive;
+    });
+
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Pide recalcular las sombras de las antorchas que alcanzan `pos`. */
+  private markShadowsNear(pos: THREE.Vector3): void {
+    for (const t of this.torches) {
+      if (t.worldPos.distanceTo(pos) < t.light.distance) t.light.shadow.needsUpdate = true;
+    }
+  }
+
+  private updateEntityVisual(v: EntityVisual, now: number): void {
+    const tt = smooth(clamp01((now - v.t0) / MOVE_LERP_MS));
+    v.group.position.lerpVectors(v.from, v.to, tt);
+    if (now < v.lungeUntil) {
+      const k = Math.sin(((v.lungeUntil - now) / 220) * Math.PI) * 0.45;
+      v.group.position.addScaledVector(v.lungeDir, k);
+    }
+    // Iluminación aproximada (los sprites no reciben luz): más oscuros con la distancia.
+    const dist = v.group.position.distanceTo(this.camera.position);
+    let b = Math.max(0.22, Math.min(0.78, 1.1 - dist * 0.12));
+    let r = b;
+    let g = b * 0.9;
+    let bl = b * 0.78;
+    if (v.windup) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 60);
+      r = Math.min(1.6, b + 0.6 * pulse);
+      g *= 0.55;
+      bl *= 0.45;
+      if (v.alert) {
+        v.alert.visible = true;
+        const s = 1 + pulse * 0.25;
+        v.alert.scale.set(0.9 * s, 0.34 * s, 1);
+      }
+    } else if (v.alert) {
+      v.alert.visible = false;
+    }
+    if (now < v.flashUntil) {
+      r = g = bl = 2.2;
+    }
+    v.material.color.setRGB(r, g, bl);
+    // Muerte: se hunde y desvanece.
+    if (v.deathAt !== null) {
+      const k = clamp01((now - v.deathAt) / 700);
+      v.sprite.position.y = 0.95 - k * 0.9;
+      v.sprite.scale.y = 1.9 * (1 - k * 0.5);
+      v.material.opacity = 1 - k;
+      v.group.visible = k < 1;
+      if (v.hp) v.hp.sprite.visible = false;
+    } else {
+      v.group.visible = true;
+      v.sprite.position.y = 0.95;
+      v.sprite.scale.y = 1.9;
+      v.material.opacity = 1;
+      if (v.hp) v.hp.sprite.visible = true;
+    }
+  }
+}
