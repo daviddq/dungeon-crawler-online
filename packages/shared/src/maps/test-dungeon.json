@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "name": "Cripta de Pruebas",
+  "width": 12,
+  "height": 12,
+  "rows": [
+    "############",
+    "#..#.......#",
+    "#..#.#O#.#.#",
+    "#..........#",
+    "####.#.#.#.#",
+    "#....#...#.#",
+    "#.####.###.#",
+    "#......#...#",
+    "######.#####",
+    "#....#.....#",
+    "#.##...#...#",
+    "############"
+  ],
+  "spawn": { "x": 1, "y": 1, "facing": "S" },
+  "torches": [
+    { "x": 1, "y": 0, "face": "S" },
+    { "x": 5, "y": 0, "face": "S" },
+    { "x": 10, "y": 0, "face": "S" },
+    { "x": 7, "y": 6, "face": "N" },
+    { "x": 0, "y": 7, "face": "E" },
+    { "x": 0, "y": 9, "face": "E" },
+    { "x": 11, "y": 10, "face": "W" }
+  ],
+  "levers": [
+    { "id": "lever1", "x": 0, "y": 2, "face": "E", "targetId": "door1" }
+  ],
+  "plates": [
+    { "id": "plate1", "x": 1, "y": 10, "targetId": "gate1", "mode": "LATCH" },
+    { "id": "plate2", "x": 8, "y": 7, "targetId": "gate1", "mode": "LATCH" }
+  ],
+  "doors": [
+    { "id": "door1", "x": 3, "y": 3, "kind": "DOOR", "lockedBy": ["lever1"] },
+    { "id": "gate1", "x": 7, "y": 9, "kind": "PORTCULLIS", "lockedBy": ["plate1", "plate2"] }
+  ],
+  "traps": [
+    { "x": 4, "y": 7, "type": "SPIKES" }
+  ],
+  "exit": { "x": 10, "y": 10 },
+  "enemies": [
+    { "id": "skeleton1", "type": "SKELETON", "x": 7, "y": 5, "facing": "W" }
+  ]
+}
