@@ -1,0 +1,31 @@
+{
+  "name": "dungeon-crawler-online",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dungeon crawler 3D multijugador por casillas en navegador (TypeScript + Three.js + Node + Supabase)",
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "build": "npm run build -w @dungeon/shared && npm run build -w @dungeon/server && npm run build -w @dungeon/client",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test -w @dungeon/shared",
+    "dev": "concurrently -k -n server,client -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "npm run dev -w @dungeon/server",
+    "dev:client": "npm run dev -w @dungeon/client",
+    "start": "npm run start -w @dungeon/server",
+    "preview": "npm run preview -w @dungeon/client"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
