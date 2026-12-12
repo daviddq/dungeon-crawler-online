@@ -8,6 +8,7 @@ Work sessions with Claude Code, newest first. Each note records what was asked, 
 
 | Date | Session | Result | Commits |
 |---|---|---|---|
+| 2026-12-12 | [[2026-12-12-mechanics-keys-loot-enemies]] | Door logic, timers, coloured keys, chests and loot, rat/ogre/acolyte, editor inspector (not deployed) | `cf72223` … `2a7ca2b` |
 | 2026-12-12 | [[2026-12-12-phase-3-editor]] | Accounts, PostgreSQL/PGlite, rooms per dungeon, dungeon editor (not deployed) | `c6d17fe` … `3ee966f` |
 | 2026-12-12 | [[2026-12-12-loose-ends-and-adr-0007]] | ADR-0007 accepted; reconnection; azure branch merged | `9ed78da`, `a59e8aa`, `84c9071` |
 | 2026-12-12 | [[2026-12-12-documentation-vault]] | This vault | `b85417a`, `52ae4d1` |
