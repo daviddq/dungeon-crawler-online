@@ -1,5 +1,6 @@
 // Conexión a PostgreSQL. Producción: servidor real (`DATABASE_URL`, driver pg).
 // Desarrollo y tests: PGlite (Postgres compilado a WASM, en proceso), sin Docker.
+import { mkdirSync } from 'node:fs';
 import pg from 'pg';
 
 export interface Db {
@@ -30,6 +31,7 @@ export function connectPostgres(url: string): Db {
 /** `dataDir` = carpeta de datos, o `undefined` para una base en memoria. */
 export async function connectPglite(dataDir?: string): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite');
+  if (dataDir) mkdirSync(dataDir, { recursive: true });
   const db = await PGlite.create(dataDir);
   return {
     kind: 'pglite',
