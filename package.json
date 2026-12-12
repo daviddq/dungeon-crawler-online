@@ -12,7 +12,7 @@
   "scripts": {
     "build": "npm run build -w @dungeon/shared && npm run build -w @dungeon/server && npm run build -w @dungeon/client",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test -w @dungeon/shared",
+    "test": "npm run test -w @dungeon/shared && npm run test -w @dungeon/server",
     "dev": "concurrently -k -n server,client -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "npm run dev -w @dungeon/server",
     "dev:client": "npm run dev -w @dungeon/client",

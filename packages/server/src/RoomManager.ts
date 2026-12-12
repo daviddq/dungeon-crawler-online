@@ -1,0 +1,78 @@
+// Salas por mazmorra: la cripta de pruebas ("main"), una sala por mazmorra
+// publicada y una sala privada por borrador que su autor está validando.
+import { TEST_DUNGEON } from '@dungeon/shared';
+import type { Account, Repository } from './db/repository.js';
+import { Room } from './Room.js';
+
+export const MAX_ROOMS = 50;
+
+export class RoomManager {
+  private readonly rooms = new Map<string, Room>();
+
+  constructor(
+    private readonly repo: Repository,
+    private readonly maxPlayers: number,
+  ) {
+    this.rooms.set('main', new Room('main', TEST_DUNGEON, maxPlayers, { dungeonId: null, validationRun: false }));
+  }
+
+  get playerCount(): number {
+    let n = 0;
+    for (const r of this.rooms.values()) n += r.size;
+    return n;
+  }
+
+  get roomCount(): number {
+    return this.rooms.size;
+  }
+
+  async open(dungeonId: string | undefined, account: Account | null): Promise<Room | { error: string }> {
+    if (!dungeonId) return this.rooms.get('main') as Room;
+    const rec = await this.repo.getDungeon(dungeonId);
+    if (!rec) return { error: 'Esa mazmorra no existe.' };
+
+    if (rec.isValidated) {
+      const key = `d:${rec.id}`;
+      const existing = this.rooms.get(key);
+      if (existing) return existing;
+      if (this.rooms.size >= MAX_ROOMS) return { error: 'El servidor está lleno. Prueba más tarde.' };
+      const room = new Room(key, rec.map, this.maxPlayers, { dungeonId: rec.id, validationRun: false }, {
+        onCleared: () => void this.repo.incrementStat(rec.id, 'clear').catch(logDbError),
+        onPlayerDeath: () => void this.repo.incrementStat(rec.id, 'death').catch(logDbError),
+        onEmpty: (r) => this.rooms.delete(r.id),
+      });
+      this.rooms.set(key, room);
+      return room;
+    }
+
+    // Borrador: solo su autor, a solas (regla anti-troll: debe superarla él).
+    if (!account || account.id !== rec.ownerId) return { error: 'Esa mazmorra aún no está publicada.' };
+    const key = `v:${rec.id}:${account.id}`;
+    const existing = this.rooms.get(key);
+    if (existing) return existing; // isFull() la rechazará: un solo jugador.
+    if (this.rooms.size >= MAX_ROOMS) return { error: 'El servidor está lleno. Prueba más tarde.' };
+    const room = new Room(key, rec.map, 1, { dungeonId: rec.id, validationRun: true }, {
+      onCleared: (r, accountId) => {
+        if (accountId !== rec.ownerId) return;
+        this.repo
+          .markValidated(rec.id, rec.revision)
+          .then((ok) =>
+            r.announce(
+              ok
+                ? '¡Mazmorra validada! Ya está publicada para todos.'
+                : 'La mazmorra ha cambiado desde que entraste: vuelve a entrar para validarla.',
+              ok ? 'success' : 'warn',
+            ),
+          )
+          .catch(logDbError);
+      },
+      onEmpty: (r) => this.rooms.delete(r.id),
+    });
+    this.rooms.set(key, room);
+    return room;
+  }
+}
+
+function logDbError(err: unknown): void {
+  console.warn('[db]', err instanceof Error ? err.message : err);
+}

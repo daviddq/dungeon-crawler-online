@@ -9,3 +9,4 @@ art
 supabase
 tools
 *.log
+.data

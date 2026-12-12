@@ -1,47 +1,52 @@
-// Servidor autoritativo: HTTP (salud) + WebSocket (salas de mazmorra).
+// Servidor autoritativo: HTTP (salud + API de cuentas y mazmorras) + WebSocket (salas).
 import { createServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { parseClientMessage, PROTOCOL_VERSION, TEST_DUNGEON, TICK_RATE_HZ, type DungeonMapData, type ServerMessage } from '@dungeon/shared';
+import { parseClientMessage, PROTOCOL_VERSION, TICK_RATE_HZ, type ServerMessage } from '@dungeon/shared';
+import { createApi } from './api.js';
+import { hashToken } from './auth.js';
+import { connectPglite, connectPostgres, type Db } from './db/db.js';
+import { migrate } from './db/migrations.js';
+import { Repository } from './db/repository.js';
 import { config } from './env.js';
-import { loadDungeonMap, persistenceEnabled } from './persistence.js';
-import { Room } from './Room.js';
+import type { Room } from './Room.js';
+import { RoomManager } from './RoomManager.js';
 
 const MAX_MESSAGES_PER_SECOND = 30;
 const JOIN_TIMEOUT_MS = 10_000;
 const HEARTBEAT_MS = 15_000;
 
-async function resolveMap(): Promise<DungeonMapData> {
-  if (config.dungeonId) {
-    try {
-      const map = await loadDungeonMap(config.dungeonId);
-      if (map) {
-        console.log(`[server] Mazmorra ${config.dungeonId} cargada desde Supabase.`);
-        return map;
-      }
-      console.warn(`[server] DUNGEON_ID ${config.dungeonId} no encontrada; uso el mapa de prueba.`);
-    } catch (err) {
-      console.warn(`[server] Error cargando de Supabase (${String(err)}); uso el mapa de prueba.`);
-    }
-  }
-  return TEST_DUNGEON;
-}
-
 const send = (ws: WebSocket, msg: ServerMessage) => {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 };
 
+async function openDatabase(): Promise<Db> {
+  if (config.databaseUrl) return connectPostgres(config.databaseUrl);
+  const dir = config.pgliteDir === 'memory' ? undefined : config.pgliteDir;
+  return connectPglite(dir);
+}
+
 async function main(): Promise<void> {
-  const map = await resolveMap();
-  // Fase 2: una única sala. Fase 3+: RoomManager por mazmorra/instancia.
-  const room = new Room('main', map, config.maxPlayersPerRoom, config.dungeonId);
+  const db = await openDatabase();
+  const applied = await migrate(db);
+  if (applied.length > 0) console.log(`[db] Migraciones aplicadas: ${applied.join(', ')}`);
+  const repo = new Repository(db);
+  const rooms = new RoomManager(repo, config.maxPlayersPerRoom);
+  const handleApi = createApi(repo, { corsOrigins: config.corsOrigins });
 
   const http = createServer((req, res) => {
     if (req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
-      res.end(JSON.stringify({ ok: true, players: room.size, tickRate: TICK_RATE_HZ, persistence: persistenceEnabled() }));
+      res.end(JSON.stringify({ ok: true, players: rooms.playerCount, rooms: rooms.roomCount, tickRate: TICK_RATE_HZ, database: db.kind }));
       return;
     }
-    res.writeHead(404).end();
+    handleApi(req, res)
+      .then((handled) => {
+        if (!handled) res.writeHead(404).end();
+      })
+      .catch((err) => {
+        console.error('[http] error:', err);
+        if (!res.headersSent) res.writeHead(500).end();
+      });
   });
 
   const wss = new WebSocketServer({ server: http, maxPayload: 4 * 1024 });
@@ -50,12 +55,19 @@ async function main(): Promise<void> {
   wss.on('connection', (ws) => {
     alive.set(ws, true);
     ws.on('pong', () => alive.set(ws, true));
-    let joined = false;
+    let joining = false;
+    let room: Room | null = null;
+    let closed = false;
     let windowStart = Date.now();
     let count = 0;
     const joinTimer = setTimeout(() => {
-      if (!joined) ws.close(4000, 'JOIN timeout');
+      if (!room) ws.close(4000, 'JOIN timeout');
     }, JOIN_TIMEOUT_MS);
+
+    const fail = (message: string) => {
+      send(ws, { type: 'ERROR', message });
+      ws.close();
+    };
 
     ws.on('message', (raw) => {
       // Límite de mensajes por segundo (anti-spam / anti-speedhack burdo).
@@ -69,28 +81,38 @@ async function main(): Promise<void> {
       const msg = parseClientMessage(raw.toString());
       if (!msg) return;
       if (msg.type === 'JOIN') {
-        if (joined) return;
+        if (joining || room) return;
         if (msg.protocol !== PROTOCOL_VERSION) {
-          send(ws, { type: 'ERROR', message: `Versión de protocolo incompatible (cliente ${msg.protocol}, servidor ${PROTOCOL_VERSION}).` });
-          ws.close();
+          fail(`Versión de protocolo incompatible (cliente ${msg.protocol}, servidor ${PROTOCOL_VERSION}). Recarga la página.`);
           return;
         }
-        if (room.isFull()) {
-          send(ws, { type: 'ERROR', message: 'La mazmorra está llena (máx. 4 jugadores).' });
-          ws.close();
-          return;
-        }
-        joined = true;
-        clearTimeout(joinTimer);
-        room.join(ws, msg.name, msg.characterClass);
+        joining = true;
+        void (async () => {
+          const account = msg.token ? await repo.findSessionAccount(hashToken(msg.token)) : null;
+          const target = await rooms.open(msg.dungeonId, account);
+          if (closed) return;
+          if ('error' in target) return fail(target.error);
+          if (target.isFull()) return fail(target.info.validationRun ? 'Ya estás validando esta mazmorra en otra pestaña.' : 'La mazmorra está llena (máx. 4 jugadores).');
+          clearTimeout(joinTimer);
+          room = target;
+          room.join(ws, account?.username ?? msg.name, msg.characterClass, account);
+        })()
+          .catch((err) => {
+            console.error('[ws] error en JOIN:', err);
+            fail('Error interno del servidor.');
+          })
+          .finally(() => {
+            joining = false;
+          });
         return;
       }
-      if (joined) room.handle(ws, msg);
+      room?.handle(ws, msg);
     });
 
     ws.on('close', () => {
+      closed = true;
       clearTimeout(joinTimer);
-      if (joined) room.leave(ws);
+      room?.leave(ws);
     });
     ws.on('error', (err) => console.warn('[ws] error:', err.message));
   });
@@ -106,16 +128,21 @@ async function main(): Promise<void> {
       ws.ping();
     }
   }, HEARTBEAT_MS);
+  // Limpieza de sesiones caducadas.
+  const sweeper = setInterval(() => void repo.deleteExpiredSessions().catch(() => {}), 3600_000);
 
   http.listen(config.port, () => {
     console.log(`[server] Dungeon server en ws://localhost:${config.port}  (tick ${TICK_RATE_HZ} Hz)`);
-    console.log(`[server] Mapa: "${map.name}" · Persistencia Supabase: ${persistenceEnabled() ? 'activa' : 'desactivada (sin credenciales)'}`);
+    console.log(`[server] Base de datos: ${db.kind}${db.kind === 'pglite' ? ` (${config.pgliteDir})` : ''}`);
   });
 
   const shutdown = () => {
     clearInterval(heartbeat);
+    clearInterval(sweeper);
     wss.close();
-    http.close(() => process.exit(0));
+    http.close(() => {
+      void db.close().finally(() => process.exit(0));
+    });
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);

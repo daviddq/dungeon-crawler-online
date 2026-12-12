@@ -44,3 +44,6 @@ docs/.trash/
 # Claude Code: configuración local de la vista previa y permisos personales
 .claude/launch.json
 .claude/settings.local.json
+
+# Base de datos local de desarrollo (PGlite)
+.data/

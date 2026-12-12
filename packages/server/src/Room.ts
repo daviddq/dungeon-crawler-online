@@ -7,14 +7,25 @@ import {
   TICK_MS,
   type CharacterClass,
   type DungeonMapData,
+  type LogTone,
   type PlayerCommand,
+  type RoomInfo,
   type ServerMessage,
 } from '@dungeon/shared';
-import { recordDungeonStat } from './persistence.js';
 
 interface Client {
   ws: WebSocket;
   playerId: string;
+  accountId: string | null;
+}
+
+/** Ganchos para que el RoomManager reaccione a lo que pasa en la sala. */
+export interface RoomHooks {
+  /** Un jugador ha llegado a la salida (`accountId` null si es invitado). */
+  onCleared?(room: Room, accountId: string | null): void;
+  onPlayerDeath?(room: Room): void;
+  /** El último jugador se ha ido. */
+  onEmpty?(room: Room): void;
 }
 
 export class Room {
@@ -24,10 +35,10 @@ export class Room {
 
   constructor(
     readonly id: string,
-    private readonly mapData: DungeonMapData,
+    readonly mapData: DungeonMapData,
     private readonly maxPlayers: number,
-    /** UUID de `dungeons` para estadísticas (null = mapa de prueba). */
-    private readonly dungeonId: string | null,
+    readonly info: Omit<RoomInfo, 'account'>,
+    private readonly hooks: RoomHooks = {},
   ) {
     this.sim = this.createSim();
   }
@@ -44,16 +55,17 @@ export class Room {
     return this.clients.size >= this.maxPlayers;
   }
 
-  join(ws: WebSocket, name: string, characterClass: CharacterClass): string {
+  join(ws: WebSocket, name: string, characterClass: CharacterClass, account: { id: string; username: string } | null): string {
     if (this.clients.size === 0) {
       // Sala vacía: instancia nueva (enemigos y mecanismos reiniciados).
       this.sim = this.createSim();
       this.start();
     }
     const playerId = randomUUID();
-    this.clients.set(ws, { ws, playerId });
+    this.clients.set(ws, { ws, playerId, accountId: account?.id ?? null });
     this.sim.addPlayer(playerId, name, characterClass);
-    this.send(ws, { type: 'WELCOME', playerId, roomId: this.id, map: this.mapData, snapshot: this.sim.snapshot() });
+    const room: RoomInfo = { ...this.info, account: account?.username ?? null };
+    this.send(ws, { type: 'WELCOME', playerId, roomId: this.id, room, map: this.mapData, snapshot: this.sim.snapshot() });
     console.log(`[room ${this.id}] ${name} (${characterClass}) entra · ${this.clients.size}/${this.maxPlayers}`);
     return playerId;
   }
@@ -64,7 +76,10 @@ export class Room {
     this.clients.delete(ws);
     this.sim.removePlayer(c.playerId);
     console.log(`[room ${this.id}] jugador sale · ${this.clients.size}/${this.maxPlayers}`);
-    if (this.clients.size === 0) this.stop();
+    if (this.clients.size === 0) {
+      this.stop();
+      this.hooks.onEmpty?.(this);
+    }
   }
 
   handle(ws: WebSocket, cmd: PlayerCommand): void {
@@ -73,6 +88,11 @@ export class Room {
     this.sim.handleCommand(c.playerId, cmd, performance.now());
     // Respuesta inmediata (no esperar al siguiente tick) para que el input se sienta ágil.
     this.flush();
+  }
+
+  /** Mensaje del servidor al registro de todos los jugadores. */
+  announce(text: string, tone: LogTone): void {
+    this.broadcast({ type: 'EVENTS', events: [{ type: 'LOG', text, tone }] });
   }
 
   private start(): void {
@@ -91,14 +111,14 @@ export class Room {
   private flush(): void {
     const events = this.sim.drainEvents();
     if (this.sim.consumeDirty()) this.broadcast({ type: 'STATE', snapshot: this.sim.snapshot() });
-    if (events.length > 0) {
-      this.broadcast({ type: 'EVENTS', events });
-      if (this.dungeonId) {
-        for (const e of events) {
-          if (e.type === 'CLEARED') void recordDungeonStat(this.dungeonId, 'clear');
-          if (e.type === 'DEATH' && this.sim.getEntity(e.entityId)?.kind === 'PLAYER') void recordDungeonStat(this.dungeonId, 'death');
-        }
+    if (events.length === 0) return;
+    this.broadcast({ type: 'EVENTS', events });
+    for (const e of events) {
+      if (e.type === 'CLEARED') {
+        const client = [...this.clients.values()].find((c) => c.playerId === e.playerId);
+        this.hooks.onCleared?.(this, client?.accountId ?? null);
       }
+      if (e.type === 'DEATH' && this.sim.getEntity(e.entityId)?.kind === 'PLAYER') this.hooks.onPlayerDeath?.(this);
     }
   }
 
