@@ -9,7 +9,8 @@ import type {
   TurnDirection,
 } from './types.js';
 
-export const PROTOCOL_VERSION = 1;
+/** v2: JOIN con token de sesión y mazmorra; WELCOME con info de sala. */
+export const PROTOCOL_VERSION = 2;
 export const MAX_CHAT_LENGTH = 140;
 export const MAX_NAME_LENGTH = 20;
 
@@ -20,12 +21,31 @@ export type PlayerCommand =
   | { type: 'SKILL'; skill: SkillId }
   | { type: 'CHAT'; text: string };
 
-export type ClientMessage =
-  | { type: 'JOIN'; name: string; characterClass: CharacterClass; protocol: number }
-  | PlayerCommand;
+export interface JoinMessage {
+  type: 'JOIN';
+  name: string;
+  characterClass: CharacterClass;
+  protocol: number;
+  /** Token de sesión (cuentas). Si es válido, el nombre es el de la cuenta. */
+  token?: string;
+  /** Mazmorra a jugar; sin ella, la cripta de pruebas. */
+  dungeonId?: string;
+}
+
+export type ClientMessage = JoinMessage | PlayerCommand;
+
+/** Qué se está jugando en la sala. */
+export interface RoomInfo {
+  /** null = cripta de pruebas. */
+  dungeonId: string | null;
+  /** Borrador del propio autor: superarlo la publica (regla anti-troll). */
+  validationRun: boolean;
+  /** Nombre de la cuenta con la que se ha entrado, si hay sesión. */
+  account: string | null;
+}
 
 export type ServerMessage =
-  | { type: 'WELCOME'; playerId: string; roomId: string; map: DungeonMapData; snapshot: GameSnapshot }
+  | { type: 'WELCOME'; playerId: string; roomId: string; room: RoomInfo; map: DungeonMapData; snapshot: GameSnapshot }
   | { type: 'STATE'; snapshot: GameSnapshot }
   | { type: 'EVENTS'; events: GameEvent[] }
   | { type: 'ERROR'; message: string };
@@ -61,7 +81,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'JOIN': {
       if (typeof m.name !== 'string' || !oneOf(CLASS_IDS, m.characterClass)) return null;
       const name = sanitizeText(m.name, MAX_NAME_LENGTH) || 'Aventurero';
-      return { type: 'JOIN', name, characterClass: m.characterClass, protocol: Number(m.protocol) || 0 };
+      const join: JoinMessage = { type: 'JOIN', name, characterClass: m.characterClass, protocol: Number(m.protocol) || 0 };
+      if (typeof m.token === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(m.token)) join.token = m.token;
+      if (typeof m.dungeonId === 'string' && /^[0-9a-f-]{36}$/i.test(m.dungeonId)) join.dungeonId = m.dungeonId.toLowerCase();
+      return join;
     }
     case 'MOVE':
       return oneOf(MOVE_DIRS, m.dir) ? { type: 'MOVE', dir: m.dir } : null;

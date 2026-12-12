@@ -45,7 +45,16 @@ export function validateDungeonData(raw: unknown): DungeonMapData {
     const list = d[key];
     if (list === undefined) continue;
     if (!Array.isArray(list)) fail(`${key} debe ser un array`);
-    for (const item of list as Record<string, unknown>[]) checkXY(item, key);
+    for (const item of list as Record<string, unknown>[]) {
+      if (typeof item !== 'object' || item === null) fail(`${key}: elemento inválido`);
+      checkXY(item, key);
+      if ((key === 'torches' || key === 'levers') && !isDirection(item.face)) fail(`${key}: face inválido`);
+      if (key === 'enemies' && (!isDirection(item.facing) || item.type !== 'SKELETON')) fail('enemies: tipo u orientación inválidos');
+      if (key === 'traps' && item.type !== 'SPIKES') fail('traps: tipo inválido');
+      if (key === 'doors' && item.lockedBy !== undefined) {
+        if (!Array.isArray(item.lockedBy) || item.lockedBy.some((t) => typeof t !== 'string')) fail('doors: lockedBy inválido');
+      }
+    }
   }
   if (d.exit !== undefined) checkXY(d.exit as Record<string, unknown>, 'exit');
   return raw as DungeonMapData;

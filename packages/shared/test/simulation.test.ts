@@ -4,6 +4,7 @@ import {
   canMoveTo,
   createRng,
   DungeonSimulation,
+  lintDungeon,
   parseClientMessage,
   parseDungeon,
   TEST_DUNGEON,
@@ -98,4 +99,18 @@ test('parseClientMessage rechaza mensajes inválidos', () => {
   assert.equal(parseClientMessage('{"type":"MOVE","dir":"UP"}'), null);
   assert.equal(parseClientMessage('nope'), null);
   assert.deepEqual(parseClientMessage({ type: 'TURN', dir: 'LEFT' }), { type: 'TURN', dir: 'LEFT' });
+});
+
+test('lintDungeon acepta el mapa de prueba y detecta errores', () => {
+  assert.deepEqual(lintDungeon(TEST_DUNGEON).filter((i) => i.level === 'error'), []);
+  const broken = structuredClone(TEST_DUNGEON);
+  broken.doors = [{ id: 'door1', x: 3, y: 3, lockedBy: ['nope'] }];
+  broken.exit = { x: 0, y: 0 };
+  const errors = lintDungeon(broken).filter((i) => i.level === 'error').map((i) => i.message);
+  assert.ok(errors.some((m) => m.includes('"nope"')));
+  assert.ok(errors.some((m) => m.includes('salida debe estar sobre suelo')));
+  const walled = structuredClone(TEST_DUNGEON);
+  walled.rows = walled.rows.map((r, y) => (y === 9 ? r.slice(0, 7) + '#' + r.slice(8) : r)); // tapia la reja
+  walled.doors = (walled.doors ?? []).filter((dd) => dd.id !== 'gate1');
+  assert.ok(lintDungeon(walled).some((i) => i.message.includes('no es alcanzable')));
 });

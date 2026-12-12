@@ -1,6 +1,7 @@
 export * from './types.js';
 export * from './direction.js';
 export * from './map.js';
+export * from './lint.js';
 export * from './movement.js';
 export * from './triggers.js';
 export * from './combat.js';
