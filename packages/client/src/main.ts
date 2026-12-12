@@ -1,4 +1,7 @@
-import { CLASSES, type CharacterClass } from '@dungeon/shared';
+import { CLASSES, hasErrors, lintDungeon, validateDungeonData, type CharacterClass, type DungeonMapData } from '@dungeon/shared';
+import { ApiClient, loadSession, type DungeonSummary } from './net/api';
+import { defaultServerUrl, EDITOR_TEST_MAP_KEY } from './net/config';
+import { mountAccountWidget } from './ui/account';
 import type { GameConnection, GameMode } from './net/connection';
 import { OfflineConnection } from './net/offline';
 import { OnlineConnection } from './net/online';
@@ -10,8 +13,6 @@ import { controlsSummary, KEY_SCHEMES, loadKeyScheme, saveKeyScheme, type KeySch
 const params = new URLSearchParams(window.location.search);
 const envMode = import.meta.env.VITE_GAME_MODE === 'online' ? 'online' : 'offline';
 let mode: GameMode = params.get('mode') === 'online' ? 'online' : params.get('mode') === 'offline' ? 'offline' : envMode;
-const defaultServerUrl =
-  params.get('server') ?? (import.meta.env.VITE_SERVER_URL as string | undefined) ?? `ws://${window.location.hostname}:2567`;
 
 const CLASS_ICONS: Record<CharacterClass, string> = { WARRIOR: '⚔️', MAGE: '🔮', RANGER: '🏹', CLERIC: '✝️' };
 const NAMES = ['Aldric', 'Mirena', 'Thorgar', 'Ysolde', 'Corvin', 'Lysa', 'Bram', 'Nimue'];
@@ -57,7 +58,103 @@ const nameInput = $<HTMLInputElement>('player-name');
 const serverInput = $<HTMLInputElement>('server-url');
 const status = $('start-status');
 nameInput.value = params.get('name') ?? NAMES[Math.floor(Math.random() * NAMES.length)] ?? 'Aventurero';
-serverInput.value = defaultServerUrl;
+serverInput.value = defaultServerUrl(params);
+
+// --- Cuenta y mazmorra (solo online) ------------------------------------------
+const api = () => new ApiClient(serverInput.value);
+let selectedDungeon = params.get('dungeon') ?? '';
+let dungeonList: DungeonSummary[] = [];
+const dungeonSelect = $<HTMLSelectElement>('dungeon-select');
+
+function loadEditorTestMap(): DungeonMapData | null {
+  try {
+    const map = validateDungeonData(JSON.parse(localStorage.getItem(EDITOR_TEST_MAP_KEY) ?? 'null'));
+    return hasErrors(lintDungeon(map)) ? null : map;
+  } catch {
+    return null;
+  }
+}
+const editorTestMap = params.has('testmap') ? loadEditorTestMap() : null;
+
+function syncAccountName(): void {
+  const session = loadSession();
+  if (session) nameInput.value = session.username;
+  nameInput.disabled = mode === 'online' && !!session;
+  nameInput.title = nameInput.disabled ? 'Con sesión iniciada juegas con tu nombre de usuario.' : '';
+}
+
+function renderDungeonInfo(): void {
+  const d = dungeonList.find((x) => x.id === selectedDungeon);
+  const info = $('dungeon-info');
+  if (!selectedDungeon) info.textContent = 'La mazmorra oficial de pruebas: palanca, placas, un esqueleto y la salida.';
+  else if (!d) info.textContent = 'Mazmorra enlazada directamente.';
+  else if (!d.isValidated) info.textContent = 'Borrador: entra tú solo y llega a la salida para publicarla.';
+  else info.textContent = `${d.width}×${d.height} · de ${d.ownerName ?? 'oficial'} · superada ${d.clearCount} ${d.clearCount === 1 ? 'vez' : 'veces'} · ${d.deathCount} muertes`;
+}
+
+function renderDungeonSelect(): void {
+  dungeonSelect.innerHTML = '';
+  const add = (value: string, label: string, group?: HTMLOptGroupElement) => {
+    const o = document.createElement('option');
+    o.value = value;
+    o.textContent = label;
+    (group ?? dungeonSelect).appendChild(o);
+  };
+  add('', 'Cripta de Pruebas · oficial');
+  const published = dungeonList.filter((d) => d.isValidated);
+  const drafts = dungeonList.filter((d) => !d.isValidated);
+  if (published.length > 0) {
+    const g = document.createElement('optgroup');
+    g.label = 'Publicadas';
+    for (const d of published) add(d.id, `${d.title} — ${d.ownerName ?? 'oficial'}`, g);
+    dungeonSelect.appendChild(g);
+  }
+  if (drafts.length > 0) {
+    const g = document.createElement('optgroup');
+    g.label = 'Mis borradores (sin validar)';
+    for (const d of drafts) add(d.id, `✎ ${d.title}`, g);
+    dungeonSelect.appendChild(g);
+  }
+  if (selectedDungeon && !dungeonList.some((d) => d.id === selectedDungeon)) add(selectedDungeon, 'Mazmorra enlazada');
+  dungeonSelect.value = selectedDungeon;
+  renderDungeonInfo();
+}
+
+let refreshSeq = 0;
+async function refreshDungeons(): Promise<void> {
+  if (mode !== 'online') return;
+  const seq = ++refreshSeq;
+  const client = api();
+  try {
+    const session = await client.checkSession();
+    const [published, mine] = await Promise.all([client.listPublished(), session ? client.listMine() : Promise.resolve([])]);
+    if (seq !== refreshSeq) return;
+    const byId = new Map<string, DungeonSummary>();
+    for (const d of [...published, ...mine]) byId.set(d.id, d);
+    dungeonList = [...byId.values()];
+  } catch {
+    if (seq !== refreshSeq) return;
+    dungeonList = [];
+  }
+  renderDungeonSelect();
+}
+
+dungeonSelect.addEventListener('change', () => {
+  selectedDungeon = dungeonSelect.value;
+  renderDungeonInfo();
+});
+serverInput.addEventListener('change', () => void refreshDungeons());
+window.addEventListener('dungeon:session', () => {
+  syncAccountName();
+  void refreshDungeons();
+});
+mountAccountWidget($('account-box'), api);
+$<HTMLAnchorElement>('editor-link').addEventListener('click', (ev) => {
+  ev.preventDefault();
+  const q = new URLSearchParams();
+  if (serverInput.value !== defaultServerUrl(new URLSearchParams())) q.set('server', serverInput.value);
+  window.location.href = `editor.html${q.size > 0 ? `?${q}` : ''}`;
+});
 
 function renderPickers(): void {
   const classPicker = $('class-picker');
@@ -87,10 +184,13 @@ function renderPickers(): void {
     b.addEventListener('click', () => {
       mode = m;
       renderPickers();
+      void refreshDungeons();
     });
     modePicker.appendChild(b);
   }
   serverInput.classList.toggle('hidden', mode !== 'online');
+  $('online-section').classList.toggle('hidden', mode !== 'online');
+  syncAccountName();
 
   const schemePicker = $('scheme-picker');
   schemePicker.innerHTML = '';
@@ -135,7 +235,14 @@ function renderPickers(): void {
 
 async function start(): Promise<void> {
   const join = { name: nameInput.value.trim() || 'Aventurero', characterClass: selectedClass };
-  const connection: GameConnection = mode === 'online' ? new OnlineConnection(serverInput.value.trim()) : new OfflineConnection();
+  const session = loadSession();
+  const connection: GameConnection =
+    mode === 'online'
+      ? new OnlineConnection(serverInput.value.trim(), {
+          ...(session ? { token: session.token } : {}),
+          ...(selectedDungeon ? { dungeonId: selectedDungeon } : {}),
+        })
+      : new OfflineConnection(editorTestMap ?? undefined);
   status.className = 'mt-3 min-h-5 text-center text-sm text-stone-400';
   $<HTMLButtonElement>('start-btn').disabled = true;
   if (!texturesReady) status.textContent = 'Terminando de tallar la piedra…';
@@ -162,6 +269,10 @@ async function start(): Promise<void> {
 }
 
 renderPickers();
+void refreshDungeons();
+if (params.has('testmap') && !editorTestMap) {
+  status.textContent = 'El mapa de prueba del editor no es válido; se usará la cripta de pruebas.';
+}
 $('start-btn').addEventListener('click', () => void start());
 nameInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') void start();

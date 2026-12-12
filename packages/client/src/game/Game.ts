@@ -13,6 +13,7 @@ import {
   type GameEvent,
   type GameSnapshot,
   type PlayerCommand,
+  type RoomInfo,
 } from '@dungeon/shared';
 import type { ConnectionStatus, GameConnection, JoinRequest } from '../net/connection';
 import { DungeonRenderer } from '../render/DungeonRenderer';
@@ -38,6 +39,7 @@ export class Game {
   private lastMoveDir: PlayerCommand | null = null;
   private wasCleared = false;
   private reconnectNoticeShown = false;
+  private room: RoomInfo | null = null;
   private running = false;
 
   constructor(
@@ -70,7 +72,7 @@ export class Game {
 
   start(): void {
     this.connection.connect(this.join, {
-      onWelcome: (playerId, mapData, snapshot) => this.onWelcome(playerId, mapData, snapshot),
+      onWelcome: (playerId, mapData, snapshot, room) => this.onWelcome(playerId, mapData, snapshot, room),
       onState: (snapshot) => this.onState(snapshot),
       onEvents: (events) => events.forEach((e) => this.onEvent(e)),
       onStatus: (status, detail) => {
@@ -87,7 +89,7 @@ export class Game {
     });
   }
 
-  private onWelcome(playerId: string, mapData: DungeonMapData, snapshot: GameSnapshot): void {
+  private onWelcome(playerId: string, mapData: DungeonMapData, snapshot: GameSnapshot, room: RoomInfo): void {
     const reconnecting = this.myId !== null;
     this.reconnectNoticeShown = false;
     if (reconnecting) {
@@ -97,6 +99,7 @@ export class Game {
       this.wasCleared = false;
     }
     this.myId = playerId;
+    this.room = room;
     this.map = parseDungeon(mapData);
     this.renderer.setLocalPlayer(playerId);
     this.renderer.buildMap(this.map);
@@ -105,7 +108,11 @@ export class Game {
     if (reconnecting) {
       this.hud.addLog('Reconectado al servidor.', 'success');
     } else {
-      this.hud.addLog(`Bienvenido a ${this.map.name}. Busca la palanca para abrir la puerta.`, 'system');
+      const isTestCrypt = room.dungeonId === null && mapData.name === 'Cripta de Pruebas';
+      this.hud.addLog(`Bienvenido a ${this.map.name}. ${isTestCrypt ? 'Busca la palanca para abrir la puerta.' : 'Encuentra la salida.'}`, 'system');
+      if (room.validationRun) {
+        this.hud.addLog('Modo validación: llega a la salida para publicar tu mazmorra.', 'warn');
+      }
       this.hud.addLog(`${controlsSummary(this.keyScheme)} · F interactuar · 1-4 habilidades.`, 'system');
     }
     this.onState(snapshot);
@@ -139,7 +146,13 @@ export class Game {
       }
       if (snapshot.clearedBy.includes(me.id) && !this.wasCleared) {
         this.wasCleared = true;
-        this.hud.showVictory();
+        this.hud.showVictory(
+          this.room?.validationRun
+            ? 'Tu mazmorra queda validada y publicada.'
+            : this.room?.dungeonId
+              ? 'Has superado una mazmorra de la comunidad.'
+              : 'Has superado la cripta de pruebas.',
+        );
       }
     }
   }

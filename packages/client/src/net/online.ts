@@ -25,7 +25,11 @@ export class OnlineConnection implements GameConnection {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
 
-  constructor(private readonly url: string) {}
+  constructor(
+    private readonly url: string,
+    /** Token de sesión y mazmorra elegida (se reenvían al reconectar). */
+    private readonly target: { token?: string; dungeonId?: string } = {},
+  ) {}
 
   serverNow(): number {
     return performance.now() + (this.clockOffset ?? 0);
@@ -60,7 +64,14 @@ export class OnlineConnection implements GameConnection {
     this.ws = ws;
     let fatal = false;
     ws.addEventListener('open', () => {
-      const msg: ClientMessage = { type: 'JOIN', name: join.name, characterClass: join.characterClass, protocol: PROTOCOL_VERSION };
+      const msg: ClientMessage = {
+        type: 'JOIN',
+        name: join.name,
+        characterClass: join.characterClass,
+        protocol: PROTOCOL_VERSION,
+        ...(this.target.token ? { token: this.target.token } : {}),
+        ...(this.target.dungeonId ? { dungeonId: this.target.dungeonId } : {}),
+      };
       ws.send(JSON.stringify(msg));
     });
     ws.addEventListener('message', (ev) => {
@@ -76,7 +87,7 @@ export class OnlineConnection implements GameConnection {
           this.attempts = 0;
           this.syncClock(msg.snapshot);
           handlers.onStatus('connected');
-          handlers.onWelcome(msg.playerId, msg.map, msg.snapshot);
+          handlers.onWelcome(msg.playerId, msg.map, msg.snapshot, msg.room);
           break;
         case 'STATE':
           this.syncClock(msg.snapshot);

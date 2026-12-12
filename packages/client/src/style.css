@@ -106,3 +106,19 @@
     transform: translateX(3px);
   }
 }
+
+/* Editor de mazmorras */
+@layer components {
+  .ed-btn {
+    @apply rounded-sm border border-amber-800/80 bg-stone-900/80 px-2 py-1.5 text-xs font-bold tracking-wide text-amber-100 transition hover:border-amber-500 hover:bg-amber-950/60 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .ed-primary {
+    @apply border-amber-600 bg-gradient-to-b from-amber-700 to-amber-900 py-2 text-sm tracking-widest text-amber-50 hover:from-amber-600 hover:to-amber-800;
+  }
+  .ed-tool {
+    @apply flex min-w-16 flex-col items-center rounded-sm border border-amber-900/60 bg-black/50 px-2 py-1 text-[11px] text-stone-300 transition hover:border-amber-500;
+  }
+  .ed-tool[data-active='true'] {
+    @apply border-amber-400 bg-amber-900/40 text-amber-100;
+  }
+}

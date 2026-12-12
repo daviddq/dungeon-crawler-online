@@ -1,4 +1,4 @@
-import type { CharacterClass, DungeonMapData, GameEvent, GameSnapshot, PlayerCommand } from '@dungeon/shared';
+import type { CharacterClass, DungeonMapData, GameEvent, GameSnapshot, PlayerCommand, RoomInfo } from '@dungeon/shared';
 
 export type GameMode = 'offline' | 'online';
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'error';
@@ -9,7 +9,7 @@ export interface JoinRequest {
 }
 
 export interface ConnectionHandlers {
-  onWelcome(playerId: string, map: DungeonMapData, snapshot: GameSnapshot): void;
+  onWelcome(playerId: string, map: DungeonMapData, snapshot: GameSnapshot, room: RoomInfo): void;
   onState(snapshot: GameSnapshot): void;
   onEvents(events: GameEvent[]): void;
   /**

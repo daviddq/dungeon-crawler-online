@@ -225,7 +225,8 @@ export class Hud {
     row.classList.add('portrait-hit');
   }
 
-  showVictory(): void {
+  showVictory(subtitle: string): void {
+    $('victory-sub').textContent = subtitle;
     const v = $('victory');
     v.classList.remove('hidden');
     window.setTimeout(() => v.classList.add('hidden'), 6000);
@@ -323,13 +324,25 @@ export class Hud {
       `<div class="mt-1 flex gap-1">${Array.from({ length: total }, (_, i) =>
         `<div class="h-1.5 flex-1 rounded-sm ${i < n ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.8)]' : 'bg-stone-700'}"></div>`).join('')}</div>`;
     lines.push(`<div>🔘 Placas activadas: <b class="${pressed === map.plateIds.length ? 'text-emerald-300' : 'text-amber-200'}">${pressed}/${map.plateIds.length}</b>${bar(pressed, map.plateIds.length)}</div>`);
-    for (const id of map.leverIds) {
-      lines.push(`<div class="mt-2">🕹️ Palanca: <b class="${snapshot.triggers[id] ? 'text-emerald-300' : 'text-stone-400'}">${snapshot.triggers[id] ? 'arriba' : 'abajo'}</b></div>`);
+    // Con pocos mecanismos, uno por línea; con muchos (mapas del editor), un resumen.
+    if (map.leverIds.length <= 2) {
+      for (const id of map.leverIds) {
+        lines.push(`<div class="mt-2">🕹️ Palanca: <b class="${snapshot.triggers[id] ? 'text-emerald-300' : 'text-stone-400'}">${snapshot.triggers[id] ? 'arriba' : 'abajo'}</b></div>`);
+      }
+    } else {
+      const up = map.leverIds.filter((id) => snapshot.triggers[id]).length;
+      lines.push(`<div class="mt-2">🕹️ Palancas arriba: <b class="text-amber-200">${up}/${map.leverIds.length}</b></div>`);
     }
-    for (const door of map.doors.values()) {
-      const open = snapshot.doors[door.id] ?? door.isOpen;
-      const label = door.kind === 'PORTCULLIS' ? '⛓️ Reja' : '🚪 Puerta';
-      lines.push(`<div class="mt-1">${label}: <b class="${open ? 'text-emerald-300' : 'text-red-300'}">${open ? 'abierta' : 'cerrada'}</b></div>`);
+    const doors = [...map.doors.values()];
+    if (doors.length <= 2) {
+      for (const door of doors) {
+        const open = snapshot.doors[door.id] ?? door.isOpen;
+        const label = door.kind === 'PORTCULLIS' ? '⛓️ Reja' : '🚪 Puerta';
+        lines.push(`<div class="mt-1">${label}: <b class="${open ? 'text-emerald-300' : 'text-red-300'}">${open ? 'abierta' : 'cerrada'}</b></div>`);
+      }
+    } else {
+      const open = doors.filter((d) => snapshot.doors[d.id] ?? d.isOpen).length;
+      lines.push(`<div class="mt-1">🚪 Puertas abiertas: <b class="${open === doors.length ? 'text-emerald-300' : 'text-amber-200'}">${open}/${doors.length}</b></div>`);
     }
     const enemies = snapshot.entities.filter((e) => e.kind === 'ENEMY');
     const alive = enemies.filter((e) => e.alive).length;
