@@ -1,10 +1,28 @@
 // Dibujo del mapa en el canvas del editor (vista cenital).
-import type { Direction, DungeonIssue, DungeonMapData } from '@dungeon/shared';
-import { tileAt } from './model';
+import {
+  conditionsMet,
+  KEY_COLOR_DEFS,
+  parseCondition,
+  type Direction,
+  type DungeonIssue,
+  type DungeonMapData,
+  type EnemyType,
+} from '@dungeon/shared';
+import { tileAt, type Selection } from './model';
+
+/** Icono de cada enemigo en la vista cenital (y en la barra de pinceles). */
+export const ENEMY_ICONS: Record<EnemyType, string> = { SKELETON: '💀', RAT: '🐀', OGRE: '👹', CULTIST: '🧙' };
+
+/** ¿Empieza abierta la puerta? (las enlazadas, con todos los disparadores inactivos). */
+export function startsOpen(d: NonNullable<DungeonMapData['doors']>[number]): boolean {
+  if (d.key) return false;
+  if (d.lockedBy && d.lockedBy.length > 0) return conditionsMet(d.lockedBy, d.logic, {});
+  return !!d.isOpen;
+}
 
 export interface DrawOptions {
   cell: number;
-  selectedDoor: string | null;
+  selected: Selection | null;
   issues: DungeonIssue[];
   hover: { x: number; y: number } | null;
   /** Casilla resaltada al pulsar un problema de la lista. */
@@ -79,6 +97,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
       ctx.fillStyle = 'rgba(232,193,90,0.55)';
       ctx.fillRect(p.x * c + c * 0.2, p.y * c + c * 0.2, c * 0.6, c * 0.6);
     }
+    if (p.timer && p.mode !== 'LATCH') badge(ctx, p.x * c + c * 0.5, p.y * c + c * 0.82, c, `${p.timer}s`, '#ffd27a');
   }
   if (m.exit) {
     ctx.fillStyle = 'rgba(80,200,255,0.35)';
@@ -89,11 +108,44 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     ctx.lineWidth = Math.max(2, c * 0.07);
     ctx.stroke();
   }
+  // Cofres y objetos sueltos
+  for (const ch of m.chests ?? []) {
+    const x0 = ch.x * c;
+    const y0 = ch.y * c;
+    ctx.fillStyle = '#7a4e22';
+    ctx.fillRect(x0 + c * 0.16, y0 + c * 0.28, c * 0.68, c * 0.46);
+    ctx.fillStyle = '#5a3818';
+    ctx.fillRect(x0 + c * 0.16, y0 + c * 0.28, c * 0.68, c * 0.14);
+    ctx.fillStyle = '#9aa0a6';
+    ctx.fillRect(x0 + c * 0.3, y0 + c * 0.28, c * 0.06, c * 0.46);
+    ctx.fillRect(x0 + c * 0.64, y0 + c * 0.28, c * 0.06, c * 0.46);
+    ctx.fillStyle = ch.key ? KEY_COLOR_DEFS[ch.key].color : '#ffc94a';
+    ctx.fillRect(x0 + c * 0.45, y0 + c * 0.44, c * 0.1, c * 0.12);
+    // Frente del cofre
+    const [dx, dy] = DIR_VEC[ch.facing];
+    ctx.fillStyle = '#ffd27a';
+    ctx.beginPath();
+    ctx.arc(cx(ch.x) + dx * c * 0.42, cy(ch.y) + dy * c * 0.42, Math.max(1.5, c * 0.06), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const it of m.items ?? []) {
+    if (it.type === 'KEY') {
+      drawKey(ctx, cx(it.x), cy(it.y), c, it.key ? KEY_COLOR_DEFS[it.key].color : '#ccc');
+    } else {
+      ctx.font = `${Math.round(c * 0.62)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+      ctx.fillText(it.type === 'GOLD' ? '💰' : '🧪', cx(it.x), cy(it.y) + c * 0.04);
+    }
+  }
+
   for (const d of m.doors ?? []) {
-    const selected = d.id === o.selectedDoor;
+    const selected = o.selected?.kind === 'door' && d.id === o.selected.id;
+    const open = startsOpen(d);
     if (d.kind === 'PORTCULLIS') {
       ctx.strokeStyle = selected ? '#ffd27a' : '#9aa0a6';
       ctx.lineWidth = Math.max(1.5, c * 0.06);
+      ctx.globalAlpha = open ? 0.45 : 1;
       ctx.beginPath();
       for (let i = 1; i < 4; i++) {
         ctx.moveTo(d.x * c + (c * i) / 4, d.y * c + c * 0.12);
@@ -102,12 +154,33 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
       ctx.moveTo(d.x * c + c * 0.12, cy(d.y));
       ctx.lineTo(d.x * c + c * 0.88, cy(d.y));
       ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (open) {
+      // Empieza abierta: solo el contorno de la hoja.
+      ctx.strokeStyle = selected ? '#ffd27a' : '#c98a3a';
+      ctx.lineWidth = Math.max(1.5, c * 0.06);
+      ctx.setLineDash([Math.max(2, c * 0.1), Math.max(2, c * 0.08)]);
+      ctx.strokeRect(d.x * c + c * 0.12, d.y * c + c * 0.3, c * 0.76, c * 0.4);
+      ctx.setLineDash([]);
     } else {
       ctx.fillStyle = selected ? '#c98a3a' : '#7a4e22';
       ctx.fillRect(d.x * c + c * 0.12, d.y * c + c * 0.3, c * 0.76, c * 0.4);
       ctx.fillStyle = '#e0b060';
       ctx.fillRect(d.x * c + c * 0.62, d.y * c + c * 0.45, c * 0.08, c * 0.1);
     }
+    if (d.key) {
+      // Cerradura de color
+      ctx.fillStyle = KEY_COLOR_DEFS[d.key].color;
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx(d.x), cy(d.y), c * 0.17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#000';
+      ctx.fillRect(cx(d.x) - c * 0.025, cy(d.y) - c * 0.07, c * 0.05, c * 0.12);
+    }
+    if (d.lockedBy && d.lockedBy.length > 1 && d.logic === 'ANY') badge(ctx, d.x * c + c * 0.82, d.y * c + c * 0.18, c, '1+', '#7ad0ff');
     if (selected) {
       ctx.strokeStyle = '#ffd27a';
       ctx.lineWidth = 2;
@@ -136,6 +209,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
   }
   for (const lv of m.levers ?? []) {
     const [px, py] = facePoint(lv.x, lv.y, lv.face, 0.2);
+    if (lv.timer) badge(ctx, lv.x * c + c * 0.5, lv.y * c + c * 0.2, c, `${lv.timer}s`, '#ffd27a');
     ctx.strokeStyle = '#f0d040';
     ctx.lineWidth = Math.max(2, c * 0.1);
     ctx.lineCap = 'round';
@@ -161,20 +235,19 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
   };
   arrow(m.spawn.x, m.spawn.y, m.spawn.facing, '#58d36a');
   for (const e of m.enemies ?? []) {
-    ctx.fillStyle = '#efe9dc';
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.beginPath();
-    ctx.arc(cx(e.x), cy(e.y), c * 0.3, 0, Math.PI * 2);
+    ctx.arc(cx(e.x), cy(e.y), c * 0.36, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#1b1410';
-    ctx.beginPath();
-    ctx.arc(cx(e.x) - c * 0.1, cy(e.y) - c * 0.03, c * 0.06, 0, Math.PI * 2);
-    ctx.arc(cx(e.x) + c * 0.1, cy(e.y) - c * 0.03, c * 0.06, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.font = `${Math.round(c * 0.56)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ENEMY_ICONS[e.type] ?? '💀', cx(e.x), cy(e.y) + c * 0.03);
     const [dx, dy] = DIR_VEC[e.facing];
     ctx.strokeStyle = '#ff5a4a';
     ctx.lineWidth = Math.max(2, c * 0.08);
     ctx.beginPath();
-    ctx.moveTo(cx(e.x) + dx * c * 0.3, cy(e.y) + dy * c * 0.3);
+    ctx.moveTo(cx(e.x) + dx * c * 0.34, cy(e.y) + dy * c * 0.34);
     ctx.lineTo(cx(e.x) + dx * c * 0.5, cy(e.y) + dy * c * 0.5);
     ctx.stroke();
   }
@@ -185,18 +258,38 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
   for (const p of m.plates ?? []) triggers.set(p.id, p);
   ctx.setLineDash([Math.max(3, c * 0.15), Math.max(3, c * 0.12)]);
   for (const d of m.doors ?? []) {
-    for (const id of d.lockedBy ?? []) {
+    const sel = o.selected?.kind === 'door' && d.id === o.selected.id;
+    for (const cond of d.lockedBy ?? []) {
+      const { id, negated } = parseCondition(cond);
       const t = triggers.get(id);
       if (!t) continue;
-      ctx.strokeStyle = d.id === o.selectedDoor ? 'rgba(255,210,122,0.95)' : 'rgba(255,210,122,0.4)';
-      ctx.lineWidth = d.id === o.selectedDoor ? 2.5 : 1.5;
+      // Amarillo: debe estar activo. Rojo: debe estar inactivo.
+      const rgb = negated ? '255,110,90' : '255,210,122';
+      ctx.strokeStyle = `rgba(${rgb},${sel ? 0.95 : 0.4})`;
+      ctx.lineWidth = sel ? 2.5 : 1.5;
       ctx.beginPath();
       ctx.moveTo(cx(t.x), cy(t.y));
       ctx.lineTo(cx(d.x), cy(d.y));
       ctx.stroke();
+      if (negated && sel) {
+        ctx.setLineDash([]);
+        badge(ctx, cx(t.x) + (cx(d.x) - cx(t.x)) * 0.25, cy(t.y) + (cy(d.y) - cy(t.y)) * 0.25, c, 'NO', '#ff6e5a');
+        ctx.setLineDash([Math.max(3, c * 0.15), Math.max(3, c * 0.12)]);
+      }
     }
   }
   ctx.setLineDash([]);
+
+  // Selección (cualquier objeto)
+  if (o.selected && o.selected.kind !== 'door') {
+    const lists = { lever: m.levers, plate: m.plates, chest: m.chests, item: m.items, enemy: m.enemies } as const;
+    const obj = (lists[o.selected.kind] ?? []).find((x) => x.id === o.selected?.id);
+    if (obj) {
+      ctx.strokeStyle = '#ffd27a';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(obj.x * c + 2, obj.y * c + 2, c - 4, c - 4);
+    }
+  }
 
   // --- Problemas, foco y cursor ----------------------------------------------------
   for (const i of o.issues) {
@@ -214,4 +307,35 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(o.hover.x * c, o.hover.y * c, c, c);
   }
+}
+
+/** Etiqueta pequeña (temporizadores, lógica, enlaces invertidos). */
+function badge(ctx: CanvasRenderingContext2D, x: number, y: number, c: number, text: string, color: string): void {
+  const size = Math.max(8, Math.round(c * 0.3));
+  ctx.font = `bold ${size}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + 4;
+  ctx.fillStyle = 'rgba(0,0,0,0.75)';
+  ctx.fillRect(x - w / 2, y - size / 2 - 1, w, size + 2);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y + 0.5);
+}
+
+/** Llave de color vista desde arriba. */
+export function drawKey(ctx: CanvasRenderingContext2D, x: number, y: number, c: number, color: string): void {
+  ctx.strokeStyle = '#000';
+  ctx.fillStyle = color;
+  ctx.lineWidth = Math.max(1, c * 0.04);
+  ctx.beginPath();
+  ctx.arc(x - c * 0.16, y, c * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillRect(x - c * 0.06, y - c * 0.04, c * 0.34, c * 0.08);
+  ctx.fillRect(x + c * 0.16, y, c * 0.06, c * 0.12);
+  ctx.fillRect(x + c * 0.06, y, c * 0.05, c * 0.09);
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(x - c * 0.16, y, c * 0.045, 0, Math.PI * 2);
+  ctx.fill();
 }

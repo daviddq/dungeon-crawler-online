@@ -57,6 +57,7 @@
       <!-- Centro: herramientas y mapa -->
       <main class="flex min-w-0 flex-1 flex-col gap-3">
         <div id="tools" class="panel flex flex-wrap gap-1 p-2"></div>
+        <div id="brushes" class="flex flex-wrap gap-1 px-1"></div>
         <div id="tool-hint" class="px-1 text-sm text-amber-100/80"></div>
         <div id="canvas-wrap" class="panel flex min-h-0 flex-1 items-center justify-center overflow-auto p-3">
           <canvas id="map-canvas" class="cursor-crosshair select-none"></canvas>
@@ -65,12 +66,14 @@
       </main>
 
       <!-- Derecha: problemas -->
-      <aside class="panel flex w-72 shrink-0 flex-col gap-2 overflow-y-auto p-4">
+      <aside class="panel flex w-80 shrink-0 flex-col gap-2 overflow-y-auto p-4">
+        <div class="text-xs uppercase tracking-widest text-amber-200/80">Inspector</div>
+        <div id="inspector" class="border-b border-amber-900/50 pb-2"></div>
         <div class="text-xs uppercase tracking-widest text-amber-200/80">Problemas</div>
         <div id="issues" class="flex flex-col gap-1 text-sm"></div>
         <div class="mt-auto border-t border-amber-900/50 pt-3 text-[11px] leading-relaxed text-stone-500">
           <p class="mb-1">Para <b class="text-stone-300">publicar</b> una mazmorra: guárdala, pulsa «Validar online» y llega a la salida tú solo. Cualquier cambio posterior la vuelve a dejar en borrador.</p>
-          <p>Las puertas sin enlaces se abren a mano (F). Una puerta enlazada se abre cuando <b class="text-stone-300">todas</b> sus palancas/placas están activas.</p>
+          <p>Las puertas sin enlaces se abren a mano (F). Una puerta enlazada se abre cuando se cumplen <b class="text-stone-300">todas</b> (o <b class="text-stone-300">cualquiera</b>) de sus condiciones; un enlace rojo pide el disparador inactivo. Las cerraduras gastan una llave de su color.</p>
         </div>
       </aside>
     </div>

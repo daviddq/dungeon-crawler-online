@@ -18,7 +18,8 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 - [ ] Nice to have:
   - account management (change password, delete account);
   - a moderation tool to unpublish a dungeon;
-  - more enemy types in the editor once they exist.
+  - [x] more enemy types in the editor (2026-12-12: giant rat, ogre, acolyte);
+  - [x] door logic (ALL/ANY, negated conditions, doors that start open), timed levers and plates, coloured keys, chests and items (2026-12-12, [[0008-door-logic-keys-and-party-loot]]).
 
 ## Phase 4: World map and camps
 
@@ -31,10 +32,10 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 ## Phase 5: Progression and content
 
 - XP, levels and inventory, persisted by the server.
-- More classes, skills and enemies: ranged, casters, bosses. Every new enemy needs its sprite sheet (see [[generating-sprites]]).
+- More classes, skills and enemies: bosses, more casters (the first ranged enemy, the acolyte, exists). Every new enemy needs its sprite sheet (see [[generating-sprites]]).
 - Client-side movement prediction with reconciliation.
 - Positional audio.
-- More mechanisms: darts, pits you can fall into, teleporters, keys.
+- More mechanisms: darts, pits you can fall into, teleporters. Loot is per run today: spending gold needs progression.
 
 ## Loose ends
 

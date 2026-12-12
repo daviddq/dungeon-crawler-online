@@ -7,25 +7,25 @@ updated: 2026-12-12
 
 **Phase 3, the dungeon editor, is live** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core. Deployed on 2026-12-12.
 
-Last deployed commit: `b447bfe` (2026-12-12).
+Last deployed commit: `b447bfe` (2026-12-12). Later commits on `main` (door logic, keys, loot, new enemies) are not deployed yet.
 
 ## What works
 
 | Area | What exists | Note |
 |---|---|---|
-| Rules | Grid movement, collision, combat with GCD and cooldowns, AI with telegraphed attacks, levers, plates, doors, spike trap, exit | [[simulation]] |
+| Rules | Grid movement, collision, combat with GCD and cooldowns, AI with telegraphed attacks (melee and ranged), levers and plates (with timers), doors (manual, linked with ALL/ANY logic and negated conditions, or key-locked), chests, loose items, shared party loot, spike trap, exit | [[simulation]], [[mechanisms]] |
 | Modes | Offline (simulation in the browser) and online (authoritative server, up to 4 players per room) | [[0002-shared-simulation]] |
 | Maps | The "Cripta de Pruebas" test map (12×12), plus any published community dungeon | [[test-crypt]] |
 | Accounts | Username and password, session tokens. Optional for playing, required for creating dungeons | [[server]] |
-| Dungeon editor | Paint tiles, place objects, link triggers, live lint, test offline, save drafts, publish by clearing the dungeon online | [[dungeon-editor]] |
+| Dungeon editor | Paint tiles, place objects (4 enemy types, chests, items), link triggers (active or inactive), inspector for door logic, keys, timers and chest contents, live lint, test offline, save drafts, publish by clearing the dungeon online | [[dungeon-editor]] |
 | Rooms | The test crypt, one room per published dungeon, and a private validation room per draft | [[server]] |
 | Persistence | PostgreSQL: `pg` in production, PGlite in development and tests | [[database]] |
 | Scene | Procedural stone with real displacement, shadow-casting torches, high or low quality | [[scene-rendering]] |
 | Characters | Painted sprite sheets for the skeleton and all 4 classes | [[sprites]] |
 | HUD | Minimap with fog, party panel, d-pad with key labels, 4 skills with cooldowns, log and chat, mechanisms panel | [[controls-and-hud]] |
-| Network | Protocol v2, automatic reconnection | [[network-protocol]], [[client]] |
+| Network | Protocol v3, automatic reconnection | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
-| Tests | 9 shared tests (simulation and lint) and 4 server tests (API, permissions, validation, rooms) | [[local-development]] |
+| Tests | 22 shared tests (simulation, mechanisms and lint) and 4 server tests (API, permissions, validation, rooms) | [[local-development]] |
 
 ## Not built yet
 
@@ -41,4 +41,5 @@ See [[known-issues]]. The ones that matter most for further development:
 
 - **Database backups are local to the VM.** The NAS and Blob copies are still pending in the `azure` repo, so losing the VM loses accounts and dungeons.
 - In offline mode the party panel shows 3 simulated allies (`MockParty`) that do not exist in the simulation.
-- The editor is limited to 40×40 maps, and only skeletons as enemies.
+- The editor is limited to 40×40 maps.
+- Protocol v3 (2026-12-12) is not deployed yet: client and server must go out together.

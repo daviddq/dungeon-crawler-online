@@ -1,7 +1,10 @@
 // Editor 2D de mazmorras: pinta el mapa, coloca mecanismos, valida en vivo y
 // guarda en el servidor. "Probar offline" usa la misma simulación del juego.
 import {
+  ENEMIES,
+  ENEMY_TYPES,
   hasErrors,
+  KEY_COLOR_DEFS,
   lintDungeon,
   MapValidationError,
   normalizeDungeonData,
@@ -12,8 +15,24 @@ import {
 import { ApiClient, ApiError, loadSession, type DungeonSummary } from '../net/api';
 import { defaultServerUrl, EDITOR_TEST_MAP_KEY } from '../net/config';
 import { mountAccountWidget } from '../ui/account';
-import { drawMap } from './draw';
-import { applyTool, MAX_SIZE, MIN_SIZE, newMap, PAINT_TOOLS, resize, type Tool } from './model';
+import { drawMap, ENEMY_ICONS } from './draw';
+import { renderInspector } from './inspector';
+import {
+  applyTool,
+  DEFAULT_BRUSHES,
+  ITEM_BRUSHES,
+  MAX_SIZE,
+  MIN_SIZE,
+  newMap,
+  removeObject,
+  PAINT_TOOLS,
+  resize,
+  selectionExists,
+  type Brushes,
+  type ItemBrush,
+  type Selection,
+  type Tool,
+} from './model';
 
 const params = new URLSearchParams(window.location.search);
 const serverUrl = defaultServerUrl(params);
@@ -21,18 +40,21 @@ const api = new ApiClient(serverUrl);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const TOOLS: { id: Tool; key: string; icon: string; label: string; hint: string }[] = [
+  { id: 'SELECT', key: 'V', icon: '👆', label: 'Elegir', hint: 'Selecciona un objeto para cambiar sus propiedades en el inspector. Supr lo borra.' },
   { id: 'WALL', key: 'M', icon: '🧱', label: 'Muro', hint: 'Pinta muros. Arrastra para pintar varias casillas.' },
   { id: 'FLOOR', key: 'S', icon: '⬜', label: 'Suelo', hint: 'Pinta suelo transitable.' },
   { id: 'PIT', key: 'F', icon: '⚫', label: 'Foso', hint: 'Casilla infranqueable; los proyectiles la cruzan.' },
   { id: 'SPAWN', key: 'E', icon: '🟢', label: 'Entrada', hint: 'Coloca la entrada. Púlsala otra vez para girarla.' },
   { id: 'EXIT', key: 'X', icon: '🔵', label: 'Salida', hint: 'La runa de salida: llegar a ella supera la mazmorra.' },
   { id: 'TORCH', key: 'A', icon: '🔥', label: 'Antorcha', hint: 'En un muro junto a suelo. Púlsala para cambiar de cara o quitarla.' },
-  { id: 'LEVER', key: 'P', icon: '🕹️', label: 'Palanca', hint: 'En un muro junto a suelo; se acciona desde esa cara. Enlázala a una puerta.' },
-  { id: 'PLATE', key: 'L', icon: '🟨', label: 'Placa', hint: 'Púlsala para alternar: se suelta al salir (HOLD, hueca) / se queda pulsada (LATCH, rellena).' },
-  { id: 'DOOR', key: 'D', icon: '🚪', label: 'Puerta', hint: 'Púlsala para alternar puerta / reja. Sin enlaces se abre a mano con F.' },
+  { id: 'LEVER', key: 'P', icon: '🕹️', label: 'Palanca', hint: 'En un muro junto a suelo; se acciona desde esa cara. Púlsala para cambiar de cara o quitarla. Temporizador en el inspector.' },
+  { id: 'PLATE', key: 'L', icon: '🟨', label: 'Placa', hint: 'Placa de presión. Hueca: activa mientras se pisa (HOLD). Rellena: se queda hundida (LATCH). Modo y temporizador en el inspector.' },
+  { id: 'DOOR', key: 'D', icon: '🚪', label: 'Puerta', hint: 'Coloca una puerta o reja. En el inspector: a mano (y si empieza abierta), por mecanismos o con cerradura de color.' },
   { id: 'SPIKES', key: 'T', icon: '🔺', label: 'Pinchos', hint: 'Trampa: 8 de daño al pisarla (no se puede bloquear).' },
-  { id: 'SKELETON', key: 'K', icon: '💀', label: 'Esqueleto', hint: 'Enemigo cuerpo a cuerpo. Púlsalo para girarlo.' },
-  { id: 'LINK', key: 'N', icon: '🔗', label: 'Enlazar', hint: 'Elige una puerta y pulsa las palancas/placas que la abren (todas deben estar activas).' },
+  { id: 'ENEMY', key: 'K', icon: '💀', label: 'Enemigo', hint: 'Elige el tipo abajo. Púlsalo otra vez para girarlo.' },
+  { id: 'CHEST', key: 'C', icon: '🧰', label: 'Cofre', hint: 'Bloquea su casilla y se abre con F. Contenido (oro, llave, poción) en el inspector. Púlsalo para girarlo.' },
+  { id: 'ITEM', key: 'O', icon: '💰', label: 'Objeto', hint: 'Oro, poción o llave sueltos: se recogen al pisarlos. Elige cuál abajo.' },
+  { id: 'LINK', key: 'N', icon: '🔗', label: 'Enlazar', hint: 'Elige una puerta y pulsa palancas/placas: 1.er clic = debe estar activa (amarillo), 2.º = inactiva (rojo), 3.º = quitar.' },
   { id: 'ERASE', key: 'B', icon: '🧽', label: 'Borrar', hint: 'Quita el objeto de la casilla (no la entrada).' },
 ];
 
@@ -59,7 +81,8 @@ function loadDraft(): Doc | null {
 }
 let doc: Doc = loadDraft() ?? { map: newMap(), id: null, revision: 0, isValidated: false, dirty: false };
 let tool: Tool = 'WALL';
-let selectedDoor: string | null = null;
+let selected: Selection | null = null;
+let brushes: Brushes = { ...DEFAULT_BRUSHES };
 let issues: DungeonIssue[] = [];
 let hover: { x: number; y: number } | null = null;
 let flash: { x: number; y: number } | null = null;
@@ -94,7 +117,43 @@ function fitCell(): void {
 }
 
 function redraw(): void {
-  drawMap(ctx, doc.map, { cell, selectedDoor, issues, hover, flash });
+  drawMap(ctx, doc.map, { cell, selected, issues, hover, flash });
+}
+
+function select(sel: Selection | null): void {
+  selected = sel && selectionExists(doc.map, sel) ? sel : null;
+  renderInspectorPanel();
+  redraw();
+}
+
+function editMap(mutate: (m: DungeonMapData) => void): void {
+  const before = JSON.stringify(doc.map);
+  mutate(doc.map);
+  if (JSON.stringify(doc.map) === before) {
+    renderInspectorPanel();
+    return;
+  }
+  undoStack.push(before);
+  if (undoStack.length > 100) undoStack.shift();
+  redoStack.length = 0;
+  changed();
+}
+
+function renderInspectorPanel(): void {
+  if (selected && !selectionExists(doc.map, selected)) selected = null;
+  renderInspector($('inspector'), doc.map, selected, {
+    edit: editMap,
+    select,
+    linking: tool === 'LINK',
+    startLinking: (doorId) => {
+      selected = { kind: 'door', id: doorId };
+      setTool('LINK');
+      say('Pulsa las palancas y placas que controlan esta puerta.');
+    },
+    stopLinking: () => {
+      if (tool === 'LINK') setTool('SELECT');
+    },
+  });
 }
 
 function renderIssues(): void {
@@ -146,6 +205,7 @@ function refresh(): void {
   renderIssues();
   renderDocStatus();
   renderMyList();
+  renderInspectorPanel();
 }
 
 function changed(): void {
@@ -165,7 +225,7 @@ function restore(from: string[], to: string[]): void {
   if (!snap) return;
   to.push(JSON.stringify(doc.map));
   doc.map = JSON.parse(snap) as DungeonMapData;
-  if (selectedDoor && !(doc.map.doors ?? []).some((d) => d.id === selectedDoor)) selectedDoor = null;
+  if (!selectionExists(doc.map, selected)) selected = null;
   changed();
 }
 
@@ -184,12 +244,45 @@ function renderTools(): void {
   }
   const def = TOOLS.find((t) => t.id === tool);
   $('tool-hint').textContent = def ? `${def.icon} ${def.hint}` : '';
+  renderBrushes();
+}
+
+/** Pinceles de la herramienta activa (tipo de puerta, enemigo u objeto). */
+function renderBrushes(): void {
+  const bar = $('brushes');
+  bar.innerHTML = '';
+  const add = (label: string, active: boolean, title: string, onPick: () => void, color?: string) => {
+    const b = document.createElement('button');
+    b.className = 'ed-tool min-w-0 flex-row gap-1 px-2 text-xs';
+    b.dataset.active = String(active);
+    b.title = title;
+    b.textContent = label;
+    if (color) b.style.color = color;
+    b.addEventListener('click', () => {
+      onPick();
+      renderBrushes();
+    });
+    bar.appendChild(b);
+  };
+  if (tool === 'DOOR') {
+    add('🚪 Puerta', brushes.DOOR === 'DOOR', 'Puerta de madera', () => (brushes.DOOR = 'DOOR'));
+    add('⛓️ Reja', brushes.DOOR === 'PORTCULLIS', 'Reja de hierro (deja ver a través)', () => (brushes.DOOR = 'PORTCULLIS'));
+  } else if (tool === 'ENEMY') {
+    for (const t of ENEMY_TYPES) add(`${ENEMY_ICONS[t]} ${ENEMIES[t].name}`, brushes.ENEMY === t, ENEMIES[t].description, () => (brushes.ENEMY = t));
+  } else if (tool === 'ITEM') {
+    const label = (b: ItemBrush) => (b === 'GOLD' ? '💰 Oro' : b === 'POTION' ? '🧪 Poción' : `🗝️ Llave ${KEY_COLOR_DEFS[b.slice(4) as keyof typeof KEY_COLOR_DEFS].name}`);
+    for (const b of ITEM_BRUSHES) {
+      const color = b.startsWith('KEY_') ? KEY_COLOR_DEFS[b.slice(4) as keyof typeof KEY_COLOR_DEFS].color : undefined;
+      add(label(b), brushes.ITEM === b, label(b), () => (brushes.ITEM = b), color);
+    }
+  }
+  bar.classList.toggle('hidden', bar.childElementCount === 0);
 }
 
 function setTool(t: Tool): void {
   tool = t;
-  if (t !== 'LINK' && t !== 'DOOR') selectedDoor = null;
   renderTools();
+  renderInspectorPanel();
   redraw();
 }
 
@@ -202,8 +295,8 @@ function cellAt(ev: MouseEvent): { x: number; y: number } | null {
 
 function use(t: Tool, x: number, y: number, recordUndo: boolean): void {
   const before = JSON.stringify(doc.map);
-  const res = applyTool(doc.map, t, x, y, selectedDoor);
-  if (res.selectDoor !== undefined) selectedDoor = res.selectDoor;
+  const res = applyTool(doc.map, t, x, y, selected, brushes);
+  if (res.select !== undefined) selected = res.select;
   if (res.message) say(res.message);
   if (res.changed) {
     if (recordUndo) {
@@ -213,6 +306,7 @@ function use(t: Tool, x: number, y: number, recordUndo: boolean): void {
     }
     changed();
   } else {
+    renderInspectorPanel();
     redraw();
   }
 }
@@ -276,9 +370,11 @@ window.addEventListener('keydown', (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const t = TOOLS.find((x) => x.key === ev.key.toUpperCase());
   if (t) setTool(t.id);
-  if (ev.key === 'Escape') {
-    selectedDoor = null;
-    redraw();
+  if (ev.key === 'Escape') select(null);
+  if ((ev.key === 'Delete' || ev.key === 'Backspace') && selected) {
+    const sel = selected;
+    selected = null;
+    editMap((m) => removeObject(m, sel));
   }
 });
 window.addEventListener('resize', () => {
@@ -375,7 +471,7 @@ async function openDungeon(id: string): Promise<void> {
     doc = { map: rec.map, id: rec.id, revision: rec.revision, isValidated: rec.isValidated, dirty: false };
     undoStack.length = 0;
     redoStack.length = 0;
-    selectedDoor = null;
+    selected = null;
     saveDraft();
     say(`Abierta «${rec.title}».`);
     refresh();
@@ -389,7 +485,7 @@ $('new-btn').addEventListener('click', () => {
   doc = { map: newMap(), id: null, revision: 0, isValidated: false, dirty: false };
   undoStack.length = 0;
   redoStack.length = 0;
-  selectedDoor = null;
+  selected = null;
   saveDraft();
   say('Mazmorra nueva.');
   refresh();
@@ -491,7 +587,7 @@ $<HTMLInputElement>('import-file').addEventListener('change', (ev) => {
       doc = { map, id: null, revision: 0, isValidated: false, dirty: true };
       undoStack.length = 0;
       redoStack.length = 0;
-      selectedDoor = null;
+      selected = null;
       saveDraft();
       say('Mapa importado como mazmorra nueva.', 'ok');
       refresh();

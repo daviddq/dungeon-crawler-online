@@ -1,6 +1,16 @@
 // Operaciones de edición sobre un DungeonMapData (mutan el mapa recibido).
 // Sin DOM: la interfaz vive en main.ts y el dibujo en draw.ts.
-import { DIRECTIONS, step, type Direction, type DungeonMapData } from '@dungeon/shared';
+import {
+  DIRECTIONS,
+  ENEMY_TYPES,
+  KEY_COLORS,
+  parseCondition,
+  step,
+  type Direction,
+  type DungeonMapData,
+  type EnemyType,
+  type KeyColor,
+} from '@dungeon/shared';
 
 export type Tool =
   | 'WALL'
@@ -13,24 +23,46 @@ export type Tool =
   | 'PLATE'
   | 'DOOR'
   | 'SPIKES'
-  | 'SKELETON'
+  | 'ENEMY'
+  | 'CHEST'
+  | 'ITEM'
   | 'LINK'
+  | 'SELECT'
   | 'ERASE';
 
 /** Herramientas que pintan casillas (admiten arrastrar). */
 export const PAINT_TOOLS: readonly Tool[] = ['WALL', 'FLOOR', 'PIT'];
 
+/** Variantes ("pinceles") de las herramientas que colocan cosas de varios tipos. */
+export type DoorBrush = 'DOOR' | 'PORTCULLIS';
+export type ItemBrush = 'GOLD' | 'POTION' | `KEY_${KeyColor}`;
+export interface Brushes {
+  DOOR: DoorBrush;
+  ENEMY: EnemyType;
+  ITEM: ItemBrush;
+}
+export const DEFAULT_BRUSHES: Brushes = { DOOR: 'DOOR', ENEMY: 'SKELETON', ITEM: 'GOLD' };
+export const ITEM_BRUSHES: readonly ItemBrush[] = ['GOLD', 'POTION', ...KEY_COLORS.map((c) => `KEY_${c}` as const)];
+
 export const MIN_SIZE = 5;
 export const MAX_SIZE = 40;
 
+export type SelectionKind = 'door' | 'lever' | 'plate' | 'chest' | 'item' | 'enemy';
+export interface Selection {
+  kind: SelectionKind;
+  id: string;
+}
+
 export interface EditResult {
   changed: boolean;
-  /** Puerta seleccionada para enlazar, si la acción la elige. */
-  selectDoor?: string | null;
+  /** Objeto seleccionado tras la acción (undefined = sin cambios; null = ninguno). */
+  select?: Selection | null;
   message?: string;
 }
 
 const CW: Record<Direction, Direction> = { N: 'E', E: 'S', S: 'W', W: 'N' };
+
+type Lists = Required<Pick<DungeonMapData, 'torches' | 'levers' | 'plates' | 'doors' | 'traps' | 'enemies' | 'chests' | 'items'>>;
 
 export function newMap(width = 12, height = 12, name = 'Nueva mazmorra'): DungeonMapData {
   const rows: string[] = [];
@@ -53,6 +85,8 @@ export function newMap(width = 12, height = 12, name = 'Nueva mazmorra'): Dungeo
     traps: [],
     exit: { x: width - 2, y: height - 2 },
     enemies: [],
+    chests: [],
+    items: [],
   };
 }
 
@@ -69,18 +103,22 @@ export function validFaces(m: DungeonMapData, x: number, y: number): Direction[]
   });
 }
 
-function ensureLists(m: DungeonMapData): Required<Pick<DungeonMapData, 'torches' | 'levers' | 'plates' | 'doors' | 'traps' | 'enemies'>> {
+export function ensureLists(m: DungeonMapData): Lists {
   m.torches ??= [];
   m.levers ??= [];
   m.plates ??= [];
   m.doors ??= [];
   m.traps ??= [];
   m.enemies ??= [];
-  return m as Required<DungeonMapData>;
+  m.chests ??= [];
+  m.items ??= [];
+  return m as Lists;
 }
 
 export function nextId(m: DungeonMapData, prefix: string): string {
-  const used = new Set([...(m.levers ?? []), ...(m.plates ?? []), ...(m.doors ?? []), ...(m.enemies ?? [])].map((o) => o.id));
+  const used = new Set(
+    [...(m.levers ?? []), ...(m.plates ?? []), ...(m.doors ?? []), ...(m.enemies ?? []), ...(m.chests ?? []), ...(m.items ?? [])].map((o) => o.id),
+  );
   let n = 1;
   while (used.has(`${prefix}${n}`)) n++;
   return `${prefix}${n}`;
@@ -93,16 +131,70 @@ function floorOccupant(m: DungeonMapData, x: number, y: number): string | null {
   if ((m.plates ?? []).some(at(x, y))) return 'una placa';
   if ((m.doors ?? []).some(at(x, y))) return 'una puerta';
   if ((m.traps ?? []).some(at(x, y))) return 'una trampa';
+  if ((m.chests ?? []).some(at(x, y))) return 'un cofre';
+  if ((m.items ?? []).some(at(x, y))) return 'un objeto';
   return null;
 }
 
+/** Quita un disparador de todas las puertas que dependen de él. */
 function removeTrigger(m: DungeonMapData, id: string): void {
   for (const d of m.doors ?? []) {
-    if (d.lockedBy) {
-      d.lockedBy = d.lockedBy.filter((t) => t !== id);
-      if (d.lockedBy.length === 0) delete d.lockedBy;
+    if (!d.lockedBy) continue;
+    d.lockedBy = d.lockedBy.filter((c) => parseCondition(c).id !== id);
+    if (d.lockedBy.length === 0) {
+      delete d.lockedBy;
+      delete d.logic;
     }
   }
+}
+
+/** Objeto seleccionable en una casilla (las palancas, en su muro). */
+export function objectAt(m: DungeonMapData, x: number, y: number): Selection | null {
+  const find = (kind: SelectionKind, list: { id: string; x: number; y: number }[] | undefined) => {
+    const o = (list ?? []).find(at(x, y));
+    return o ? { kind, id: o.id } : null;
+  };
+  return (
+    find('door', m.doors) ??
+    find('plate', m.plates) ??
+    find('chest', m.chests) ??
+    find('item', m.items) ??
+    find('enemy', m.enemies) ??
+    find('lever', m.levers)
+  );
+}
+
+/** ¿Sigue existiendo el objeto seleccionado? */
+export function selectionExists(m: DungeonMapData, sel: Selection | null): boolean {
+  if (!sel) return false;
+  const lists: Record<SelectionKind, { id: string }[] | undefined> = {
+    door: m.doors,
+    lever: m.levers,
+    plate: m.plates,
+    chest: m.chests,
+    item: m.items,
+    enemy: m.enemies,
+  };
+  return (lists[sel.kind] ?? []).some((o) => o.id === sel.id);
+}
+
+/** Borra el objeto seleccionado (y sus enlaces si es un disparador). */
+export function removeObject(m: DungeonMapData, sel: Selection): boolean {
+  const l = ensureLists(m);
+  const lists: Record<SelectionKind, { id: string }[]> = {
+    door: l.doors,
+    lever: l.levers,
+    plate: l.plates,
+    chest: l.chests,
+    item: l.items,
+    enemy: l.enemies,
+  };
+  const list = lists[sel.kind];
+  const i = list.findIndex((o) => o.id === sel.id);
+  if (i < 0) return false;
+  list.splice(i, 1);
+  removeTrigger(m, sel.id);
+  return true;
 }
 
 /** Quita o recoloca lo que ya no encaja tras cambiar casillas o el tamaño. */
@@ -127,6 +219,8 @@ export function cleanup(m: DungeonMapData): void {
   m.doors = l.doors.filter(onFloor);
   m.traps = l.traps.filter(onFloor);
   m.enemies = l.enemies.filter(onFloor);
+  m.chests = l.chests.filter(onFloor);
+  m.items = l.items.filter(onFloor);
   if (m.exit && !onFloor(m.exit)) delete m.exit;
 }
 
@@ -147,26 +241,75 @@ function cycleWallObject<T extends { x: number; y: number; face: Direction }>(
   y: number,
   create: (face: Direction) => T,
   onRemove?: (o: T) => void,
-): EditResult {
+): { changed: boolean; message?: string; object?: T } {
   if (!isWall(m, x, y)) return { changed: false, message: 'Va en un muro que dé a una casilla de suelo.' };
   const faces = validFaces(m, x, y);
   if (faces.length === 0) return { changed: false, message: 'Ese muro no da a ningún suelo.' };
   const existing = list.find(at(x, y));
   if (!existing) {
-    list.push(create(faces[0] as Direction));
-    return { changed: true };
+    const o = create(faces[0] as Direction);
+    list.push(o);
+    return { changed: true, object: o };
   }
   const i = faces.indexOf(existing.face);
   if (i >= 0 && i < faces.length - 1) {
     existing.face = faces[i + 1] as Direction;
-  } else {
-    list.splice(list.indexOf(existing), 1);
-    onRemove?.(existing);
+    return { changed: true, object: existing };
   }
+  list.splice(list.indexOf(existing), 1);
+  onRemove?.(existing);
   return { changed: true };
 }
 
-export function applyTool(m: DungeonMapData, tool: Tool, x: number, y: number, selectedDoor: string | null): EditResult {
+/** Comprobación común para colocar un objeto de suelo nuevo. */
+function canPlaceOnFloor(m: DungeonMapData, x: number, y: number, what: string): string | null {
+  if (!isFloor(m, x, y)) return `${what} va sobre suelo.`;
+  const occ = floorOccupant(m, x, y);
+  return occ ? `Ahí ya hay ${occ}.` : null;
+}
+
+/**
+ * Enlace de un disparador con una puerta. Cada clic avanza el ciclo:
+ * sin enlace → debe estar activo → debe estar INACTIVO ("!id") → sin enlace.
+ */
+export function cycleLink(m: DungeonMapData, doorId: string, triggerId: string): EditResult {
+  const l = ensureLists(m);
+  const door = l.doors.find((d) => d.id === doorId);
+  if (!door) return { changed: false, message: 'Primero elige una puerta.' };
+  if (door.key) return { changed: false, message: 'Esta puerta tiene cerradura. Cámbiala a «Mecanismos» en el inspector para enlazarla.' };
+  const conds = [...(door.lockedBy ?? [])];
+  const i = conds.findIndex((c) => parseCondition(c).id === triggerId);
+  let message: string;
+  if (i < 0) {
+    conds.push(triggerId);
+    message = 'Enlazado: la puerta necesita este disparador ACTIVO.';
+  } else if (!(conds[i] as string).startsWith('!')) {
+    conds[i] = `!${triggerId}`;
+    message = 'Invertido: la puerta necesita este disparador INACTIVO (p. ej. se cierra al pisar la placa).';
+  } else {
+    conds.splice(i, 1);
+    message = 'Enlace quitado.';
+  }
+  if (conds.length > 0) door.lockedBy = conds;
+  else {
+    delete door.lockedBy;
+    delete door.logic;
+  }
+  delete door.isOpen;
+  // targetId es informativo: apunta a la última puerta enlazada.
+  const trigger = l.levers.find((t) => t.id === triggerId) ?? l.plates.find((t) => t.id === triggerId);
+  if (trigger) trigger.targetId = conds.some((c) => parseCondition(c).id === triggerId) ? door.id : '';
+  return { changed: true, message };
+}
+
+export function applyTool(
+  m: DungeonMapData,
+  tool: Tool,
+  x: number,
+  y: number,
+  selected: Selection | null,
+  brushes: Brushes = DEFAULT_BRUSHES,
+): EditResult {
   if (x < 0 || y < 0 || x >= m.width || y >= m.height) return { changed: false };
   const l = ensureLists(m);
   switch (tool) {
@@ -196,10 +339,12 @@ export function applyTool(m: DungeonMapData, tool: Tool, x: number, y: number, s
       m.exit = { x, y };
       return { changed: true };
     }
-    case 'TORCH':
-      return cycleWallObject(m, l.torches, x, y, (face) => ({ x, y, face }));
-    case 'LEVER':
-      return cycleWallObject(
+    case 'TORCH': {
+      const r = cycleWallObject(m, l.torches, x, y, (face) => ({ x, y, face }));
+      return { changed: r.changed, ...(r.message ? { message: r.message } : {}) };
+    }
+    case 'LEVER': {
+      const r = cycleWallObject(
         m,
         l.levers,
         x,
@@ -207,31 +352,30 @@ export function applyTool(m: DungeonMapData, tool: Tool, x: number, y: number, s
         (face) => ({ id: nextId(m, 'lever'), x, y, face, targetId: '' }),
         (lv) => removeTrigger(m, lv.id),
       );
+      return {
+        changed: r.changed,
+        ...(r.message ? { message: r.message } : {}),
+        ...(r.changed ? { select: r.object ? { kind: 'lever' as const, id: r.object.id } : null } : {}),
+      };
+    }
     case 'PLATE': {
       const p = l.plates.find(at(x, y));
-      if (p) {
-        p.mode = p.mode === 'LATCH' ? 'HOLD' : 'LATCH';
-        return { changed: true };
-      }
-      if (!isFloor(m, x, y)) return { changed: false, message: 'Las placas van sobre suelo.' };
-      const occ = floorOccupant(m, x, y);
-      if (occ) return { changed: false, message: `Ahí ya hay ${occ}.` };
-      l.plates.push({ id: nextId(m, 'plate'), x, y, targetId: '', mode: 'HOLD' });
-      return { changed: true };
+      if (p) return { changed: false, select: { kind: 'plate', id: p.id } };
+      const bad = canPlaceOnFloor(m, x, y, 'Una placa');
+      if (bad) return { changed: false, message: bad };
+      const id = nextId(m, 'plate');
+      l.plates.push({ id, x, y, targetId: '', mode: 'HOLD' });
+      return { changed: true, select: { kind: 'plate', id } };
     }
     case 'DOOR': {
       const d = l.doors.find(at(x, y));
-      if (d) {
-        d.kind = d.kind === 'PORTCULLIS' ? 'DOOR' : 'PORTCULLIS';
-        return { changed: true, selectDoor: d.id };
-      }
-      if (!isFloor(m, x, y)) return { changed: false, message: 'Las puertas van sobre suelo, en un hueco entre muros.' };
-      const occ = floorOccupant(m, x, y);
-      if (occ) return { changed: false, message: `Ahí ya hay ${occ}.` };
+      if (d) return { changed: false, select: { kind: 'door', id: d.id } };
+      const bad = canPlaceOnFloor(m, x, y, 'Una puerta');
+      if (bad) return { changed: false, message: `${bad} Mejor en un hueco entre muros.` };
       if (l.enemies.some(at(x, y))) return { changed: false, message: 'Ahí hay un enemigo.' };
-      const id = nextId(m, 'door');
-      l.doors.push({ id, x, y, kind: 'DOOR' });
-      return { changed: true, selectDoor: id };
+      const id = nextId(m, brushes.DOOR === 'PORTCULLIS' ? 'gate' : 'door');
+      l.doors.push({ id, x, y, kind: brushes.DOOR });
+      return { changed: true, select: { kind: 'door', id } };
     }
     case 'SPIKES': {
       const t = l.traps.find(at(x, y));
@@ -239,39 +383,60 @@ export function applyTool(m: DungeonMapData, tool: Tool, x: number, y: number, s
         l.traps.splice(l.traps.indexOf(t), 1);
         return { changed: true };
       }
-      if (!isFloor(m, x, y)) return { changed: false, message: 'Los pinchos van sobre suelo.' };
-      const occ = floorOccupant(m, x, y);
-      if (occ) return { changed: false, message: `Ahí ya hay ${occ}.` };
+      const bad = canPlaceOnFloor(m, x, y, 'Una trampa');
+      if (bad) return { changed: false, message: bad };
       l.traps.push({ x, y, type: 'SPIKES' });
       return { changed: true };
     }
-    case 'SKELETON': {
+    case 'ENEMY': {
       const e = l.enemies.find(at(x, y));
       if (e) {
         e.facing = CW[e.facing];
-        return { changed: true };
+        return { changed: true, select: { kind: 'enemy', id: e.id } };
       }
       if (!isFloor(m, x, y)) return { changed: false, message: 'Los enemigos van sobre suelo.' };
       if (m.spawn.x === x && m.spawn.y === y) return { changed: false, message: 'No en la entrada.' };
       if (l.doors.some(at(x, y))) return { changed: false, message: 'No en una puerta.' };
-      l.enemies.push({ id: nextId(m, 'skeleton'), type: 'SKELETON', x, y, facing: 'S' });
-      return { changed: true };
+      if (l.chests.some(at(x, y))) return { changed: false, message: 'No encima de un cofre.' };
+      const type = ENEMY_TYPES.includes(brushes.ENEMY) ? brushes.ENEMY : 'SKELETON';
+      const id = nextId(m, type.toLowerCase());
+      l.enemies.push({ id, type, x, y, facing: 'S' });
+      return { changed: true, select: { kind: 'enemy', id } };
     }
+    case 'CHEST': {
+      const c = l.chests.find(at(x, y));
+      if (c) {
+        c.facing = CW[c.facing];
+        return { changed: true, select: { kind: 'chest', id: c.id } };
+      }
+      const bad = canPlaceOnFloor(m, x, y, 'Un cofre');
+      if (bad) return { changed: false, message: bad };
+      if (l.enemies.some(at(x, y))) return { changed: false, message: 'Ahí hay un enemigo.' };
+      const id = nextId(m, 'chest');
+      l.chests.push({ id, x, y, facing: 'S', gold: 50 });
+      return { changed: true, select: { kind: 'chest', id } };
+    }
+    case 'ITEM': {
+      const it = l.items.find(at(x, y));
+      if (it) return { changed: false, select: { kind: 'item', id: it.id } };
+      const bad = canPlaceOnFloor(m, x, y, 'Un objeto');
+      if (bad) return { changed: false, message: bad };
+      const b = brushes.ITEM;
+      const id = nextId(m, b.startsWith('KEY_') ? 'key' : b === 'POTION' ? 'potion' : 'gold');
+      if (b === 'GOLD') l.items.push({ id, x, y, type: 'GOLD', amount: 25 });
+      else if (b === 'POTION') l.items.push({ id, x, y, type: 'POTION' });
+      else l.items.push({ id, x, y, type: 'KEY', key: b.slice(4) as KeyColor });
+      return { changed: true, select: { kind: 'item', id } };
+    }
+    case 'SELECT':
+      return { changed: false, select: objectAt(m, x, y) };
     case 'LINK': {
       const door = l.doors.find(at(x, y));
-      if (door) return { changed: false, selectDoor: door.id === selectedDoor ? null : door.id };
+      if (door) return { changed: false, select: selected?.kind === 'door' && selected.id === door.id ? null : { kind: 'door', id: door.id } };
       const trigger = l.levers.find(at(x, y)) ?? l.plates.find(at(x, y));
-      if (!trigger) return { changed: false, message: 'Elige una puerta y luego las palancas o placas que la abren.' };
-      const target = l.doors.find((d) => d.id === selectedDoor);
-      if (!target) return { changed: false, message: 'Primero elige una puerta.' };
-      const set = new Set(target.lockedBy ?? []);
-      if (set.has(trigger.id)) set.delete(trigger.id);
-      else set.add(trigger.id);
-      if (set.size > 0) target.lockedBy = [...set];
-      else delete target.lockedBy;
-      // targetId es informativo: apunta a la última puerta enlazada.
-      trigger.targetId = set.has(trigger.id) ? target.id : '';
-      return { changed: true };
+      if (!trigger) return { changed: false, message: 'Elige una puerta y luego las palancas o placas que la controlan.' };
+      if (selected?.kind !== 'door') return { changed: false, message: 'Primero elige una puerta.' };
+      return cycleLink(m, selected.id, trigger.id);
     }
     case 'ERASE': {
       for (const list of [l.torches, l.traps] as { x: number; y: number }[][]) {
@@ -281,12 +446,12 @@ export function applyTool(m: DungeonMapData, tool: Tool, x: number, y: number, s
           return { changed: true };
         }
       }
-      for (const list of [l.levers, l.plates, l.doors, l.enemies] as { id: string; x: number; y: number }[][]) {
+      for (const list of [l.levers, l.plates, l.doors, l.chests, l.items, l.enemies] as { id: string; x: number; y: number }[][]) {
         const i = list.findIndex(at(x, y));
         if (i >= 0) {
           const [o] = list.splice(i, 1);
           if (o) removeTrigger(m, o.id);
-          return { changed: true, ...(list === l.doors && o?.id === selectedDoor ? { selectDoor: null } : {}) };
+          return { changed: true, ...(o?.id === selected?.id ? { select: null } : {}) };
         }
       }
       if (m.exit && m.exit.x === x && m.exit.y === y) {
