@@ -13,6 +13,12 @@ The project was moved from `~/workspace/dungeons/dungeon-crawler-online` to `~/w
 ### The preview looks frozen or measures few FPS
 A hidden browser tab or pane throttles `requestAnimationFrame` and timers. The HUD looks stale and FPS figures are meaningless. Show the pane, or measure with `render` plus a synchronous `readPixels`. It also caused a real bug: turns got lost with a single-slot input buffer, which is why the input now keeps a queue of 3.
 
+### Server type-check fails with "has no exported member" after changing `shared`
+The server type-checks against `packages/shared/dist`. Run `npm run build -w @dungeon/shared` first. At runtime, `tsx` uses the `source` condition and does not have this problem.
+
+### PGlite: "ENOENT mkdir .data/pglite"
+Older builds did not create the folder. The server now creates it. In the Docker image, the `node` user cannot write to `/app`, so **production must set `DATABASE_URL`** (see [[deployment]]).
+
 ### Keys dispatched from the console do not move the player
 Synthetic `KeyboardEvent`s on `window` do not always reach `Input`. To drive the game in tests, use `window.__game` or place the camera directly.
 
@@ -50,6 +56,9 @@ Check public resolution with `1.1.1.1` before suspecting the server.
 The Cloudflare record has to be **DNS only**, not proxied.
 
 ## Game
+
+- Validation rooms hold one player. Opening the validation link in two tabs makes the second one fail with "Ya estás validando esta mazmorra en otra pestaña".
+- If the editor is used while signed out, a saved document's status can be stale (it shows a draft that was meanwhile published). Signing in refreshes it.
 
 - A single room of 4 players; when it empties, the dungeon resets.
 - Reconnecting gives the player a fresh start: new player id, back to the spawn point, and a reset dungeon if the room was empty (see [[client]]).

@@ -41,15 +41,18 @@ The user weighed the two options on 2026-12-12 and chose PostgreSQL:
    - RLS policies and grants for anonymous clients are dropped. Triggers that protect invariants stay, such as resetting `is_validated` when `map_data` changes.
    - Git history keeps the Supabase version.
 
-## Implementation notes
+## Implementation (as built, 2026-12-12)
 
-These are suggestions, to confirm when building:
-
-- **Driver:** `pg` (node-postgres) with a small pool.
-- **Migrations:** numbered SQL files in `packages/server`, applied at startup and tracked in a `schema_migrations` table.
-- **A repository interface** between the server and the database. Server tests use an in-memory fake, so they do not need Docker. The simulation stays pure (see [[0002-shared-simulation]]).
-- **Secrets:** the database password goes in `services/dungeon/.env` on the VM, which is not committed, following the `azure` repo's `.env.example` convention. Never in this repo.
-- **Rate-limit** sign-up and login attempts.
+- **Driver:** `pg` with a pool of 5 in production. **PGlite** (Postgres compiled to WebAssembly, in process) in development and tests, so neither needs Docker. This replaces the in-memory fake that was planned: tests run real SQL. Both sit behind the same small `Db` interface (`packages/server/src/db/db.ts`).
+- **Migrations:** a numbered list in `packages/server/src/db/migrations.ts`, applied at startup and tracked in `schema_migrations`. They are embedded in the code, so the Docker image needs no extra files. **Never edit a published migration: add a new one.**
+- **Repository:** `packages/server/src/db/repository.ts` holds all the SQL.
+- **Schema changes from the Supabase version:**
+  - `accounts` and `sessions` tables;
+  - `characters.account_id`;
+  - `dungeons.tile_x`/`tile_y` are nullable (plots come in phase 4);
+  - a `revision` column that the edit trigger increments. **Validation only counts for the revision that was played** (`markValidated(id, revision)`).
+- **Secrets:** `DATABASE_URL` goes in the VM's `services/dungeon/.env`, never in this repo.
+- **Rate limits:** 10 sign-up or login attempts per minute per IP, and 60 dungeon writes per minute per account.
 
 ## Consequences
 

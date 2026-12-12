@@ -8,7 +8,8 @@ Work sessions with Claude Code, newest first. Each note records what was asked, 
 
 | Date | Session | Result | Commits |
 |---|---|---|---|
-| 2026-12-12 | [[2026-12-12-loose-ends-and-adr-0007]] | ADR-0007 accepted; reconnection; azure branch merged | this commit |
+| 2026-12-12 | [[2026-12-12-phase-3-editor]] | Accounts, PostgreSQL/PGlite, rooms per dungeon, dungeon editor (not deployed) | `c6d17fe` … `3ee966f` |
+| 2026-12-12 | [[2026-12-12-loose-ends-and-adr-0007]] | ADR-0007 accepted; reconnection; azure branch merged | `9ed78da`, `a59e8aa`, `84c9071` |
 | 2026-12-12 | [[2026-12-12-documentation-vault]] | This vault | `b85417a`, `52ae4d1` |
 | 2026-12-12 | [[2026-12-12-cleric-and-production-update]] | Cleric sheet; production updated | `5f8e9f1` |
 | 2026-12-12 | [[2026-12-12-azure-deployment]] | Game published on vm-core + SWA | `2b33bc7` (+ `95d1b62` in `azure`) |

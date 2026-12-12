@@ -5,15 +5,15 @@ code: packages/shared/src/protocol.ts
 
 # Network protocol
 
-JSON over WebSocket. Defined in `shared`, so client and server share the types. See [[0003-authoritative-ws-server]].
+JSON over WebSocket. Defined in `shared`, so client and server share the types. See [[0003-authoritative-ws-server]]. Accounts and dungeon editing use the HTTP API, not this protocol (see [[server]]).
 
-`PROTOCOL_VERSION = 1`. **Bump it whenever the messages or snapshots change incompatibly, and deploy client and server together** (see [[deployment]]).
+`PROTOCOL_VERSION = 2` (since 2026-12-12; v1 had no token, dungeon or room info). **Bump it whenever the messages or snapshots change incompatibly, and deploy client and server together** (see [[deployment]]). On a mismatch the server answers `ERROR` asking the player to reload.
 
 ## Client → server
 
 | Message | Fields |
 |---|---|
-| `JOIN` | `name` (≤ 20 characters), `characterClass`, `protocol` |
+| `JOIN` | `name` (≤ 20 characters), `characterClass`, `protocol`. Optional: `token` (session, see [[server]]) and `dungeonId` (UUID; without it, the test crypt) |
 | `MOVE` | `dir`: `FORWARD`, `BACKWARD`, `STRAFE_LEFT` or `STRAFE_RIGHT` |
 | `TURN` | `dir`: `LEFT` or `RIGHT` |
 | `INTERACT` | none |
@@ -24,10 +24,10 @@ JSON over WebSocket. Defined in `shared`, so client and server share the types. 
 
 | Message | When |
 |---|---|
-| `WELCOME` | After `JOIN`: `playerId`, `roomId`, the full `map` (`DungeonMapData`) and the first `snapshot` |
+| `WELCOME` | After `JOIN`: `playerId`, `roomId`, `room` (`RoomInfo`: `dungeonId`, `validationRun`, `account`), the full `map` (`DungeonMapData`) and the first `snapshot` |
 | `STATE` | `snapshot`, only when something changed |
 | `EVENTS` | List of `GameEvent` |
-| `ERROR` | `message`: incompatible protocol, room full. The server then closes |
+| `ERROR` | `message`: incompatible protocol, room full, dungeon missing or not published, server full. The server then closes and the client does not retry |
 
 ## Validation
 

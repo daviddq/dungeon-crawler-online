@@ -7,24 +7,30 @@ updated: 2026-12-12
 
 Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Every phase must leave the game deployable.
 
-## Phase 3: 2D dungeon editor
+## Phase 3: 2D dungeon editor (built, not deployed)
 
-- Canvas editor on top of the [[map-format]] (`DungeonMapData`). It paints walls, floor and pits, places torches, levers, plates, doors, traps, enemies and the exit, and links triggers to doors (`lockedBy`).
-- Live validation with `validateDungeonData`, plus a BFS check that the exit is reachable. Today `validateDungeonData` only checks the shape and bounds of the map: it does not check that linked ids exist or that the exit can be reached.
-- A "try it" mode using the offline simulation, which already exists (see [[0002-shared-simulation]]).
-- Anti-troll publishing: the server marks a dungeon as validated when its creator beats it (the `CLEARED` event).
-- Needs **accounts and persistence**, as decided in [[0007-persistence-on-vm-core]]. In order:
-  1. Deploy the shared `services/postgres` container on vm-core (`azure` repo), with backups.
-  2. Add a persistence layer to the server: `pg`, migrations ported from the Supabase schema, a repository interface. Then delete `supabase/` and `persistence.ts`.
-  3. Accounts: sign up and log in over HTTP (scrypt, session tokens), and send the token in `JOIN` (a protocol bump).
-  4. The editor itself.
+- [x] Persistence layer: `pg` and PGlite, SQL migrations ported from the Supabase schema, a repository. `supabase/` deleted ([[0007-persistence-on-vm-core]]).
+- [x] Accounts: sign up and log in over HTTP (scrypt, session tokens), and the token sent in `JOIN` (protocol v2).
+- [x] Shared lint: ids, placement, door links, exit reachability ([[map-format]]).
+- [x] Rooms per dungeon, and private validation rooms for drafts.
+- [x] The editor: tools, links, live lint, undo, offline test, save, online validation ([[dungeon-editor]]).
+- [ ] **Deploy:**
+  1. Bring up `services/postgres` on vm-core (`azure` repo) with backups.
+  2. Create the `dungeon` database and role.
+  3. Set `DATABASE_URL` and `CORS_ORIGINS` for the game container.
+  4. Deploy the server and the client together ([[deployment]]).
+- [ ] Nice to have:
+  - account management (change password, delete account);
+  - a moderation tool to unpublish a dungeon;
+  - more enemy types in the editor once they exist.
 
 ## Phase 4: World map and camps
 
-- 2D world map by biome on top of `world_tiles`, with window queries (see [[database]]).
-- Plot rent and upkeep (`expires_at`, `release_expired_plots`).
+- 2D world map by biome on top of `world_tiles`, with window queries (see [[database]]). The world needs seeding: the old 32×32 Supabase seed is in git history.
+- Placing published dungeons on plots (`dungeons.tile_x`/`tile_y`, nullable today).
+- Plot rent and upkeep (`expires_at`), with a timer in the server that releases expired plots.
 - Camp or pre-dungeon hub: recruiting lobby and `min_players` before the instance is created.
-- `RoomManager`: one instance per party and dungeon, replacing the single `main` room of the [[server]]. The WebSocket is authenticated.
+- `RoomManager` today has one shared room per published dungeon. Phase 4 needs one instance per party.
 
 ## Phase 5: Progression and content
 
@@ -43,5 +49,5 @@ Small tasks found along the way that belong to no phase:
 - [x] `.claude/launch.json` goes into `.gitignore` (2026-12-12).
 - [x] Decide what happens to `supabase/`: delete it when the new persistence lands ([[0007-persistence-on-vm-core]]).
 - [x] Reconnect automatically when the WebSocket drops (2026-12-12).
-- [ ] Reconnection without losing your place: needs sessions on the server, which come with accounts.
+- [ ] Reconnection without losing your place: accounts exist now, so the server could hand a returning account its old player back.
 - [ ] Add tests: rendering and the server have none.

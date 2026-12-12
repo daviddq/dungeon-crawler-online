@@ -5,35 +5,40 @@ updated: 2026-12-12
 
 # Current state
 
-**Phases 1 and 2 are done.** The playable dungeon prototype is live at https://dungeons.daviddiaz.es. Last reviewed commit: `5f8e9f1` (2026-12-12).
+**Phase 3, the dungeon editor, is built and tested locally, but not deployed.** Production at https://dungeons.daviddiaz.es still runs phase 2. Phase 3 needs PostgreSQL on vm-core first (see [[deployment]]).
+
+Last reviewed commit: `3ee966f` (2026-12-12).
 
 ## What works
 
 | Area | What exists | Note |
 |---|---|---|
 | Rules | Grid movement, collision, combat with GCD and cooldowns, AI with telegraphed attacks, levers, plates, doors, spike trap, exit | [[simulation]] |
-| Modes | Offline (simulation in the browser) and online (authoritative server, up to 4 players) | [[0002-shared-simulation]] |
-| Map | "Cripta de Pruebas", 12×12 | [[test-crypt]] |
-| Scene | Procedural stone with real displacement, 7 shadow-casting torches, high or low quality | [[scene-rendering]] |
+| Modes | Offline (simulation in the browser) and online (authoritative server, up to 4 players per room) | [[0002-shared-simulation]] |
+| Maps | The "Cripta de Pruebas" test map (12×12), plus any published community dungeon | [[test-crypt]] |
+| Accounts | Username and password, session tokens. Optional for playing, required for creating dungeons | [[server]] |
+| Dungeon editor | Paint tiles, place objects, link triggers, live lint, test offline, save drafts, publish by clearing the dungeon online | [[dungeon-editor]] |
+| Rooms | The test crypt, one room per published dungeon, and a private validation room per draft | [[server]] |
+| Persistence | PostgreSQL: `pg` in production, PGlite in development and tests | [[database]] |
+| Scene | Procedural stone with real displacement, shadow-casting torches, high or low quality | [[scene-rendering]] |
 | Characters | Painted sprite sheets for the skeleton and all 4 classes | [[sprites]] |
 | HUD | Minimap with fog, party panel, d-pad with key labels, 4 skills with cooldowns, log and chat, mechanisms panel | [[controls-and-hud]] |
-| Controls | Configurable scheme: "A/D turn" (default) or "Q/E turn" | [[controls-and-hud]] |
-| Production | Server container on vm-core, client on Static Web Apps | [[deployment]] |
-| Tests | 8 simulation tests (`node:test`) | [[local-development]] |
+| Network | Protocol v2, automatic reconnection | [[network-protocol]], [[client]] |
+| Production | Server container on vm-core and client on Static Web Apps, both still on phase 2 | [[deployment]] |
+| Tests | 9 shared tests (simulation and lint) and 4 server tests (API, permissions, validation, rooms) | [[local-development]] |
 
 ## Not built yet
 
-- **Persistence:** the server runs in memory. It will use PostgreSQL on vm-core with its own accounts (see [[0007-persistence-on-vm-core]]). The old Supabase schema is still in the repo, unused, until that lands.
-- **Accounts:** there is no login. The name is typed in the menu and the server does not authenticate anyone.
-- **More than one room:** there is a single `main` room for 4 players. When it empties, the dungeon resets.
-- **Dungeon editor, world map, camps and progression:** these are phases 3, 4 and 5 of the [[roadmap]].
-- **Client-side prediction:** the 150 ms interpolation hides latency on a LAN, but high latency will be noticeable.
-- **Audio:** there is none.
+- **World map, plots and camps:** phase 4. The `world_tiles` table exists but nothing uses it.
+- **Progression:** phase 5. The `characters` table exists but nothing uses it.
+- **Sessions in rooms:** after a reconnection the server treats the player as a new one.
+- **Account management:** there is no password change, password reset or account deletion. A forgotten password has to be reset by hand in the database.
+- **Client-side prediction and audio.**
 
 ## Known limitations
 
 See [[known-issues]]. The ones that matter most for further development:
 
-- In online mode the party panel shows the real teammates. In offline mode it shows 3 simulated allies (`MockParty`) that do not exist in the simulation.
-- The server only loads a map from the database when `DUNGEON_ID` and credentials are set, and only then records stats.
-- **Reconnecting gives the player a fresh start.** The client reconnects on its own after a drop, but the server keeps no sessions: the player comes back as a new player, and the dungeon starts over if the room was empty (see [[client]]).
+- **Production cannot be updated piecemeal.** The new server requires `DATABASE_URL`, and the new client speaks protocol v2. Deploy Postgres, then the server and the client together (see [[deployment]]).
+- In offline mode the party panel shows 3 simulated allies (`MockParty`) that do not exist in the simulation.
+- The editor is limited to 40×40 maps, and only skeletons as enemies.

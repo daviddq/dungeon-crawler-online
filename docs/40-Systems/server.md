@@ -5,38 +5,86 @@ code: packages/server/src/
 
 # Server
 
-Node 24 with `ws`, with no framework. See [[0003-authoritative-ws-server]].
+Node 24 with `ws`, with no framework. A single process serves the game's **WebSocket**, a small **HTTP API** and `/health`. See [[0003-authoritative-ws-server]] and [[0007-persistence-on-vm-core]].
 
 ## Files
 
 | File | Contents |
 |---|---|
-| `index.ts` | HTTP server with `/health`, the WebSocket server, the per-connection limits, the heartbeat and a clean shutdown on SIGINT and SIGTERM |
-| `Room.ts` | A room: one `DungeonSimulation` and its connected clients |
-| `env.ts` | Configuration. Loads the repo root `.env` if present (`process.loadEnvFile`) |
-| `persistence.ts` | Optional Supabase client (service role): loads `map_data` and records stats |
+| `index.ts` | HTTP server, WebSocket server, connection limits, async `JOIN`, heartbeat, session sweeper, clean shutdown |
+| `RoomManager.ts` | Chooses or creates the room for a `JOIN` |
+| `Room.ts` | One `DungeonSimulation` and its clients. Hooks for clears, deaths and empty rooms |
+| `api.ts` | HTTP API: accounts and dungeons. CORS and rate limits |
+| `auth.ts` | scrypt password hashes, session tokens, the token's SHA-256 |
+| `db/db.ts` | `Db` interface over `pg` (production) or PGlite (development and tests) |
+| `db/migrations.ts` | SQL migrations, applied at startup |
+| `db/repository.ts` | All the SQL (see [[database]]) |
+| `env.ts` | Configuration. Loads the repo root `.env` if present |
 
-## Room
+## Rooms
 
-- There is **a single room**, `main`, with a maximum of 4 players.
-- When the first player joins an empty room, a **new simulation** is created (enemies and mechanisms reset) and the 20 Hz timer starts. When the last one leaves, the timer stops.
-- `handle()` applies each command and calls `flush()` straight away, without waiting for the tick.
-- `flush()` sends `STATE` if the simulation is dirty, then `EVENTS` if there are any. If the room has a `dungeonId`, it records `clear` and `death` stats through the `increment_dungeon_stat` RPC.
+| Room | Key | Who | Players |
+|---|---|---|---|
+| Test crypt | `main` | Everyone | 4 |
+| Published dungeon | `d:<id>` | Everyone, guests included | 4 |
+| Validation run | `v:<id>:<account>` | Only the dungeon's author, signed in | 1 |
+
+- A room creates a **new simulation** when its first player joins, and stops its 20 Hz timer when the last one leaves. Dungeon rooms are deleted when they empty; `main` stays.
+- There are at most 50 rooms (`MAX_ROOMS`).
+- **Published rooms** record `clear` and `death` stats.
+- **Validation rooms:** when the author reaches the exit, the server runs `markValidated(id, revision)` and announces the result in the log. It only succeeds if the map has not changed since the room was opened. Validation runs do not count stats.
+- `JOIN` with a valid token uses the account's username as the player name.
+
+## HTTP API
+
+All routes are under `/api/`. JSON in and out, with errors as `{ error, issues? }` and messages in Spanish. Authentication is `Authorization: Bearer <token>`.
+
+| Method and path | Auth | What it does |
+|---|---|---|
+| `POST /api/auth/register` | — | `{username, password}` → `{token, account}`. Username 3–20 characters `[A-Za-z0-9_-]`, unique ignoring case. Password 8–128 characters |
+| `POST /api/auth/login` | — | Same input → `{token, account}` |
+| `POST /api/auth/logout` | token | Deletes the session |
+| `GET /api/me` | token | `{account}` |
+| `GET /api/dungeons` | — | Published dungeons (summaries) |
+| `GET /api/dungeons/mine` | token | The caller's dungeons, drafts included |
+| `GET /api/dungeons/:id` | — / owner | Full dungeon with `map`. Drafts are visible only to their owner (404 for anyone else) |
+| `POST /api/dungeons` | token | `{map}` → creates a draft. Maximum 20 per account |
+| `PUT /api/dungeons/:id` | owner | `{map}` → updates it. A different map unpublishes it |
+| `DELETE /api/dungeons/:id` | owner | Deletes it |
+
+- **Maps** go through `validateDungeonData`, then `normalizeDungeonData` (unknown fields are dropped), then `lintDungeon`. Any lint error gives 422 with `issues` (see [[map-format]]).
+- **Limits:**
+  - body size: 256 KB;
+  - 10 sign-up or login attempts per minute per IP (the last `X-Forwarded-For` entry, which Traefik sets);
+  - 60 writes per minute per account.
+- **Sessions** last 30 days. Expired sessions are swept every hour.
 
 ## Configuration
 
 | Variable | Default | Use |
 |---|---|---|
 | `PORT` | 2567 | HTTP and WebSocket port |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | empty | Enable persistence. Without them it runs in memory |
-| `DUNGEON_ID` | empty | Loads that `map_data` instead of the test map |
+| `DATABASE_URL` | empty | PostgreSQL. **Required in production** |
+| `PGLITE_DIR` | `<repo>/.data/pglite` | PGlite folder when there is no `DATABASE_URL`, or `memory` |
+| `CORS_ORIGINS` | `*` | Origins allowed to call the API, separated by commas. In production: `https://dungeons.daviddiaz.es` |
 
-**The service role key is never exposed to the client and never committed.** `.env` is in `.gitignore`. In production none of these variables are set (see [[0007-persistence-on-vm-core]]).
+The session tokens are bearer tokens and there are no cookies, so CORS only controls which origins may call the API.
 
 ## `/health`
 
-Returns `{ ok, players, tickRate, persistence }`. The Docker healthcheck and the deployment checks use it.
+Returns `{ ok, players, rooms, tickRate, database }`, where `database` is `postgres` or `pglite`. The Docker healthcheck and the deployment checks use it.
 
 ## Docker image
 
-`packages/server/Dockerfile` is multi-stage on `node:24-alpine`. The build context is the repo root. It only installs and builds `shared` and `server`, runs as the `node` user, and has a `HEALTHCHECK` with `wget` against `/health`. `.dockerignore` leaves out `art`, `supabase`, `tools`, `.env*` and other files. See [[deployment]].
+`packages/server/Dockerfile` is multi-stage on `node:24-alpine`. The build context is the repo root. It only installs and builds `shared` and `server`, runs as the `node` user, and has a `HEALTHCHECK` with `wget` against `/health`. The `node` user cannot write to `/app`, so **without `DATABASE_URL` the container fails at startup** because PGlite cannot create its folder. That is intended: production must use Postgres. See [[deployment]].
+
+## Tests
+
+`packages/server/test/api.test.ts`, run with `npm test` against in-memory PGlite. It covers:
+
+- migrations and their idempotence;
+- scrypt;
+- register, login, `/me` and logout;
+- dungeon CRUD and permissions;
+- validation tied to the revision, and editing unpublishing a dungeon;
+- room selection for drafts and published dungeons.

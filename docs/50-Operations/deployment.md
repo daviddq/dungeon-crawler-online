@@ -16,6 +16,30 @@ The **canonical runbook** is in the `azure` repo: `~/workspace/azure/docs/20-Ser
 
 The `azure` repo commit that adds the service (`95d1b62`) was merged into `main` on 2026-12-12.
 
+> [!warning] Phase 3 is not in production yet
+> Production runs the phase 2 server (`5f8e9f1`) and the phase 2 client, plus nothing of the 2026-12-12 work. **Do not redeploy only one half.**
+>
+> - The new server requires `DATABASE_URL`: without it the container fails at startup.
+> - The new client speaks protocol v2, which the old server rejects.
+
+## First deployment of phase 3
+
+All of this is done in the `azure` repo, following its conventions, and has to be approved by the user first:
+
+1. **Postgres on vm-core.**
+   - Bring up the prepared `services/postgres` container.
+   - Create the `dungeon` database and a `dungeon` role that owns it.
+   - Set up the daily encrypted `pg_dump` to Blob and test a restore (`azure` runbooks).
+2. **Game container.**
+   - Add `DATABASE_URL=postgres://dungeon:<password>@<postgres host>:5432/dungeon` and `CORS_ORIGINS=https://dungeons.daviddiaz.es` to `/opt/services/dungeon/.env` on the VM. Never commit it.
+   - Put the container on the same Docker network as Postgres (`services/dungeon/docker-compose.yml`).
+   - Write the variables into `services/dungeon/.env.example`.
+3. **Server, then client right after,** with the procedures below. The server creates the tables at startup: look for `[db] Migraciones aplicadas: 1` in the logs.
+4. **Check:**
+   - `/health` returns `"database":"postgres"`;
+   - `https://dungeons.daviddiaz.es/editor.html` loads;
+   - create an account, save a dungeon, validate it, and see it in the menu from another browser.
+
 ## Update the server
 
 From the game repo, on `main` with everything committed:
@@ -54,7 +78,8 @@ Then, in the `azure` repo:
 
 - **When `PROTOCOL_VERSION` changes, deploy server and client together** (see [[network-protocol]]).
 - **Ask the user before pushing or deploying.** The repo is public.
-- The server keeps no data: a restart empties the room.
+- Game rooms live in memory, so a restart empties them. Accounts and dungeons live in Postgres and survive.
+- `editor.html` is a real file in the build, so Static Web Apps serves it without any routing change.
 
 ## DNS
 

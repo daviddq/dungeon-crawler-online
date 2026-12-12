@@ -8,13 +8,13 @@ tags: [operations, development]
 
 - Node.js 22 or later (tested with 24) and npm 10 or later.
 - Python 3 with Pillow, NumPy and SciPy, only to rebuild sprite sheets (see [[generating-sprites]]).
-- Optional: the Supabase CLI and Docker (see [[database]]).
+- No database to install: without `DATABASE_URL` the server uses PGlite (Postgres in WebAssembly) in `.data/pglite` (see [[database]]).
 
 ## Setup
 
 ```powershell
 npm install
-copy .env.example .env   # optional; without .env everything runs in memory
+copy .env.example .env   # optional; without it the server uses PGlite in .data/pglite
 ```
 
 ## Commands
@@ -25,7 +25,7 @@ copy .env.example .env   # optional; without .env everything runs in memory
 | `npm run dev:client` / `npm run dev:server` | Each on its own |
 | `npm run build` | Builds `shared` → `server` → `client` (strict `tsc` + `vite build`) |
 | `npm run typecheck` | Type checking in every package |
-| `npm test` | Simulation tests (`node:test` through `tsx`) |
+| `npm test` | Shared tests, then server tests (`node:test` through `tsx`, the server's against in-memory PGlite) |
 | `npm start` | Runs the built server (`packages/server/dist`) |
 | `npm run preview` | Serves the client build |
 
@@ -36,6 +36,8 @@ copy .env.example .env   # optional; without .env everything runs in memory
 - **Offline:** `npm run dev:client` and open http://localhost:5173.
 - **Online:** `npm run dev`, then open http://localhost:5173/?mode=online in **two tabs** to see two players.
 - **Server health:** http://localhost:2567/health.
+- **Accounts and the editor:** in the online menu, create an account in the "Cuenta" box, then open "Editor de mazmorras →" (http://localhost:5173/editor.html). See [[dungeon-editor]].
+- **Fresh database:** stop the server and delete `.data/pglite`.
 - **Another person on the LAN:**
   1. Run `npm run dev:server`.
   2. Run `npm run dev -w @dungeon/client -- --host`.
@@ -52,3 +54,4 @@ The Claude desktop app's preview uses `.claude/launch.json`, with two configurat
 - In development, `window.__game` exposes the `Game` instance in the console: its renderer, materials, connection and so on.
 - In offline mode the whole simulation runs in the browser, which makes it the easiest place to reproduce a rule bug.
 - If the client fails to resolve `@dungeon/shared` after moving the repo folder, run `npm install` again (see [[known-issues]]).
+- The server type-checks against `shared/dist`. After changing `shared`, run `npm run build -w @dungeon/shared` before `npm run typecheck`, or the server reports missing exports.

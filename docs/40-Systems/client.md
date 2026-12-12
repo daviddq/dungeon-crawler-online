@@ -5,19 +5,21 @@ code: packages/client/src/
 
 # Client
 
-Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vite`). It is a static site: it builds to `packages/client/dist`.
+Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vite`). It is a static site with **two pages**: the game (`index.html`) and the dungeon editor (`editor.html`, see [[dungeon-editor]]). It builds to `packages/client/dist`.
 
 ## Structure
 
 | Path | Contents |
 |---|---|
 | `index.html` | The HUD and start screen markup (Tailwind). Loads `style.css` with a `<link>` to avoid an unstyled flash |
-| `src/main.ts` | Start screen: class, mode, key scheme and quality pickers. Kicks off texture generation and creates `Game` |
+| `src/main.ts` | Start screen: class, mode, account, dungeon, key scheme and quality pickers. Kicks off texture generation and creates `Game`. With `?testmap`, plays the editor's map offline |
 | `src/game/Game.ts` | Orchestrator: connects the `GameConnection`, the input, the renderer and the HUD. Turns events into log lines and effects |
 | `src/game/Input.ts` | Keyboard and clicks, a queue of up to 3 commands, repeat while held |
 | `src/game/controls.ts` | Key schemes (see [[controls-and-hud]]) |
 | `src/game/MockParty.ts` | 3 simulated allies for the party panel in offline mode |
-| `src/net/` | `GameConnection` and its `OfflineConnection` and `OnlineConnection` implementations |
+| `src/net/` | `GameConnection` and its `OfflineConnection` and `OnlineConnection` implementations. `api.ts` is the HTTP API client and stored session; `config.ts` holds the server URL and editor keys |
+| `src/ui/account.ts` | Sign-in widget, shared with the editor |
+| `src/editor/` | The dungeon editor (see [[dungeon-editor]]) |
 | `src/hud/Hud.ts`, `Minimap.ts` | HUD and minimap with fog |
 | `src/render/DungeonRenderer.ts` | Three.js scene: map geometry, lights, mechanisms, entities, effects |
 | `src/render/stone.ts`, `stone.worker.ts`, `textures.ts` | Procedural stone and materials (see [[scene-rendering]]) |
@@ -28,7 +30,12 @@ Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vit
 ## Modes and server URL
 
 - **Mode:** `?mode=`, then `VITE_GAME_MODE`, otherwise `offline`.
-- **Server:** `?server=`, then `VITE_SERVER_URL`, otherwise `ws://<same host>:2567`.
+- **Server:** `?server=`, then `VITE_SERVER_URL`, otherwise `ws://<same host>:2567`. The HTTP API is the same host with `http(s)://`.
+- **Online menu:**
+  - The account widget handles sign-in and sign-up; the session is stored in `localStorage` as `dungeon.session`.
+  - With a session, the player name is the username.
+  - The dungeon picker lists the test crypt, the published dungeons and the player's own drafts. `?dungeon=<id>` preselects one.
+  - A `401` from the API clears the stored session.
 - If the **first** connection fails, the start screen shows the error, or "¿Está el servidor arrancado?", and nothing is retried.
 - **Reconnection:** if the socket drops after entering, `OnlineConnection` retries after 0.5, 1, 2 and 4 s, then every 8 s, for up to 10 attempts (about a minute). It then sends `JOIN` again.
   - The status goes `reconnecting` → `connected`. The log shows "Conexión perdida. Reconectando…" once, then "Reconectado al servidor.".

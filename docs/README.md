@@ -44,7 +44,7 @@ This vault and the code together are the **source of truth** for the project. Th
 ## Game
 
 - [[movement]] · [[combat]] · [[enemies-and-ai]] · [[mechanisms]]
-- [[map-format]] · [[test-crypt]] · [[controls-and-hud]]
+- [[map-format]] · [[test-crypt]] · [[controls-and-hud]] · [[dungeon-editor]]
 
 ## Systems
 
@@ -66,8 +66,8 @@ This vault and the code together are the **source of truth** for the project. Th
 |---|---|
 | Repository | `github.com/daviddq/dungeon-crawler-online` (public), branch `main` |
 | Production | https://dungeons.daviddiaz.es · `wss://dungeons-ws.daviddiaz.es` |
-| Stack | TypeScript · Three.js · Vite · Tailwind · Node 24 + `ws` |
+| Stack | TypeScript · Three.js · Vite · Tailwind · Node 24 + `ws` · PostgreSQL |
 | Server tick | 20 Hz |
-| Players per room | 4, in a single room |
-| Persistence | None in use (everything in memory) |
+| Players per room | 4 (1 in validation runs). Rooms: the test crypt plus one per published dungeon |
+| Persistence | PostgreSQL (PGlite in development). Production still runs phase 2, with no database |
 | In-game language | Spanish (UI texts and log messages) |

@@ -39,6 +39,7 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 | `combat.ts` | Skills, classes, enemies, damage, cooldowns, RNG | [[combat]] |
 | `ai.ts` | `updateEnemy` | [[enemies-and-ai]] |
 | `protocol.ts` | Messages and validation | [[network-protocol]] |
+| `lint.ts` | `lintDungeon`, `normalizeDungeonData` | [[map-format]] |
 
 ## Events (`GameEvent`)
 
@@ -46,7 +47,7 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 
 ## Tests
 
-`packages/shared/test/simulation.test.ts`, run with `npm test`. 8 tests:
+`packages/shared/test/simulation.test.ts`, run with `npm test` (which also runs the server tests, see [[server]]). 9 tests:
 
 1. The test map is 12×12 and valid.
 2. `canMoveTo` blocks walls, pits, closed doors and occupied tiles.
@@ -56,5 +57,6 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 6. The enemy telegraphs and hits the tile in front; dodging avoids the damage.
 7. GCD and per-skill cooldowns are respected.
 8. `parseClientMessage` rejects invalid messages.
+9. `lintDungeon` accepts the test map and catches broken links, a misplaced exit and an unreachable exit.
 
 **Any rule change should come with a test here.** The simulation is the only part of the project that is easy to test in isolation.
