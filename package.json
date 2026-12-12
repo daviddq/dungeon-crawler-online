@@ -2,7 +2,7 @@
   "name": "dungeon-crawler-online",
   "version": "0.1.0",
   "private": true,
-  "description": "Dungeon crawler 3D multijugador por casillas en navegador (TypeScript + Three.js + Node + Supabase)",
+  "description": "Dungeon crawler 3D multijugador por casillas en navegador (TypeScript + Three.js + Node + PostgreSQL)",
   "type": "module",
   "workspaces": [
     "packages/shared",

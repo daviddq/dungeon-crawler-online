@@ -16,7 +16,7 @@ function isInt(v: unknown): v is number {
 
 /**
  * Valida un `map_data` de origen no confiable (JSON importado, fila de
- * Supabase, editor) y lo devuelve tipado. Lanza MapValidationError si falla.
+ * base de datos, editor) y lo devuelve tipado. Lanza MapValidationError si falla.
  */
 export function validateDungeonData(raw: unknown): DungeonMapData {
   const fail = (msg: string): never => {

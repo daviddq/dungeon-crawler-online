@@ -2,10 +2,11 @@
 
 Dungeon crawler 3D multijugador por casillas en el navegador, en la línea de los
 clásicos de primera persona con movimiento en rejilla. **TypeScript · Three.js ·
-Node.js (WebSockets) · Supabase.**
+Node.js (WebSockets) · PostgreSQL.**
 
-Estado actual: **Fases 1 y 2**. Hay un prototipo jugable en local (offline y
-online) con un mapa de prueba de 12×12.
+Estado actual: **fase 3**. Prototipo jugable (offline y online) con la cripta
+de pruebas de 12×12, cuentas de usuario y un **editor 2D de mazmorras**: las
+mazmorras se publican cuando su autor las supera.
 
 **Documentación:** la bóveda de Obsidian en [`docs/`](docs/README.md) (en inglés) es,
 junto con el código, la fuente de verdad del proyecto: visión, decisiones (ADR),
@@ -22,6 +23,7 @@ dungeon-crawler-online/
 │  │  ├─ src/types.ts         Tile, Door, Entity, DungeonMapData (= dungeons.map_data), eventos
 │  │  ├─ src/direction.ts     Orientaciones N/E/S/W, giros, movimiento relativo
 │  │  ├─ src/map.ts           validateDungeonData + parseDungeon (JSON -> casillas)
+│  │  ├─ src/lint.ts          lintDungeon (ids, enlaces, alcanzabilidad) + normalizeDungeonData
 │  │  ├─ src/movement.ts      canMoveTo (muros, fosos, puertas, ocupación) + BFS
 │  │  ├─ src/triggers.ts      Palancas / placas (HOLD | LATCH) -> puertas vinculadas
 │  │  ├─ src/combat.ts        Habilidades, GCD, cooldowns, fórmula de daño, clases
@@ -33,14 +35,14 @@ dungeon-crawler-online/
 │  ├─ client/                 Vite + Three.js + TailwindCSS
 │  │  ├─ src/render/          Geometría, piedra procedural en Web Workers (color/normal/rugosidad/desplazamiento), sprites
 │  │  ├─ src/hud/             HUD (grupo, habilidades, log/chat, puzles) + minimapa con niebla
-│  │  ├─ src/net/             OfflineConnection (sim local) / OnlineConnection (WebSocket)
-│  │  └─ src/game/            Orquestador, input, esquemas de teclas (controls.ts), grupo simulado
-│  └─ server/                 Node + ws: salas autoritativas, Supabase opcional
-├─ supabase/
-│  ├─ schema.sql              Esquema completo (tablas, índices, RLS, RPCs)
-│  ├─ migrations/             Mismo esquema como migración de la CLI
-│  ├─ seed.sql                Mapamundi 32×32 por biomas
-│  └─ config.toml             Configuración local de la Supabase CLI
+│  │  ├─ src/net/             OfflineConnection / OnlineConnection (WebSocket, reconexión) + API HTTP
+│  │  ├─ src/game/            Orquestador, input, esquemas de teclas (controls.ts), grupo simulado
+│  │  ├─ src/editor/          Editor 2D de mazmorras (editor.html)
+│  │  └─ src/ui/              Widget de cuenta (inicio y editor)
+│  └─ server/                 Node: WebSocket + API HTTP, salas por mazmorra, PostgreSQL
+│     ├─ src/db/              Conexión (pg / PGlite), migraciones SQL, repositorio
+│     ├─ src/api.ts           Cuentas y mazmorras (HTTP)
+│     └─ src/RoomManager.ts   Cripta de pruebas, salas publicadas y salas de validación
 ├─ tsconfig.base.json         TypeScript estricto (noUncheckedIndexedAccess, etc.)
 └─ .env.example
 ```
@@ -55,7 +57,8 @@ pruebas exacto del servidor.
 ## Requisitos
 
 - Node.js ≥ 22 (probado con 24) y npm ≥ 10
-- (Opcional) [Supabase CLI](https://supabase.com/docs/guides/cli) + Docker para la base de datos local
+- Nada más: en desarrollo la base de datos es [PGlite](https://pglite.dev) (PostgreSQL en WebAssembly,
+  dentro del proceso del servidor), guardada en `.data/pglite`.
 
 ## Puesta en marcha
 
@@ -169,52 +172,29 @@ fuente** (condición de exportación `source`), así que no hace falta recompila
 
 ---
 
-## Supabase
+## Base de datos y cuentas
 
-El esquema (`supabase/schema.sql`) crea:
+PostgreSQL (ver la ADR-0007 en `docs/`). El servidor aplica las migraciones al
+arrancar (`packages/server/src/db/migrations.ts`).
 
-| Tabla | Contenido |
-| --- | --- |
-| `profiles` | 1:1 con `auth.users` (username, avatar). Se crea sola al registrarse (trigger). |
-| `characters` | Clase, nivel, xp, `stats`/`inventory` (JSONB), posición en el mapamundi. |
-| `world_tiles` | Mapamundi: PK `(x, y)`, bioma, tipo de casilla. Índice GiST sobre `point(x,y)` para consultas por ventana. |
-| `dungeons` | Mazmorras oficiales/UGC: `map_data` (JSONB, mismo formato que `test-dungeon.json`), `is_validated`, `expires_at`, contadores. |
+- **Producción:** `DATABASE_URL=postgres://…` (contenedor Postgres compartido en vm-core).
+- **Desarrollo y tests:** sin `DATABASE_URL` se usa PGlite en `.data/pglite`
+  (`PGLITE_DIR=memory` para una base efímera). Bórrala para empezar de cero.
 
-Seguridad (RLS + permisos por columna):
+Cuentas propias con usuario y contraseña (hash scrypt, tokens de sesión cuyo hash
+se guarda en la base). El cliente nunca toca la base de datos: todo pasa por la
+API HTTP del propio servidor (`/api/auth/*`, `/api/dungeons*`).
 
-- Los clientes solo leen lo público y crean o editan lo suyo. El progreso
-  (xp, nivel, inventario, contadores, validación) solo lo escribe el servidor
-  con la *service role key*.
-- **Anti-troll:** una mazmorra se inserta con `is_validated = false`. Si se edita
-  `map_data` vuelve a quedar sin validar. Solo el servidor la marca como
-  validada, cuando su creador la supera.
-- **Rotación de parcelas:** `expires_at` + la función `release_expired_plots()`
-  (pensada para programarse con `pg_cron`).
-- RPC `increment_dungeon_stat(id, 'clear'|'death')` para las estadísticas.
+### Editor de mazmorras
 
-### Opción A: Supabase local (CLI + Docker)
+`editor.html` (enlace «Editor de mazmorras →» en el menú online). Pinta el mapa,
+coloca entrada, salida, antorchas, palancas, placas, puertas, pinchos y
+esqueletos, y enlaza disparadores con puertas. Los problemas se muestran en vivo.
 
-```powershell
-npm i -g supabase          # o: scoop install supabase
-cd dungeon-crawler-online
-supabase start             # aplica supabase/migrations y seed.sql
-supabase status            # copia API URL, anon key y service_role key a .env
-```
-
-`config.toml` se escribió a mano porque la CLI no estaba instalada. Si la CLI
-protesta por la versión, ejecuta `supabase init --force` y conserva las carpetas
-`migrations/` y `seed.sql`.
-
-### Opción B: proyecto en la nube
-
-1. Crea un proyecto en Supabase.
-2. *SQL Editor* → pega `supabase/schema.sql` → **Run**. Opcional: `supabase/seed.sql`.
-3. Copia `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` en `.env`.
-   **Nunca** expongas la service role key al cliente ni la subas al repo.
-
-Con credenciales en `.env`, el servidor activa la persistencia (lo indica en el
-arranque y en `/health`). Si defines `DUNGEON_ID`, carga ese `map_data` desde
-la tabla `dungeons` en lugar del mapa de prueba.
+1. **Probar offline:** juega el mapa en el navegador, sin servidor ni cuenta.
+2. **Guardar** (requiere cuenta): queda como **borrador**.
+3. **Validar online:** entras tú solo; al llegar a la salida se **publica** y
+   aparece en el menú para todos. Cualquier cambio posterior del mapa la devuelve a borrador.
 
 ---
 
@@ -223,7 +203,11 @@ la tabla `dungeons` en lugar del mapa de prueba.
 ```
 Cliente ──{JOIN, MOVE, TURN, INTERACT, SKILL, CHAT}──▶ Servidor (Room → DungeonSimulation, 20 Hz)
 Cliente ◀──{WELCOME, STATE(snapshot), EVENTS, ERROR}── Servidor
+Cliente ──HTTP /api/*──▶ Servidor (cuentas, mazmorras del editor) ──▶ PostgreSQL
 ```
+
+`JOIN` lleva opcionalmente el token de sesión y la mazmorra elegida
+(`PROTOCOL_VERSION` 2).
 
 - **Autoritativo:** el cliente solo envía intenciones. El servidor valida
   colisiones, cooldowns (GCD y por habilidad), ritmo de movimiento (con 40 ms
@@ -237,18 +221,6 @@ Cliente ◀──{WELCOME, STATE(snapshot), EVENTS, ERROR}── Servidor
 
 ## Hoja de ruta
 
-**Fase 3: Editor 2D de mazmorras**
-- Editor en canvas sobre el formato `DungeonMapData` (pintar muros/suelo/fosos, colocar antorchas, palancas, placas, puertas, enemigos; enlazar disparadores → puertas).
-- Validación en vivo con `validateDungeonData` + comprobación de alcanzabilidad (BFS) de la salida.
-- Modo "probar" con la simulación offline, y flujo de publicación anti-troll: el servidor marca `is_validated` cuando el creador la supera.
-- Auth de Supabase en el cliente; guardado en `dungeons` (RLS ya preparada).
-
-**Fase 4: Mapamundi y campamentos**
-- Mapamundi 2D por biomas leyendo `world_tiles` (consultas por ventana con el índice GiST).
-- Alquiler y mantenimiento de parcelas (`expires_at`, `release_expired_plots` con `pg_cron`).
-- Campamento/hub previo: sala de reclutamiento y `min_players` antes de instanciar.
-- `RoomManager`: una instancia por grupo y mazmorra; autenticación del WebSocket con el JWT de Supabase.
-
-**Fase 5: Progresión y contenido**
-- XP, niveles e inventario persistidos por el servidor; más clases, habilidades y enemigos (a distancia, lanzadores, jefes).
-- Predicción de movimiento en cliente + reconciliación, audio posicional, más trampas (dardos, foso con caída), teletransportes, llaves.
+La hoja de ruta viva está en [`docs/10-Vision/roadmap.md`](docs/10-Vision/roadmap.md).
+En resumen: fase 4 (mapamundi por biomas, parcelas, campamentos) y fase 5
+(progresión, más enemigos, predicción en cliente, audio).

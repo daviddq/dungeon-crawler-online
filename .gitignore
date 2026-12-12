@@ -12,11 +12,6 @@ build/
 .env.*
 !.env.example
 
-# Supabase CLI (estado local)
-supabase/.branches/
-supabase/.temp/
-supabase/.env
-
 # Logs
 *.log
 npm-debug.log*
