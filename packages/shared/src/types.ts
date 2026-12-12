@@ -20,6 +20,14 @@ export type WorldTileType = 'EMPTY' | 'OFFICIAL_DUNGEON' | 'PLAYER_PLOT';
 export type TileType = 'WALL' | 'FLOOR' | 'PIT';
 export type TrapType = 'SPIKES';
 export type PlateMode = 'HOLD' | 'LATCH';
+/** Colores de llave: cada llave abre una puerta con cerradura del mismo color. */
+export type KeyColor = 'RED' | 'BLUE' | 'GREEN' | 'GOLD';
+export const KEY_COLORS: readonly KeyColor[] = ['RED', 'BLUE', 'GREEN', 'GOLD'];
+/** Objetos sueltos que se recogen al pisarlos. */
+export type ItemType = 'GOLD' | 'POTION' | 'KEY';
+export const ITEM_TYPES: readonly ItemType[] = ['GOLD', 'POTION', 'KEY'];
+/** Cómo combina una puerta sus condiciones: todas (ALL) o cualquiera (ANY). */
+export type DoorLogic = 'ALL' | 'ANY';
 
 export interface WallProps {
   hasTorch?: boolean;
@@ -30,6 +38,8 @@ export interface WallProps {
   leverFace?: Direction;
   /** Id de la puerta/objetivo que acciona la palanca. */
   targetId?: string;
+  /** Segundos tras los que la palanca vuelve sola a su sitio. */
+  leverTimer?: number;
 }
 
 export interface FloorProps {
@@ -39,6 +49,33 @@ export interface FloorProps {
   targetId?: string;
   trapType?: TrapType;
   isExit?: boolean;
+  /** Segundos que una placa HOLD sigue activa después de soltarla. */
+  plateTimer?: number;
+  /** Cofre (bloquea el paso; se abre con F). */
+  chestId?: string;
+  /** Objeto suelto (se recoge al pisarlo). */
+  itemId?: string;
+}
+
+export interface Chest {
+  id: string;
+  x: number;
+  y: number;
+  facing: Direction;
+  gold: number;
+  key?: KeyColor;
+  potion: boolean;
+}
+
+export interface Item {
+  id: string;
+  x: number;
+  y: number;
+  type: ItemType;
+  /** Oro del montón (GOLD). */
+  amount: number;
+  /** Color de la llave (KEY). */
+  key?: KeyColor;
 }
 
 export interface Door {
@@ -47,10 +84,18 @@ export interface Door {
   y: number;
   isOpen: boolean;
   /**
-   * Ids de disparadores (palancas / placas) que deben estar TODOS activos para
-   * que la puerta se abra. Vacío o ausente = puerta manual (se abre con F).
+   * Condiciones de apertura: ids de disparadores (palancas / placas). Un id con
+   * "!" delante exige que ese disparador esté INACTIVO (puertas que empiezan
+   * abiertas y se cierran al pisar una placa, combinaciones de palancas...).
+   * Vacío o ausente = puerta manual (se abre con F).
    */
   lockedBy?: string[];
+  /** ALL (por defecto): todas las condiciones; ANY: basta una. */
+  logic?: DoorLogic;
+  /** Cerradura: necesita una llave de este color (que se gasta). */
+  key?: KeyColor;
+  /** La cerradura ya se abrió con su llave: desde entonces es manual. */
+  unlocked?: boolean;
   kind: 'DOOR' | 'PORTCULLIS';
 }
 
@@ -75,12 +120,31 @@ export interface DungeonMapData {
   rows: string[];
   spawn: { x: number; y: number; facing: Direction };
   torches?: { x: number; y: number; face: Direction }[];
-  levers?: { id: string; x: number; y: number; face: Direction; targetId: string }[];
-  plates?: { id: string; x: number; y: number; targetId: string; mode?: PlateMode }[];
-  doors?: { id: string; x: number; y: number; kind?: Door['kind']; isOpen?: boolean; lockedBy?: string[] }[];
+  /** `timer`: segundos tras los que vuelve sola a su sitio (palanca temporizada). */
+  levers?: { id: string; x: number; y: number; face: Direction; targetId: string; timer?: number }[];
+  /** `timer` (solo HOLD): segundos que sigue activa tras soltarla. */
+  plates?: { id: string; x: number; y: number; targetId: string; mode?: PlateMode; timer?: number }[];
+  /**
+   * `isOpen`: estado inicial de una puerta manual (las enlazadas lo calculan).
+   * `lockedBy` admite "!id" (disparador inactivo). `key`: cerradura de color.
+   */
+  doors?: {
+    id: string;
+    x: number;
+    y: number;
+    kind?: Door['kind'];
+    isOpen?: boolean;
+    lockedBy?: string[];
+    logic?: DoorLogic;
+    key?: KeyColor;
+  }[];
   traps?: { x: number; y: number; type: TrapType }[];
   exit?: { x: number; y: number };
   enemies?: { id: string; type: EnemyType; x: number; y: number; facing: Direction }[];
+  /** Cofres: bloquean la casilla y se abren con F. */
+  chests?: { id: string; x: number; y: number; facing: Direction; gold?: number; key?: KeyColor; potion?: boolean }[];
+  /** Objetos sueltos: se recogen al pisarlos. */
+  items?: { id: string; x: number; y: number; type: ItemType; amount?: number; key?: KeyColor }[];
 }
 
 /** Mapa parseado y listo para simular (mutable: puertas). */
@@ -95,13 +159,16 @@ export interface DungeonMap {
   /** Ids de todas las placas (para el HUD de puzles). */
   plateIds: string[];
   leverIds: string[];
+  chests: Map<string, Chest>;
+  items: Map<string, Item>;
 }
 
 // ----------------------------------------------------------------------------
 // Entidades
 // ----------------------------------------------------------------------------
 export type EntityKind = 'PLAYER' | 'ENEMY';
-export type EnemyType = 'SKELETON';
+export type EnemyType = 'SKELETON' | 'RAT' | 'OGRE' | 'CULTIST';
+export const ENEMY_TYPES: readonly EnemyType[] = ['SKELETON', 'RAT', 'OGRE', 'CULTIST'];
 export type SkillId = 'STRIKE' | 'BLOCK' | 'BOLT' | 'POTION';
 
 export interface CombatStats {
@@ -158,7 +225,18 @@ export interface GameSnapshot {
   entities: Entity[];
   doors: Record<string, boolean>;
   triggers: Record<string, boolean>;
+  /** Disparadores temporizados: instante (reloj de la simulación) en que se desactivan. */
+  timers: Record<string, number>;
+  /** Cofres abiertos, objetos recogidos y cerraduras abiertas (ids). */
+  used: string[];
+  /** Botín común del grupo. */
+  loot: Loot;
   clearedBy: string[];
+}
+
+export interface Loot {
+  gold: number;
+  keys: Partial<Record<KeyColor, number>>;
 }
 
 export type LogTone = 'info' | 'combat' | 'warn' | 'success' | 'system';
@@ -171,6 +249,11 @@ export type GameEvent =
   | { type: 'SKILL_USED'; sourceId: string; skill: SkillId; targetId?: string; toX: number; toY: number }
   | { type: 'WINDUP'; sourceId: string; until: number; x: number; y: number }
   | { type: 'MISS'; sourceId: string; x: number; y: number }
+  /** Proyectil enemigo (acólito): de la casilla de origen a la de impacto. */
+  | { type: 'PROJECTILE'; sourceId: string; fromX: number; fromY: number; toX: number; toY: number; targetId?: string }
+  /** Botín: cofre abierto u objeto recogido (para efectos visuales y el registro). */
+  | { type: 'LOOT'; playerId: string; sourceId: string; gold: number; key?: KeyColor; potion?: number }
+  | { type: 'UNLOCK'; doorId: string; key: KeyColor; playerId: string }
   | { type: 'DEATH'; entityId: string }
   | { type: 'RESPAWN'; entityId: string }
   | { type: 'TRIGGER'; id: string; active: boolean }
@@ -178,4 +261,4 @@ export type GameEvent =
   | { type: 'BUMP'; entityId: string; reason: MoveBlockReason }
   | { type: 'CLEARED'; playerId: string };
 
-export type MoveBlockReason = 'OUT_OF_BOUNDS' | 'WALL' | 'PIT' | 'DOOR_CLOSED' | 'OCCUPIED' | 'COOLDOWN' | 'DEAD';
+export type MoveBlockReason = 'OUT_OF_BOUNDS' | 'WALL' | 'PIT' | 'DOOR_CLOSED' | 'OBJECT' | 'OCCUPIED' | 'COOLDOWN' | 'DEAD';

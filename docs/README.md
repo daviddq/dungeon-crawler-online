@@ -40,6 +40,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0005-painted-sprite-sheets]] | Characters as 4×4 sprite sheets painted with Gemini |
 | [[0006-personal-azure-hosting]] | Server on vm-core, client on Static Web Apps |
 | [[0007-persistence-on-vm-core]] | PostgreSQL on vm-core, own accounts, all data access through the game server |
+| [[0008-door-logic-keys-and-party-loot]] | Negated and ANY door conditions, timers, coloured keys, shared party loot |
 
 ## Game
 

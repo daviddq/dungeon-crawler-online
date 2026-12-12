@@ -1,9 +1,10 @@
 // IA básica de enemigos: detección por rango, persecución por casillas (BFS)
-// y ataque a la casilla frontal con tiempo de preparación visible (telegraph).
-import type { DungeonMap, Entity, GameEvent } from './types.js';
+// y ataque con tiempo de preparación visible (telegraph): a la casilla frontal
+// (cuerpo a cuerpo) o en línea recta (a distancia).
+import type { Direction, DungeonMap, Entity, GameEvent } from './types.js';
 import { ENEMIES } from './combat.js';
 import { directionTo, manhattan, step } from './direction.js';
-import { canMoveTo, entityAt, findPath } from './movement.js';
+import { canMoveTo, entityAt, findPath, terrainCheck } from './movement.js';
 
 export interface AIContext {
   map: DungeonMap;
@@ -12,6 +13,28 @@ export interface AIContext {
   dealDamage(source: Entity, target: Entity, power: number, cause: 'MELEE' | 'SPELL'): void;
   moveEntity(entity: Entity, x: number, y: number): void;
   markDirty(): void;
+}
+
+/** ¿Bloquea un proyectil esta casilla? (los fosos no; muros, puertas cerradas y cofres sí). */
+function blocksShot(map: DungeonMap, x: number, y: number): boolean {
+  const t = terrainCheck(map, x, y);
+  return !t.ok && t.reason !== 'PIT';
+}
+
+/**
+ * Dirección de disparo si el objetivo está alineado, a `range` o menos y sin
+ * nada en medio (ni terreno ni otras entidades). null si no hay tiro.
+ */
+export function lineOfFire(map: DungeonMap, entities: readonly Entity[], from: Entity, to: Entity, range: number): Direction | null {
+  if (from.x !== to.x && from.y !== to.y) return null;
+  const dist = manhattan(from.x, from.y, to.x, to.y);
+  if (dist === 0 || dist > range) return null;
+  const dir: Direction = to.x > from.x ? 'E' : to.x < from.x ? 'W' : to.y > from.y ? 'S' : 'N';
+  for (let i = 1; i < dist; i++) {
+    const p = step(from.x, from.y, dir, i);
+    if (blocksShot(map, p.x, p.y) || entityAt(entities, p.x, p.y)) return null;
+  }
+  return dir;
 }
 
 function acquireTarget(ctx: AIContext, enemy: Entity, players: Entity[]): Entity | null {
@@ -36,15 +59,39 @@ export function updateEnemy(ctx: AIContext, enemy: Entity, now: number): void {
   const def = ENEMIES[enemy.enemyType];
   const players = ctx.entities.filter((e) => e.kind === 'PLAYER' && e.alive);
 
-  // 1) Preparando golpe: al terminar, golpea la casilla frontal (esquivable).
+  // 1) Preparando golpe: al terminar, golpea (esquivable).
   if (ai.state === 'WINDUP') {
     if (now < ai.windupUntil) return;
-    const front = step(enemy.x, enemy.y, enemy.facing);
-    const victim = entityAt(players, front.x, front.y);
-    if (victim) {
-      ctx.dealDamage(enemy, victim, def.attackPower, 'MELEE');
+    if (def.range) {
+      // Rayo en línea recta: impacta en lo primero que encuentra.
+      let pos = { x: enemy.x, y: enemy.y };
+      let hit: Entity | undefined;
+      for (let i = 0; i < def.range; i++) {
+        const next = step(pos.x, pos.y, enemy.facing);
+        if (blocksShot(ctx.map, next.x, next.y)) break;
+        pos = next;
+        hit = entityAt(ctx.entities, pos.x, pos.y, enemy.id);
+        if (hit) break;
+      }
+      ctx.emit({
+        type: 'PROJECTILE',
+        sourceId: enemy.id,
+        fromX: enemy.x,
+        fromY: enemy.y,
+        toX: pos.x,
+        toY: pos.y,
+        ...(hit ? { targetId: hit.id } : {}),
+      });
+      if (hit?.kind === 'PLAYER') ctx.dealDamage(enemy, hit, def.attackPower, 'SPELL');
+      else ctx.emit({ type: 'MISS', sourceId: enemy.id, x: pos.x, y: pos.y });
     } else {
-      ctx.emit({ type: 'MISS', sourceId: enemy.id, x: front.x, y: front.y });
+      const front = step(enemy.x, enemy.y, enemy.facing);
+      const victim = entityAt(players, front.x, front.y);
+      if (victim) {
+        ctx.dealDamage(enemy, victim, def.attackPower, 'MELEE');
+      } else {
+        ctx.emit({ type: 'MISS', sourceId: enemy.id, x: front.x, y: front.y });
+      }
     }
     ai.state = 'CHASE';
     ai.nextAttackAt = ai.windupStartedAt + def.attackIntervalMs;
@@ -81,7 +128,28 @@ export function updateEnemy(ctx: AIContext, enemy: Entity, now: number): void {
     return;
   }
 
-  // 3) Adyacente: encararse y preparar ataque.
+  // 3) A distancia: con tiro limpio, se queda quieto, se encara y dispara.
+  if (def.range) {
+    const dir = lineOfFire(ctx.map, ctx.entities, enemy, target, def.range);
+    if (dir) {
+      if (enemy.facing !== dir) {
+        enemy.facing = dir;
+        ai.nextAttackAt = Math.max(ai.nextAttackAt, now + 350);
+        ctx.markDirty();
+        return;
+      }
+      if (now >= ai.nextAttackAt) {
+        ai.state = 'WINDUP';
+        ai.windupStartedAt = now;
+        ai.windupUntil = now + def.windupMs;
+        ctx.emit({ type: 'WINDUP', sourceId: enemy.id, until: ai.windupUntil, x: target.x, y: target.y });
+        ctx.markDirty();
+      }
+      return;
+    }
+  }
+
+  // 3b) Cuerpo a cuerpo, adyacente: encararse y preparar ataque.
   const adj = directionTo(enemy.x, enemy.y, target.x, target.y);
   if (adj) {
     if (enemy.facing !== adj) {

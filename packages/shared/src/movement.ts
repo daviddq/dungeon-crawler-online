@@ -18,6 +18,7 @@ export function terrainCheck(map: DungeonMap, x: number, y: number): MoveCheck {
   if (!tile || tile.type === 'WALL') return { ok: false, reason: 'WALL' };
   if (tile.type === 'PIT') return { ok: false, reason: 'PIT' };
   if (tile.door && !tile.door.isOpen) return { ok: false, reason: 'DOOR_CLOSED' };
+  if (tile.floor?.chestId) return { ok: false, reason: 'OBJECT' };
   return { ok: true };
 }
 

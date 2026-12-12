@@ -5,6 +5,7 @@ export * from './lint.js';
 export * from './movement.js';
 export * from './triggers.js';
 export * from './combat.js';
+export * from './loot.js';
 export * from './ai.js';
 export * from './protocol.js';
 export * from './simulation.js';

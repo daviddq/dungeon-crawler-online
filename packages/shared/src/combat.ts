@@ -69,11 +69,22 @@ export interface EnemyDef {
   attackPower: number;
   /** Intervalo entre ataques (inicio a inicio). */
   attackIntervalMs: number;
-  /** Tiempo de preparación visible antes de golpear la casilla frontal. */
+  /** Tiempo de preparación visible antes de golpear (telegraph). */
   windupMs: number;
   moveIntervalMs: number;
   aggroRange: number;
   leashRange: number;
+  /**
+   * A distancia: dispara en línea recta hasta este alcance (casillas) cuando
+   * tiene al objetivo alineado y sin obstáculos. Sin él, golpea la casilla frontal.
+   */
+  range?: number;
+  /** Oro que gana el grupo al derrotarlo. */
+  gold: number;
+  /** Final de la frase del registro al morir ("El ogro ..."). */
+  deathText: string;
+  /** Texto corto para el editor. */
+  description: string;
 }
 
 export const ENEMIES: Record<EnemyType, EnemyDef> = {
@@ -87,6 +98,52 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
     moveIntervalMs: 800,
     aggroRange: 5,
     leashRange: 10,
+    gold: 5,
+    deathText: 'se desmorona en un montón de huesos.',
+    description: 'Cuerpo a cuerpo equilibrado.',
+  },
+  RAT: {
+    name: 'Rata gigante',
+    maxHp: 28,
+    stats: { attack: 0, defense: 0, haste: 0 },
+    attackPower: 9,
+    attackIntervalMs: 1500,
+    windupMs: 550,
+    moveIntervalMs: 420,
+    aggroRange: 6,
+    leashRange: 12,
+    gold: 1,
+    deathText: 'chilla y se queda inmóvil.',
+    description: 'Rápida y débil; su mordisco avisa con poco tiempo.',
+  },
+  OGRE: {
+    name: 'Ogro',
+    maxHp: 170,
+    stats: { attack: 10, defense: 5, haste: 0 },
+    attackPower: 30,
+    attackIntervalMs: 3800,
+    windupMs: 1400,
+    moveIntervalMs: 1150,
+    aggroRange: 4,
+    leashRange: 8,
+    gold: 30,
+    deathText: 'se desploma con un estruendo.',
+    description: 'Lento y muy resistente; su garrotazo duele pero se ve venir.',
+  },
+  CULTIST: {
+    name: 'Acólito',
+    maxHp: 50,
+    stats: { attack: 0, defense: 1, haste: 0 },
+    attackPower: 18,
+    attackIntervalMs: 3200,
+    windupMs: 1100,
+    moveIntervalMs: 900,
+    aggroRange: 6,
+    leashRange: 11,
+    range: 5,
+    gold: 12,
+    deathText: 'se deshace en un jirón de sombras.',
+    description: 'Lanza un rayo en línea recta (5 casillas). Sal de su línea o cúbrete.',
   },
 };
 

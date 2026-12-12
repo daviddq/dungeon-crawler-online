@@ -1,10 +1,13 @@
 // Sistema de eventos de mazmorra: palancas y placas de presión activan
-// disparadores; las puertas se abren cuando TODOS sus disparadores están activos.
+// disparadores; las puertas enlazadas se abren cuando se cumplen sus
+// condiciones (todas o cualquiera; "!id" = disparador inactivo).
 import type { DungeonMap, Entity, GameEvent } from './types.js';
 import { entityAt } from './movement.js';
-import { getTile } from './map.js';
+import { conditionsMet, getTile } from './map.js';
 
 export type TriggerState = Record<string, boolean>;
+/** Disparadores temporizados: instante (ms de simulación) en que se desactivan. */
+export type TriggerTimers = Record<string, number>;
 
 export function initialTriggers(map: DungeonMap): TriggerState {
   const t: TriggerState = {};
@@ -22,10 +25,17 @@ export function toggleLever(triggers: TriggerState, leverId: string): boolean {
 
 /**
  * Recalcula placas según las entidades que hay encima.
- *  - HOLD: activa solo mientras alguien la pisa (puzles cooperativos).
+ *  - HOLD: activa solo mientras alguien la pisa (puzles cooperativos). Con
+ *    temporizador, sigue activa unos segundos después de soltarla.
  *  - LATCH: queda activada para siempre al pisarla.
  */
-export function updatePlates(map: DungeonMap, triggers: TriggerState, entities: readonly Entity[]): GameEvent[] {
+export function updatePlates(
+  map: DungeonMap,
+  triggers: TriggerState,
+  entities: readonly Entity[],
+  timers: TriggerTimers = {},
+  now = 0,
+): GameEvent[] {
   const events: GameEvent[] = [];
   for (const row of map.tiles) {
     for (const tile of row) {
@@ -33,7 +43,20 @@ export function updatePlates(map: DungeonMap, triggers: TriggerState, entities: 
       if (!plateId) continue;
       const pressed = !!entityAt(entities, tile.x, tile.y);
       const was = !!triggers[plateId];
-      const next = tile.floor?.plateMode === 'LATCH' ? was || pressed : pressed;
+      let next: boolean;
+      if (tile.floor?.plateMode === 'LATCH') {
+        next = was || pressed;
+      } else if (pressed) {
+        next = true;
+        delete timers[plateId];
+      } else if (was && tile.floor?.plateTimer) {
+        // Soltada: cuenta atrás antes de volver a subir.
+        const until = timers[plateId] ?? (timers[plateId] = now + tile.floor.plateTimer * 1000);
+        next = now < until;
+        if (!next) delete timers[plateId];
+      } else {
+        next = false;
+      }
       if (next !== was) {
         triggers[plateId] = next;
         events.push({ type: 'TRIGGER', id: plateId, active: next });
@@ -48,6 +71,21 @@ export function updatePlates(map: DungeonMap, triggers: TriggerState, entities: 
   return events;
 }
 
+/** Palancas temporizadas que vuelven solas a su sitio. */
+export function expireLevers(map: DungeonMap, triggers: TriggerState, timers: TriggerTimers, now: number): GameEvent[] {
+  const events: GameEvent[] = [];
+  for (const id of map.leverIds) {
+    const until = timers[id];
+    if (until === undefined || now < until) continue;
+    delete timers[id];
+    if (!triggers[id]) continue;
+    triggers[id] = false;
+    events.push({ type: 'TRIGGER', id, active: false });
+    events.push({ type: 'LOG', tone: 'warn', text: 'Una palanca vuelve a su sitio con un chasquido.' });
+  }
+  return events;
+}
+
 /**
  * Aplica el estado de los disparadores a las puertas vinculadas.
  * Una puerta no se cierra si hay una entidad debajo (se reintenta cada tick).
@@ -56,7 +94,7 @@ export function recomputeDoors(map: DungeonMap, triggers: TriggerState, entities
   const events: GameEvent[] = [];
   for (const door of map.doors.values()) {
     if (!door.lockedBy || door.lockedBy.length === 0) continue;
-    const shouldOpen = door.lockedBy.every((id) => triggers[id] === true);
+    const shouldOpen = conditionsMet(door.lockedBy, door.logic, triggers);
     if (shouldOpen === door.isOpen) continue;
     if (!shouldOpen && entityAt(entities, door.x, door.y)) continue;
     door.isOpen = shouldOpen;
@@ -73,10 +111,16 @@ export function recomputeDoors(map: DungeonMap, triggers: TriggerState, entities
   return events;
 }
 
-/** Puertas manuales (sin disparadores): F para abrir/cerrar. */
+/** ¿Se abre y cierra a mano (F)? Sin enlaces, y si tiene cerradura, ya abierta con su llave. */
+export function isManualDoor(door: { lockedBy?: string[]; key?: string; unlocked?: boolean }): boolean {
+  if (door.lockedBy && door.lockedBy.length > 0) return false;
+  return !door.key || !!door.unlocked;
+}
+
+/** Puertas manuales: F para abrir/cerrar. */
 export function toggleManualDoor(map: DungeonMap, entities: readonly Entity[], x: number, y: number): GameEvent[] {
   const door = getTile(map, x, y)?.door;
-  if (!door || (door.lockedBy && door.lockedBy.length > 0)) return [];
+  if (!door || !isManualDoor(door)) return [];
   if (door.isOpen && entityAt(entities, x, y)) return [];
   door.isOpen = !door.isOpen;
   return [{ type: 'DOOR', id: door.id, isOpen: door.isOpen }];

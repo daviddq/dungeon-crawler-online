@@ -1,40 +1,73 @@
 ---
 tags: [game, rules, puzzles]
-code: packages/shared/src/triggers.ts, simulation.ts
+code: packages/shared/src/triggers.ts, simulation.ts, loot.ts
 ---
 
 # Mechanisms
 
-Levers and pressure plates are **triggers** with a boolean state. Doors depend on them.
+Levers and pressure plates are **triggers** with a boolean state. Doors depend on them, or on keys. Treasure (chests, gold, potions and keys) is in the second half of this note. The decisions behind it are in [[0008-door-logic-keys-and-party-loot]].
 
 ## Triggers
 
 | Kind | How it activates | State |
 |---|---|---|
 | **Lever** | `F` while facing the wall face it is mounted on | Toggles up and down on each use |
+| **Timed lever** (`timer`) | Same | Goes back down by itself `timer` seconds after being pulled up. The log announces the ticking, and the HUD shows the countdown |
 | **`HOLD` plate** (default) | An entity standing on it | Active only while someone stands on it. Meant for co-op puzzles |
+| **`HOLD` plate with `timer`** | Same | Stays active `timer` seconds after the last entity steps off |
 | **`LATCH` plate** | An entity standing on it | Stays active forever |
 
 - A lever only responds **from the right face** (`leverFace`). From another side the log says the lever is on the other side of the wall.
 - **Any living entity presses a plate,** enemies included.
+- Timers go from 1 to 120 seconds (`MIN_TIMER_S`, `MAX_TIMER_S`). Pulling a timed lever down by hand cancels its countdown.
 
 ## Doors
 
-- `lockedBy` is the list of triggers. The door opens when **all** of them are active, and closes if any of them stops being active (`recomputeDoors`).
+A door is one of three things:
+
+| Door | Field | Opens with |
+|---|---|---|
+| **Manual** | none | `F` opens and closes it. `isOpen` sets whether it starts open |
+| **Linked** | `lockedBy` | Its conditions (below). `F` does nothing |
+| **Locked** | `key` | `F` with a key of that colour, which is spent. From then on it is a manual door |
+
+### Conditions of a linked door
+
+- `lockedBy` is a list of trigger ids. An id written as **`!id`** means "this trigger must be **inactive**".
+- `logic`: `ALL` (default) needs every condition; `ANY` needs at least one.
+- The door is open while its conditions hold, and closes as soon as they stop holding (`recomputeDoors`).
+- **The initial state is computed** with every trigger inactive (`parseDungeon`). So a door with `!plate1` **starts open** and closes when someone steps on the plate: with a `LATCH` plate it never opens again (an ambush), with a `HOLD` plate it reopens when the plate is free.
+- Combinations: `["lever1", "!lever2", "plate1", "plate2"]` needs lever 1 up, lever 2 down and both plates pressed.
 - **A door does not close on an entity:** if someone is standing in it, it retries every tick.
-- Without `lockedBy` it is a **manual door:** `F` opens and closes it.
-- There are two kinds, `DOOR` and `PORTCULLIS`. They differ in 3D model and log messages, not in rules.
-- The `targetId` field on levers and plates is **informational**. The real link is the door's `lockedBy`.
+- A door cannot have both a key and conditions (lint error).
+
+There are two kinds, `DOOR` and `PORTCULLIS`. They differ in 3D model and log messages, not in rules. The `targetId` field on levers and plates is **informational**. The real link is the door's `lockedBy`.
 
 ## Traps
 
 - **`SPIKES`:** 8 damage on entering the tile, which cannot be blocked. On the client, the spikes come up through a grate.
 
+## Treasure
+
+The party shares one **loot** pool: gold and keys (`GameSnapshot.loot`). Anyone can spend a key the party picked up.
+
+| Object | Where | How |
+|---|---|---|
+| **Chest** | Floor tile. **Blocks movement and projectiles** (cover against an acolyte) | `F` while facing it. Contains gold (0–9999), an optional key and an optional potion. Opens once |
+| **Gold** (`GOLD`) | Floor, loose | Picked up by stepping on it. `amount`, 25 by default |
+| **Potion** (`POTION`) | Floor, loose | Stepping on it heals 40 HP (`POTION_HEAL`). **With full health it stays on the floor** |
+| **Key** (`KEY`) | Floor, loose, or inside a chest | Picked up by stepping on it. Colours: `RED` (ruby), `BLUE` (sapphire), `GREEN` (emerald), `GOLD` (amber) |
+
+- Only living players pick things up. Enemies walk over loose items without taking them.
+- A chest's potion heals whoever opens it.
+- **Defeated enemies give gold** to the party (see [[enemies-and-ai]]).
+- `GameSnapshot.used` lists opened chests, picked items and unlocked doors.
+
 ## Exit
 
-- The `exit` tile emits `CLEARED` the first time each player steps on it. The client shows "¡MAZMORRA SUPERADA!".
+- The `exit` tile emits `CLEARED` the first time each player steps on it. The client shows "¡MAZMORRA SUPERADA!" with the party's gold.
 - If the room loaded a map from the database (`DUNGEON_ID`), the server records the stat. That is the basis of the anti-troll rule in the [[roadmap]].
 
 ## Rendering notes
 
-The exit rune, the plates and the spike grate are flat and sit on floor **without displacement**, because the relief would hide them (see [[0004-procedural-stone]]). Nearby torch shadows are recomputed while a mechanism moves (see [[scene-rendering]]).
+The exit rune, the plates and the spike grate are flat and sit on floor **without displacement**, because the relief would hide them (see [[0004-procedural-stone]]). Nearby torch shadows are recomputed while a mechanism moves (see [[scene-rendering]]). Chests, loose items and the coloured locks are procedural 3D models (see [[scene-rendering]]).

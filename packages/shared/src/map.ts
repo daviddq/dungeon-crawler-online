@@ -1,5 +1,5 @@
-import type { Direction, Door, DungeonMap, DungeonMapData, Tile, TileType } from './types.js';
-import { DIRECTIONS } from './types.js';
+import type { Direction, Door, DoorLogic, DungeonMap, DungeonMapData, Tile, TileType } from './types.js';
+import { DIRECTIONS, ENEMY_TYPES, ITEM_TYPES, KEY_COLORS } from './types.js';
 import { opposite, step } from './direction.js';
 
 const CHAR_TO_TILE: Record<string, TileType> = { '#': 'WALL', '.': 'FLOOR', O: 'PIT' };
@@ -12,6 +12,30 @@ function isDirection(v: unknown): v is Direction {
 
 function isInt(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v);
+}
+
+function oneOf(list: readonly string[], v: unknown): boolean {
+  return typeof v === 'string' && list.includes(v);
+}
+
+/** Límites de los temporizadores de palancas y placas (segundos). */
+export const MIN_TIMER_S = 1;
+export const MAX_TIMER_S = 120;
+/** Oro máximo de un cofre o montón. */
+export const MAX_GOLD = 9999;
+
+/** Separa una condición de puerta: "!id" = el disparador debe estar inactivo. */
+export function parseCondition(cond: string): { id: string; negated: boolean } {
+  return cond.startsWith('!') ? { id: cond.slice(1), negated: true } : { id: cond, negated: false };
+}
+
+/** ¿Se cumplen las condiciones de una puerta enlazada con estos disparadores? */
+export function conditionsMet(lockedBy: readonly string[], logic: DoorLogic | undefined, triggers: Readonly<Record<string, boolean>>): boolean {
+  const ok = (c: string) => {
+    const { id, negated } = parseCondition(c);
+    return (triggers[id] === true) !== negated;
+  };
+  return logic === 'ANY' ? lockedBy.some(ok) : lockedBy.every(ok);
 }
 
 /**
@@ -41,7 +65,9 @@ export function validateDungeonData(raw: unknown): DungeonMapData {
       fail(`${what}: coordenadas fuera del mapa`);
     }
   };
-  for (const key of ['torches', 'levers', 'plates', 'doors', 'traps', 'enemies'] as const) {
+  const timerOk = (v: unknown) => v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= MIN_TIMER_S && v <= MAX_TIMER_S);
+  const goldOk = (v: unknown) => v === undefined || (isInt(v) && v >= 0 && v <= MAX_GOLD);
+  for (const key of ['torches', 'levers', 'plates', 'doors', 'traps', 'enemies', 'chests', 'items'] as const) {
     const list = d[key];
     if (list === undefined) continue;
     if (!Array.isArray(list)) fail(`${key} debe ser un array`);
@@ -49,10 +75,29 @@ export function validateDungeonData(raw: unknown): DungeonMapData {
       if (typeof item !== 'object' || item === null) fail(`${key}: elemento inválido`);
       checkXY(item, key);
       if ((key === 'torches' || key === 'levers') && !isDirection(item.face)) fail(`${key}: face inválido`);
-      if (key === 'enemies' && (!isDirection(item.facing) || item.type !== 'SKELETON')) fail('enemies: tipo u orientación inválidos');
+      if ((key === 'levers' || key === 'plates') && !timerOk(item.timer)) fail(`${key}: timer inválido (${MIN_TIMER_S}..${MAX_TIMER_S} s)`);
+      if (key === 'plates' && item.mode !== undefined && item.mode !== 'HOLD' && item.mode !== 'LATCH') fail('plates: mode inválido');
+      if (key === 'enemies' && (!isDirection(item.facing) || !oneOf(ENEMY_TYPES, item.type))) fail('enemies: tipo u orientación inválidos');
       if (key === 'traps' && item.type !== 'SPIKES') fail('traps: tipo inválido');
-      if (key === 'doors' && item.lockedBy !== undefined) {
-        if (!Array.isArray(item.lockedBy) || item.lockedBy.some((t) => typeof t !== 'string')) fail('doors: lockedBy inválido');
+      if (key === 'doors') {
+        if (item.lockedBy !== undefined) {
+          if (!Array.isArray(item.lockedBy) || item.lockedBy.some((t) => typeof t !== 'string')) fail('doors: lockedBy inválido');
+        }
+        if (item.kind !== undefined && item.kind !== 'DOOR' && item.kind !== 'PORTCULLIS') fail('doors: kind inválido');
+        if (item.logic !== undefined && item.logic !== 'ALL' && item.logic !== 'ANY') fail('doors: logic inválido');
+        if (item.key !== undefined && !oneOf(KEY_COLORS, item.key)) fail('doors: key inválido');
+        if (item.isOpen !== undefined && typeof item.isOpen !== 'boolean') fail('doors: isOpen inválido');
+      }
+      if (key === 'chests') {
+        if (!isDirection(item.facing)) fail('chests: facing inválido');
+        if (!goldOk(item.gold)) fail(`chests: gold inválido (0..${MAX_GOLD})`);
+        if (item.key !== undefined && !oneOf(KEY_COLORS, item.key)) fail('chests: key inválido');
+        if (item.potion !== undefined && typeof item.potion !== 'boolean') fail('chests: potion inválido');
+      }
+      if (key === 'items') {
+        if (!oneOf(ITEM_TYPES, item.type)) fail('items: tipo inválido');
+        if (!goldOk(item.amount)) fail(`items: amount inválido (0..${MAX_GOLD})`);
+        if (item.type === 'KEY' && !oneOf(KEY_COLORS, item.key)) fail('items: llave sin color válido');
       }
     }
   }
@@ -81,6 +126,8 @@ export function parseDungeon(data: DungeonMapData): DungeonMap {
     exit: data.exit ? { ...data.exit } : null,
     plateIds: [],
     leverIds: [],
+    chests: new Map(),
+    items: new Map(),
   };
 
   for (const t of data.torches ?? []) {
@@ -90,14 +137,21 @@ export function parseDungeon(data: DungeonMapData): DungeonMap {
   for (const l of data.levers ?? []) {
     const tile = getTile(map, l.x, l.y);
     if (tile?.type === 'WALL') {
-      tile.wall = { ...tile.wall, leverId: l.id, leverFace: l.face, targetId: l.targetId };
+      tile.wall = { ...tile.wall, leverId: l.id, leverFace: l.face, targetId: l.targetId, ...(l.timer ? { leverTimer: l.timer } : {}) };
       map.leverIds.push(l.id);
     }
   }
   for (const p of data.plates ?? []) {
     const tile = getTile(map, p.x, p.y);
     if (tile?.type === 'FLOOR') {
-      tile.floor = { ...tile.floor, plateId: p.id, targetId: p.targetId, plateMode: p.mode ?? 'HOLD' };
+      const mode = p.mode ?? 'HOLD';
+      tile.floor = {
+        ...tile.floor,
+        plateId: p.id,
+        targetId: p.targetId,
+        plateMode: mode,
+        ...(p.timer && mode === 'HOLD' ? { plateTimer: p.timer } : {}),
+      };
       map.plateIds.push(p.id);
     }
   }
@@ -108,16 +162,48 @@ export function parseDungeon(data: DungeonMapData): DungeonMap {
   for (const dd of data.doors ?? []) {
     const tile = getTile(map, dd.x, dd.y);
     if (tile?.type !== 'FLOOR') continue;
+    const lockedBy = dd.lockedBy && dd.lockedBy.length > 0 && !dd.key ? [...dd.lockedBy] : undefined;
     const door: Door = {
       id: dd.id,
       x: dd.x,
       y: dd.y,
-      isOpen: dd.isOpen ?? false,
+      // Enlazadas: estado inicial con todos los disparadores inactivos (así una
+      // puerta con "!placa" empieza abierta sin animación). Con cerradura: cerrada.
+      isOpen: lockedBy ? conditionsMet(lockedBy, dd.logic, {}) : dd.key ? false : dd.isOpen ?? false,
       kind: dd.kind ?? 'DOOR',
-      ...(dd.lockedBy && dd.lockedBy.length > 0 ? { lockedBy: [...dd.lockedBy] } : {}),
+      ...(lockedBy ? { lockedBy } : {}),
+      ...(lockedBy && dd.logic === 'ANY' ? { logic: 'ANY' as const } : {}),
+      ...(dd.key ? { key: dd.key } : {}),
     };
     tile.door = door;
     map.doors.set(door.id, door);
+  }
+  for (const c of data.chests ?? []) {
+    const tile = getTile(map, c.x, c.y);
+    if (tile?.type !== 'FLOOR') continue;
+    tile.floor = { ...tile.floor, chestId: c.id };
+    map.chests.set(c.id, {
+      id: c.id,
+      x: c.x,
+      y: c.y,
+      facing: c.facing,
+      gold: c.gold ?? 0,
+      potion: c.potion ?? false,
+      ...(c.key ? { key: c.key } : {}),
+    });
+  }
+  for (const it of data.items ?? []) {
+    const tile = getTile(map, it.x, it.y);
+    if (tile?.type !== 'FLOOR') continue;
+    tile.floor = { ...tile.floor, itemId: it.id };
+    map.items.set(it.id, {
+      id: it.id,
+      x: it.x,
+      y: it.y,
+      type: it.type,
+      amount: it.type === 'GOLD' ? it.amount ?? 25 : 0,
+      ...(it.type === 'KEY' && it.key ? { key: it.key } : {}),
+    });
   }
   if (map.exit) {
     const tile = getTile(map, map.exit.x, map.exit.y);

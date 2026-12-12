@@ -9,8 +9,11 @@ import type {
   TurnDirection,
 } from './types.js';
 
-/** v2: JOIN con token de sesión y mazmorra; WELCOME con info de sala. */
-export const PROTOCOL_VERSION = 2;
+/**
+ * v2: JOIN con token de sesión y mazmorra; WELCOME con info de sala.
+ * v3: botín, llaves, cofres, temporizadores y nuevos enemigos en el snapshot.
+ */
+export const PROTOCOL_VERSION = 3;
 export const MAX_CHAT_LENGTH = 140;
 export const MAX_NAME_LENGTH = 20;
 

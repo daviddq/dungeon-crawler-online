@@ -8,6 +8,7 @@ import type {
   Entity,
   GameEvent,
   GameSnapshot,
+  Loot,
 } from './types.js';
 import type { PlayerCommand } from './protocol.js';
 import type { AIContext } from './ai.js';
@@ -31,13 +32,16 @@ import { getTile, parseDungeon } from './map.js';
 import { canMoveTo, entityAt, terrainCheck } from './movement.js';
 import {
   doorStates,
+  expireLevers,
   initialTriggers,
   recomputeDoors,
   toggleLever,
   toggleManualDoor,
   updatePlates,
   type TriggerState,
+  type TriggerTimers,
 } from './triggers.js';
+import { KEY_COLOR_DEFS, keyName, POTION_HEAL } from './loot.js';
 
 export const TICK_RATE_HZ = 20;
 export const TICK_MS = 1000 / TICK_RATE_HZ;
@@ -64,6 +68,11 @@ export class DungeonSimulation implements AIContext {
   readonly data: DungeonMapData;
   readonly map: DungeonMap;
   readonly triggers: TriggerState;
+  readonly timers: TriggerTimers = {};
+  /** Cofres abiertos, objetos recogidos y cerraduras abiertas. */
+  readonly used = new Set<string>();
+  /** Botín común del grupo (oro y llaves). */
+  readonly loot: Loot = { gold: 0, keys: {} };
   readonly clearedBy = new Set<string>();
   private readonly entityMap = new Map<string, Entity>();
   private pending: GameEvent[] = [];
@@ -235,8 +244,11 @@ export class DungeonSimulation implements AIContext {
       if (target.kind === 'PLAYER') {
         target.respawnAt = this.now + PLAYER_RESPAWN_MS;
         this.emit({ type: 'LOG', tone: 'warn', text: `${target.name} ha caído.` });
-      } else {
-        this.emit({ type: 'LOG', tone: 'success', text: `${target.name} se desmorona en un montón de huesos.` });
+      } else if (target.enemyType) {
+        const def = ENEMIES[target.enemyType];
+        this.loot.gold += def.gold;
+        this.emit({ type: 'LOOT', playerId: source?.id ?? '', sourceId: target.id, gold: def.gold });
+        this.emit({ type: 'LOG', tone: 'success', text: `${target.name} ${def.deathText}${def.gold > 0 ? ` (+${def.gold} de oro)` : ''}` });
       }
     }
   }
@@ -249,6 +261,7 @@ export class DungeonSimulation implements AIContext {
       this.applyDamageTo(entity, TRAP_DAMAGE, false, 'TRAP');
     }
     if (tile.floor.plateId) this.processTriggers();
+    if (tile.floor.itemId && entity.kind === 'PLAYER' && entity.alive) this.pickUp(entity, tile.floor.itemId);
     if (tile.floor.isExit && entity.kind === 'PLAYER' && entity.alive && !this.clearedBy.has(entity.id)) {
       this.clearedBy.add(entity.id);
       this.emit({ type: 'CLEARED', playerId: entity.id });
@@ -257,8 +270,74 @@ export class DungeonSimulation implements AIContext {
   }
 
   private processTriggers(): void {
-    for (const e of updatePlates(this.map, this.triggers, this.entities)) this.emit(e);
+    for (const e of updatePlates(this.map, this.triggers, this.entities, this.timers, this.now)) this.emit(e);
     for (const e of recomputeDoors(this.map, this.triggers, this.entities)) this.emit(e);
+  }
+
+  /** Recoge un objeto suelto al pisarlo. */
+  private pickUp(player: Entity, itemId: string): void {
+    const item = this.map.items.get(itemId);
+    if (!item || this.used.has(itemId)) return;
+    if (item.type === 'POTION') {
+      if (player.hp >= player.maxHp) {
+        this.emit({ type: 'LOG', tone: 'info', text: 'Una poción de salud. Ahora no la necesitas.', onlyFor: player.id });
+        return;
+      }
+      this.used.add(itemId);
+      const healed = applyHeal(player, POTION_HEAL);
+      this.emit({ type: 'LOOT', playerId: player.id, sourceId: itemId, gold: 0, potion: healed });
+      this.emit({ type: 'HEAL', targetId: player.id, amount: healed });
+      this.emit({ type: 'LOG', tone: 'success', text: `${player.name} bebe una poción del suelo (+${healed} PV).` });
+      return;
+    }
+    this.used.add(itemId);
+    if (item.type === 'GOLD') {
+      this.loot.gold += item.amount;
+      this.emit({ type: 'LOOT', playerId: player.id, sourceId: itemId, gold: item.amount });
+      this.emit({ type: 'LOG', tone: 'success', text: `${player.name} recoge ${item.amount} monedas de oro.` });
+    } else if (item.key) {
+      this.loot.keys[item.key] = (this.loot.keys[item.key] ?? 0) + 1;
+      this.emit({ type: 'LOOT', playerId: player.id, sourceId: itemId, gold: 0, key: item.key });
+      this.emit({ type: 'LOG', tone: 'success', text: `${player.name} recoge una ${keyName(item.key)}.` });
+    }
+    this.markDirty();
+  }
+
+  /** Abre un cofre: su contenido va al grupo (la poción, a quien lo abre). */
+  private openChest(player: Entity, chestId: string, tell: (t: string, tone?: 'info' | 'warn') => void): void {
+    const chest = this.map.chests.get(chestId);
+    if (!chest) return;
+    if (this.used.has(chestId)) {
+      tell('El cofre está vacío.');
+      return;
+    }
+    this.used.add(chestId);
+    const parts: string[] = [];
+    if (chest.gold > 0) {
+      this.loot.gold += chest.gold;
+      parts.push(`${chest.gold} monedas de oro`);
+    }
+    if (chest.key) {
+      this.loot.keys[chest.key] = (this.loot.keys[chest.key] ?? 0) + 1;
+      parts.push(`una ${keyName(chest.key)}`);
+    }
+    let healed = 0;
+    if (chest.potion) {
+      healed = applyHeal(player, POTION_HEAL);
+      parts.push('una poción');
+    }
+    this.emit({
+      type: 'LOOT',
+      playerId: player.id,
+      sourceId: chestId,
+      gold: chest.gold,
+      ...(chest.key ? { key: chest.key } : {}),
+      ...(chest.potion ? { potion: healed } : {}),
+    });
+    if (healed > 0) this.emit({ type: 'HEAL', targetId: player.id, amount: healed });
+    const list = parts.length === 0 ? 'nada más que polvo' : parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+    this.emit({ type: 'LOG', tone: parts.length > 0 ? 'success' : 'info', text: `${player.name} abre un cofre: ${list}.` });
+    this.markDirty();
   }
 
   // ---------------------------------------------------------------- comandos
@@ -324,16 +403,41 @@ export class DungeonSimulation implements AIContext {
         tell('La palanca está al otro lado del muro.');
         return;
       }
-      const active = toggleLever(this.triggers, tile.wall.leverId);
-      this.emit({ type: 'TRIGGER', id: tile.wall.leverId, active });
-      this.emit({ type: 'LOG', tone: 'info', text: `${player.name} acciona una palanca (${active ? 'arriba' : 'abajo'}).` });
+      const id = tile.wall.leverId;
+      const active = toggleLever(this.triggers, id);
+      const timer = tile.wall.leverTimer;
+      if (active && timer) this.timers[id] = this.now + timer * 1000;
+      else delete this.timers[id];
+      this.emit({ type: 'TRIGGER', id, active });
+      this.emit({
+        type: 'LOG',
+        tone: 'info',
+        text: `${player.name} acciona una palanca (${active ? 'arriba' : 'abajo'}).${active && timer ? ` Empieza un tictac: ${timer} s.` : ''}`,
+      });
       this.processTriggers();
       return;
     }
     if (tile?.door) {
-      if (tile.door.lockedBy && tile.door.lockedBy.length > 0) {
+      const door = tile.door;
+      if (door.key && !door.unlocked) {
+        const color = door.key;
+        const have = this.loot.keys[color] ?? 0;
+        if (have <= 0) {
+          tell(`Una cerradura con un engaste de ${KEY_COLOR_DEFS[color].gem}. Necesitas una ${keyName(color)}.`, 'warn');
+          return;
+        }
+        this.loot.keys[color] = have - 1;
+        door.unlocked = true;
+        door.isOpen = true;
+        this.used.add(door.id);
+        this.emit({ type: 'UNLOCK', doorId: door.id, key: color, playerId: player.id });
+        this.emit({ type: 'DOOR', id: door.id, isOpen: true });
+        this.emit({ type: 'LOG', tone: 'success', text: `${player.name} abre la cerradura con la ${keyName(color)}.` });
+        return;
+      }
+      if (door.lockedBy && door.lockedBy.length > 0) {
         tell(
-          tile.door.kind === 'PORTCULLIS'
+          door.kind === 'PORTCULLIS'
             ? 'La reja no cede. Algún mecanismo la controla.'
             : 'La puerta no tiene picaporte. Quizá una palanca cercana...',
         );
@@ -342,6 +446,10 @@ export class DungeonSimulation implements AIContext {
       const evs = toggleManualDoor(this.map, this.entities, front.x, front.y);
       if (evs.length === 0) tell('Algo bloquea la puerta.');
       for (const e of evs) this.emit(e);
+      return;
+    }
+    if (tile?.floor?.chestId) {
+      this.openChest(player, tile.floor.chestId, tell);
       return;
     }
     tell('No hay nada con lo que interactuar.');
@@ -427,7 +535,9 @@ export class DungeonSimulation implements AIContext {
       if (e.kind === 'ENEMY') updateEnemy(this, e, this.now);
     }
 
-    // Puertas que esperaban a que se despejara la casilla.
+    // Palancas temporizadas que vuelven solas.
+    for (const e of expireLevers(this.map, this.triggers, this.timers, this.now)) this.emit(e);
+    // Placas con cuenta atrás y puertas que esperaban a que se despejara la casilla.
     this.processTriggers();
   }
 
@@ -452,6 +562,9 @@ export class DungeonSimulation implements AIContext {
       entities: this.entities.map(cloneEntity),
       doors: doorStates(this.map),
       triggers: { ...this.triggers },
+      timers: { ...this.timers },
+      used: [...this.used],
+      loot: { gold: this.loot.gold, keys: { ...this.loot.keys } },
       clearedBy: [...this.clearedBy],
     };
   }

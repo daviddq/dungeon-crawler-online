@@ -42,3 +42,4 @@ docs/.trash/
 
 # Base de datos local de desarrollo (PGlite)
 .data/
+__pycache__/

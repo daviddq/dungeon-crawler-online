@@ -17,7 +17,7 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 | `update(now)` | One tick: respawns, AI for every enemy, doors waiting for their tile to clear |
 | `drainEvents()` | Returns and clears the pending `GameEvent`s |
 | `consumeDirty()` | `true` if the state changed since the last call |
-| `snapshot()` | A `GameSnapshot` with cloned entities, doors, triggers and `clearedBy` |
+| `snapshot()` | A `GameSnapshot` with cloned entities, doors, triggers, trigger `timers`, `used` (opened chests, picked items, unlocked doors), the party `loot` and `clearedBy` |
 
 `TICK_RATE_HZ = 20` and `TICK_MS = 50`.
 
@@ -35,7 +35,8 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 | `direction.ts` | Directions, turns, relative moves | [[movement]] |
 | `map.ts` | `validateDungeonData`, `parseDungeon`, tile queries | [[map-format]] |
 | `movement.ts` | `canMoveTo`, `entityAt`, `findPath` | [[movement]] |
-| `triggers.ts` | Levers, plates, doors | [[mechanisms]] |
+| `triggers.ts` | Levers, plates, doors, timers | [[mechanisms]] |
+| `loot.ts` | Key colours, item labels, potion healing | [[mechanisms]] |
 | `combat.ts` | Skills, classes, enemies, damage, cooldowns, RNG | [[combat]] |
 | `ai.ts` | `updateEnemy` | [[enemies-and-ai]] |
 | `protocol.ts` | Messages and validation | [[network-protocol]] |
