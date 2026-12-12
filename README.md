@@ -7,6 +7,10 @@ Node.js (WebSockets) · Supabase.**
 Estado actual: **Fases 1 y 2**. Hay un prototipo jugable en local (offline y
 online) con un mapa de prueba de 12×12.
 
+**Documentación:** la bóveda de Obsidian en [`docs/`](docs/README.md) (en inglés) es,
+junto con el código, la fuente de verdad del proyecto: visión, decisiones (ADR),
+reglas, sistemas, operación e historial de sesiones.
+
 ---
 
 ## Estructura
