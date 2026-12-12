@@ -5,9 +5,9 @@ updated: 2026-12-12
 
 # Current state
 
-**Phase 3, the dungeon editor, is live** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core. Deployed on 2026-12-12.
+**Phase 3, the dungeon editor, is live** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, and three new enemies. Deployed on 2026-12-12.
 
-Last deployed commit: `b447bfe` (2026-12-12). Later commits on `main` (door logic, keys, loot, new enemies) are not deployed yet.
+Last deployed commit: `57921e1` (2026-12-12), protocol v3, server and client together.
 
 ## What works
 
@@ -42,4 +42,3 @@ See [[known-issues]]. The ones that matter most for further development:
 - **Database backups are local to the VM.** The NAS and Blob copies are still pending in the `azure` repo, so losing the VM loses accounts and dungeons.
 - In offline mode the party panel shows 3 simulated allies (`MockParty`) that do not exist in the simulation.
 - The editor is limited to 40×40 maps.
-- Protocol v3 (2026-12-12) is not deployed yet: client and server must go out together.

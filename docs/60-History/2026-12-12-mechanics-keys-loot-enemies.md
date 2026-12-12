@@ -31,6 +31,7 @@ The user liked the editor but asked for more ways to build mechanics (summarised
 - **Client** (`7941ed6`): 3D chests with an opening lid, floating items, coloured locks on doors and portcullises, the acolyte's green bolt, loot and timers in the HUD, chests, items and locks in the minimap, interaction hints.
 - **Editor** (`7a37827`): Elegir, Enemigo, Cofre and Objeto tools, a brush bar, an inspector for every object, link cycling (active → inactive → removed), `Supr` deletes the selection, and canvas badges for timers, `ANY` logic and negated links.
 - **Sprites** (`2a7ca2b`): a subagent generated the giant rat, ogre and acolyte strips in Gemini (in Edge, with the skeleton as style reference; 15 images, 12 used) and built the atlases. Three raw strips needed pixel fixes so the figures split correctly. The build script got a `despillEdgesOnly` option, because full despill turned the acolyte's purple robe grey.
+- **Pushed and deployed** at the user's request: `57921e1` to the server on vm-core and to Static Web Apps, following [[deployment]]. Checks: `/health` ok with Postgres, the new bundle and the three sheets served, an online game in the test crypt with no console errors. No dungeons were published yet, so no stored map needed the new format.
 - **Tested in the browser:** a showcase map with every mechanic (doors that start open, an `ANY` ambush gate, a timed lever, key doors, chests, the three new enemies) lints clean and was played offline: chest opened, keys picked up, rat and acolyte fought, ogre spotted, locks shown.
 
 ## Decisions
@@ -39,7 +40,6 @@ The user liked the editor but asked for more ways to build mechanics (summarised
 
 ## Left pending
 
-- Deploy: protocol v3 means client and server go out together.
 - Loot has no use beyond the run yet (phase 5 progression).
 - Sprite details: the ogre's attack frames show the club raised rather than mid-swing, and the acolyte's side view is closer to three-quarter. The Gemini chats are in the user's history.
 - Balance: the acolyte's ray (about 15 damage every 3.2 s) hurts a lot while you fight something else. Watch it in play.
