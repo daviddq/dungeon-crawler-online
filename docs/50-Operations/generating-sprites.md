@@ -38,7 +38,8 @@ How to create or redo a character's sprite sheet. Format and engine behaviour ar
    - `ref`: which frame sets the scale;
    - optional `refHeight`, a height factor when the reference frame is not a standing pose;
    - optional `flip`, the frames to mirror (for example a back view with the weapon on the wrong side);
-   - per character, optional `glowTint` to recolour glow edges tinted pink by the magenta (the cleric uses it).
+   - per character, optional `glowTint` to recolour glow edges tinted pink by the magenta (the cleric uses it);
+   - per character, optional `despillEdgesOnly: true` to remove the magenta tint only from the semi-transparent edge pixels. Full despill turns purple or pink figures grey (the cultist's robe uses it).
 2. Run:
    ```powershell
    python -I tools/sprites/build_sheets.py <name>

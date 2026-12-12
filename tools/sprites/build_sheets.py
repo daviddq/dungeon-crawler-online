@@ -43,7 +43,7 @@ def smoothstep(lo: float, hi: float, x: np.ndarray) -> np.ndarray:
     return t * t * (3 - 2 * t)
 
 
-def key_out_magenta(rgb: np.ndarray, glow_tint: list[int] | None = None) -> np.ndarray:
+def key_out_magenta(rgb: np.ndarray, glow_tint: list[int] | None = None, despill_edges_only: bool = False) -> np.ndarray:
     """Devuelve RGBA float [0,1] con el magenta convertido en transparencia.
 
     glow_tint: color de los resplandores cálidos del personaje (p. ej. dorado).
@@ -52,6 +52,9 @@ def key_out_magenta(rgb: np.ndarray, glow_tint: list[int] | None = None) -> np.n
     magenta y con R claramente por encima de B se recolorean con ese tono,
     conservando su brillo. Los bordes neutros (R≈B: armadura, tela blanca) no
     se tocan.
+    despill_edges_only: solo quita el tinte magenta en los píxeles
+    semitransparentes del borde. Para figuras moradas o rosas, que el despill
+    completo volvería grises.
     """
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     # Cuánto "magenta" hay: R y B por encima de G. En el fondo ~255, en la figura <= 0.
@@ -59,6 +62,8 @@ def key_out_magenta(rgb: np.ndarray, glow_tint: list[int] | None = None) -> np.n
     alpha = 1.0 - smoothstep(40.0, 130.0, magentaness)
     # Despill: retira el exceso de R/B sobre G que deja el fondo en los bordes.
     excess = np.clip(magentaness, 0, None)
+    if despill_edges_only:
+        excess = excess * (alpha < 0.999)
     out = rgb.copy()
     out[..., 0] -= excess
     out[..., 2] -= excess
@@ -124,7 +129,7 @@ def build(name: str, spec: dict, cfg: dict) -> None:
     for row, strip in enumerate(spec["rows"]):
         src = RAW / strip["src"]
         rgb = np.asarray(Image.open(src).convert("RGB"), dtype=np.float32)
-        rgba = key_out_magenta(rgb, spec.get("glowTint"))
+        rgba = key_out_magenta(rgb, spec.get("glowTint"), spec.get("despillEdgesOnly", False))
         masks = split_frames(rgba[..., 3])
         metrics = [measure(m) for m in masks]
         ref = metrics[strip.get("ref", 0)]

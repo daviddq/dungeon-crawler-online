@@ -21,7 +21,7 @@ Last deployed commit: `b447bfe` (2026-12-12). Later commits on `main` (door logi
 | Rooms | The test crypt, one room per published dungeon, and a private validation room per draft | [[server]] |
 | Persistence | PostgreSQL: `pg` in production, PGlite in development and tests | [[database]] |
 | Scene | Procedural stone with real displacement, shadow-casting torches, high or low quality | [[scene-rendering]] |
-| Characters | Painted sprite sheets for the skeleton and all 4 classes | [[sprites]] |
+| Characters | Painted sprite sheets for the 4 enemies (skeleton, giant rat, ogre, acolyte) and all 4 classes | [[sprites]] |
 | HUD | Minimap with fog, party panel, d-pad with key labels, 4 skills with cooldowns, log and chat, mechanisms panel | [[controls-and-hud]] |
 | Network | Protocol v3, automatic reconnection | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |

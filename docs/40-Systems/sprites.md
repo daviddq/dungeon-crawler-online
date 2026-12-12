@@ -16,13 +16,16 @@ Each atlas is 4×4 cells of 512×768 px, stored in WebP at `packages/client/publ
 | 0 · front view | idle · step A · step B · attack |
 | 1 · side view (facing right) | idle · step A · step B · attack |
 | 2 · back view | idle · step A · step B · attack |
-| 3 · actions (front) | Skeleton: windup · hurt · dying · dead. Classes: block · cast · hurt · dead |
+| 3 · actions (front) | Enemies: windup · hurt · dying · dead. Classes: block · cast · hurt · dead |
 
 Registered sheets:
 
 | Sheet | Standing height (world units) |
 |---|---|
 | `skeleton` | 1.68 |
+| `rat` | 1.5 (reference frame at `refHeight` 0.5, so about 0.75) |
+| `ogre` | 1.94 (`refHeight` 1.08, about 2.1) |
+| `cultist` | 1.7 |
 | `warrior` | 1.72 |
 | `mage` | 1.70 |
 | `ranger` | 1.64 |

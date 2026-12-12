@@ -32,12 +32,16 @@ const POSE_COL: Record<SheetPose, number> = { idle: 0, walkA: 1, walkB: 2, attac
 
 const url = (name: string) => `${import.meta.env.BASE_URL}sprites/${name}.webp`;
 
+const ENEMY_ACTIONS: SheetDef['actions'] = { windup: [3, 0], hurt: [3, 1], dying: [3, 2], dead: [3, 3] };
+const enemySheet = (name: string, standHeight: number): SheetDef => ({ url: url(name), standHeight, actions: ENEMY_ACTIONS });
+
+// standHeight es la altura de mundo de la figura de referencia de la hoja
+// (ver refHeight en tools/sprites/sheets.json): la rata mide 0,5 × 1,5 = 0,75 m.
 const ENEMY_SHEETS: Partial<Record<EnemyType, SheetDef>> = {
-  SKELETON: {
-    url: url('skeleton'),
-    standHeight: 1.68,
-    actions: { windup: [3, 0], hurt: [3, 1], dying: [3, 2], dead: [3, 3] },
-  },
+  SKELETON: enemySheet('skeleton', 1.68),
+  RAT: enemySheet('rat', 1.5),
+  OGRE: enemySheet('ogre', 1.94),
+  CULTIST: enemySheet('cultist', 1.7),
 };
 
 /** Clases jugables: fila de acciones = bloquear · lanzar (hacha/hechizo/disparo/luz) · recibir golpe · caído. */

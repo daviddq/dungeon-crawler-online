@@ -118,6 +118,76 @@
         205,
         95
       ]
+    },
+    "rat": {
+      "rows": [
+        {
+          "src": "rat_front.jpg",
+          "ref": 0,
+          "refHeight": 0.5
+        },
+        {
+          "src": "rat_side.jpg",
+          "ref": 0,
+          "refHeight": 0.36
+        },
+        {
+          "src": "rat_back.jpg",
+          "ref": 0,
+          "refHeight": 0.54
+        },
+        {
+          "src": "rat_actions.jpg",
+          "ref": 1,
+          "refHeight": 0.55
+        }
+      ]
+    },
+    "ogre": {
+      "rows": [
+        {
+          "src": "ogre_front.jpg",
+          "ref": 1,
+          "refHeight": 1.08
+        },
+        {
+          "src": "ogre_side.jpg",
+          "ref": 0,
+          "refHeight": 1.08
+        },
+        {
+          "src": "ogre_back.jpg",
+          "ref": 0,
+          "refHeight": 1.08
+        },
+        {
+          "src": "ogre_actions.jpg",
+          "ref": 1,
+          "refHeight": 0.96
+        }
+      ]
+    },
+    "cultist": {
+      "despillEdgesOnly": true,
+      "rows": [
+        {
+          "src": "cultist_front.jpg",
+          "ref": 0
+        },
+        {
+          "src": "cultist_side.jpg",
+          "ref": 0
+        },
+        {
+          "src": "cultist_back.jpg",
+          "ref": 0
+        },
+        {
+          "src": "cultist_actions.jpg",
+          "ref": 1,
+          "refHeight": 0.88
+        }
+      ]
     }
   }
 }
