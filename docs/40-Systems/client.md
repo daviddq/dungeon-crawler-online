@@ -29,7 +29,11 @@ Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vit
 
 - **Mode:** `?mode=`, then `VITE_GAME_MODE`, otherwise `offline`.
 - **Server:** `?server=`, then `VITE_SERVER_URL`, otherwise `ws://<same host>:2567`.
-- On connection failure the start screen shows "¿Está el servidor arrancado?". There is **no automatic reconnection**.
+- If the **first** connection fails, the start screen shows the error, or "¿Está el servidor arrancado?", and nothing is retried.
+- **Reconnection:** if the socket drops after entering, `OnlineConnection` retries after 0.5, 1, 2 and 4 s, then every 8 s, for up to 10 attempts (about a minute). It then sends `JOIN` again.
+  - The status goes `reconnecting` → `connected`. The log shows "Conexión perdida. Reconectando…" once, then "Reconectado al servidor.".
+  - The server keeps no sessions: the player gets a new id and appears at the spawn point. If the room had emptied, the dungeon has reset too. On a second `WELCOME`, `Game` rebuilds the map and clears the entity sprites.
+  - An `ERROR` from the server (wrong protocol, room full) is not retried. When the attempts run out, the log asks the player to reload.
 
 ## Configuration
 

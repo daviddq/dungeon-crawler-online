@@ -522,6 +522,12 @@ export class DungeonRenderer {
     this.shakeUntil = now + 260;
   }
 
+  /** Olvida todas las entidades (al reconectar, la sala puede haberse reiniciado). */
+  clearEntities(): void {
+    for (const v of this.entities.values()) this.scene.remove(v.group);
+    this.entities.clear();
+  }
+
   syncSnapshot(snapshot: GameSnapshot, now: number): void {
     for (const [id, isOpen] of Object.entries(snapshot.doors)) {
       const d = this.doors.get(id);

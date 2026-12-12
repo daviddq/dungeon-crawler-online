@@ -1,7 +1,7 @@
 import type { CharacterClass, DungeonMapData, GameEvent, GameSnapshot, PlayerCommand } from '@dungeon/shared';
 
 export type GameMode = 'offline' | 'online';
-export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
+export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'error';
 
 export interface JoinRequest {
   name: string;
@@ -12,6 +12,11 @@ export interface ConnectionHandlers {
   onWelcome(playerId: string, map: DungeonMapData, snapshot: GameSnapshot): void;
   onState(snapshot: GameSnapshot): void;
   onEvents(events: GameEvent[]): void;
+  /**
+   * `reconnecting` solo llega tras haber estado conectado; `detail` es el
+   * retardo en ms hasta el próximo intento. Tras reconectar se recibe un
+   * nuevo `onWelcome` (posiblemente con otro `playerId`).
+   */
   onStatus(status: ConnectionStatus, detail?: string): void;
 }
 

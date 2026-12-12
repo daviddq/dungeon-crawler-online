@@ -1,11 +1,29 @@
 import { PROTOCOL_VERSION, type ClientMessage, type GameSnapshot, type PlayerCommand, type ServerMessage } from '@dungeon/shared';
 import type { ConnectionHandlers, GameConnection, JoinRequest } from './connection';
 
-/** MODO_ONLINE: WebSocket contra el servidor autoritativo. */
+/** Retardos entre reintentos de reconexión (ms); el último se repite. */
+const RECONNECT_DELAYS_MS = [500, 1000, 2000, 4000, 8000];
+/** Intentos antes de rendirse y dar la conexión por perdida (~1 min). */
+const MAX_RECONNECT_ATTEMPTS = 10;
+
+/**
+ * MODO_ONLINE: WebSocket contra el servidor autoritativo.
+ *
+ * Si la conexión se cae después de haber entrado en la sala, reintenta con
+ * espera creciente y vuelve a enviar `JOIN`. El servidor no guarda sesiones:
+ * el jugador reaparece como uno nuevo (y si la sala se vació, reiniciada).
+ * Un fallo en la primera conexión o un `ERROR` del servidor no se reintentan.
+ */
 export class OnlineConnection implements GameConnection {
   readonly mode = 'online' as const;
   private ws: WebSocket | null = null;
   private clockOffset: number | null = null;
+  private join: JoinRequest | null = null;
+  private handlers: ConnectionHandlers | null = null;
+  private everWelcomed = false;
+  private attempts = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private disposed = false;
 
   constructor(private readonly url: string) {}
 
@@ -21,15 +39,26 @@ export class OnlineConnection implements GameConnection {
   }
 
   connect(join: JoinRequest, handlers: ConnectionHandlers): void {
+    this.join = join;
+    this.handlers = handlers;
     handlers.onStatus('connecting');
+    this.open();
+  }
+
+  private open(): void {
+    const handlers = this.handlers;
+    const join = this.join;
+    if (!handlers || !join || this.disposed) return;
     let ws: WebSocket;
     try {
       ws = new WebSocket(this.url);
     } catch (err) {
-      handlers.onStatus('error', String(err));
+      if (this.everWelcomed) this.scheduleReconnect();
+      else handlers.onStatus('error', String(err));
       return;
     }
     this.ws = ws;
+    let fatal = false;
     ws.addEventListener('open', () => {
       const msg: ClientMessage = { type: 'JOIN', name: join.name, characterClass: join.characterClass, protocol: PROTOCOL_VERSION };
       ws.send(JSON.stringify(msg));
@@ -43,6 +72,8 @@ export class OnlineConnection implements GameConnection {
       }
       switch (msg.type) {
         case 'WELCOME':
+          this.everWelcomed = true;
+          this.attempts = 0;
           this.syncClock(msg.snapshot);
           handlers.onStatus('connected');
           handlers.onWelcome(msg.playerId, msg.map, msg.snapshot);
@@ -55,12 +86,37 @@ export class OnlineConnection implements GameConnection {
           handlers.onEvents(msg.events);
           break;
         case 'ERROR':
+          // Protocolo incompatible o sala llena: reintentar no lo arregla.
+          fatal = true;
           handlers.onStatus('error', msg.message);
           break;
       }
     });
-    ws.addEventListener('close', () => handlers.onStatus('disconnected'));
-    ws.addEventListener('error', () => handlers.onStatus('error', `No se pudo conectar a ${this.url}`));
+    ws.addEventListener('close', () => {
+      if (this.ws !== ws) return; // Socket antiguo ya reemplazado o cerrado a propósito.
+      this.ws = null;
+      if (this.disposed || fatal || !this.everWelcomed) handlers.onStatus('disconnected');
+      else this.scheduleReconnect();
+    });
+    ws.addEventListener('error', () => {
+      // En los reintentos el error siempre va seguido de `close`, que decide.
+      if (!this.everWelcomed) handlers.onStatus('error', `No se pudo conectar a ${this.url}`);
+    });
+  }
+
+  private scheduleReconnect(): void {
+    if (this.disposed || !this.handlers) return;
+    if (this.attempts >= MAX_RECONNECT_ATTEMPTS) {
+      this.handlers.onStatus('disconnected');
+      return;
+    }
+    const delay = RECONNECT_DELAYS_MS[Math.min(this.attempts, RECONNECT_DELAYS_MS.length - 1)] as number;
+    this.attempts++;
+    this.handlers.onStatus('reconnecting', String(delay));
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.open();
+    }, delay);
   }
 
   send(cmd: PlayerCommand): void {
@@ -68,7 +124,11 @@ export class OnlineConnection implements GameConnection {
   }
 
   dispose(): void {
-    this.ws?.close();
+    this.disposed = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    const ws = this.ws;
     this.ws = null;
+    ws?.close();
   }
 }

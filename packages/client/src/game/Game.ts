@@ -37,6 +37,7 @@ export class Game {
   private lastFrame = performance.now();
   private lastMoveDir: PlayerCommand | null = null;
   private wasCleared = false;
+  private reconnectNoticeShown = false;
   private running = false;
 
   constructor(
@@ -74,20 +75,39 @@ export class Game {
       onEvents: (events) => events.forEach((e) => this.onEvent(e)),
       onStatus: (status, detail) => {
         this.onStatus(status, detail);
-        if (status === 'disconnected' && this.running) this.hud.addLog('Conexión con el servidor perdida.', 'warn');
+        if (!this.running) return;
+        if (status === 'reconnecting') {
+          // Un solo aviso por caída, no uno por intento.
+          if (!this.reconnectNoticeShown) this.hud.addLog('Conexión perdida. Reconectando…', 'warn');
+          this.reconnectNoticeShown = true;
+        } else if (status === 'disconnected') {
+          this.hud.addLog('Conexión con el servidor perdida. Recarga la página para volver a entrar.', 'warn');
+        }
       },
     });
   }
 
   private onWelcome(playerId: string, mapData: DungeonMapData, snapshot: GameSnapshot): void {
+    const reconnecting = this.myId !== null;
+    this.reconnectNoticeShown = false;
+    if (reconnecting) {
+      // El servidor nos trata como un jugador nuevo y la sala puede haberse reiniciado.
+      this.renderer.clearEntities();
+      this.lastPose = '';
+      this.wasCleared = false;
+    }
     this.myId = playerId;
     this.map = parseDungeon(mapData);
     this.renderer.setLocalPlayer(playerId);
     this.renderer.buildMap(this.map);
     this.minimap.setMap(this.map);
     this.hud.show(this.connection.mode, this.map.name, this.join.characterClass, this.keyScheme);
-    this.hud.addLog(`Bienvenido a ${this.map.name}. Busca la palanca para abrir la puerta.`, 'system');
-    this.hud.addLog(`${controlsSummary(this.keyScheme)} · F interactuar · 1-4 habilidades.`, 'system');
+    if (reconnecting) {
+      this.hud.addLog('Reconectado al servidor.', 'success');
+    } else {
+      this.hud.addLog(`Bienvenido a ${this.map.name}. Busca la palanca para abrir la puerta.`, 'system');
+      this.hud.addLog(`${controlsSummary(this.keyScheme)} · F interactuar · 1-4 habilidades.`, 'system');
+    }
     this.onState(snapshot);
     const me = this.entityIndex.get(playerId);
     if (me) this.renderer.setPlayerPose(me.x, me.y, me.facing, performance.now(), true);
