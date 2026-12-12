@@ -13,7 +13,11 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 - Live validation with `validateDungeonData`, plus a BFS check that the exit is reachable. Today `validateDungeonData` only checks the shape and bounds of the map: it does not check that linked ids exist or that the exit can be reached.
 - A "try it" mode using the offline simulation, which already exists (see [[0002-shared-simulation]]).
 - Anti-troll publishing: the server marks a dungeon as validated when its creator beats it (the `CLEARED` event).
-- Needs **accounts and persistence**. Before starting, close [[0007-persistence-on-vm-core]]: which database to use and how players authenticate, since the current schema depends on Supabase's `auth.users`.
+- Needs **accounts and persistence**, as decided in [[0007-persistence-on-vm-core]]. In order:
+  1. Deploy the shared `services/postgres` container on vm-core (`azure` repo), with backups.
+  2. Add a persistence layer to the server: `pg`, migrations ported from the Supabase schema, a repository interface. Then delete `supabase/` and `persistence.ts`.
+  3. Accounts: sign up and log in over HTTP (scrypt, session tokens), and send the token in `JOIN` (a protocol bump).
+  4. The editor itself.
 
 ## Phase 4: World map and camps
 
@@ -34,9 +38,10 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 
 Small tasks found along the way that belong to no phase:
 
-- [ ] Merge the `feat/dungeon-crawler` branch of the `azure` repo, or decide what to do with it (see [[deployment]]).
-- [ ] Add `vm-core` to `~/.ssh/config` so the runbook works as written (see [[known-issues]]).
-- [ ] Decide whether `.claude/launch.json` goes into the repo or into `.gitignore`.
-- [ ] Decide what happens to `supabase/` once [[0007-persistence-on-vm-core]] is settled.
-- [ ] Reconnect automatically when the WebSocket drops.
+- [x] Merge the `feat/dungeon-crawler` branch of the `azure` repo (2026-12-12).
+- [x] Add `vm-core` to `~/.ssh/config` (2026-12-12).
+- [x] `.claude/launch.json` goes into `.gitignore` (2026-12-12).
+- [x] Decide what happens to `supabase/`: delete it when the new persistence lands ([[0007-persistence-on-vm-core]]).
+- [x] Reconnect automatically when the WebSocket drops (2026-12-12).
+- [ ] Reconnection without losing your place: needs sessions on the server, which come with accounts.
 - [ ] Add tests: rendering and the server have none.

@@ -7,7 +7,7 @@ status: designed, unused
 # Database
 
 > [!warning] Not in use
-> The schema is written for Supabase (PostgreSQL), but **production does not use it**: the server runs in memory. Future persistence is planned on vm-core, possibly not on PostgreSQL (see [[0007-persistence-on-vm-core]]). The **data model** below is still the reference.
+> The schema is written for Supabase, and **production does not use it**: the server runs in memory. [[0007-persistence-on-vm-core]] settles where persistence goes: **PostgreSQL in the shared container on vm-core**, with our own accounts and all access through the game server. The **data model** below carries over. These pieces go away: `auth.users` (replaced by an `accounts` table), RLS and grants for anonymous clients, and the `supabase/` folder itself, once the new migrations exist.
 
 ## Tables
 

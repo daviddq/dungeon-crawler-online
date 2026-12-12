@@ -1,29 +1,60 @@
 ---
 tags: [adr, data, infrastructure]
-status: proposed
+status: accepted
 date: 2026-12-12
 ---
 
-# ADR-0007: Persistence on vm-core, not Supabase cloud
+# ADR-0007: PostgreSQL on vm-core, own accounts, all access through the game server
 
 ## Context
 
-The initial brief planned for **Supabase**: PostgreSQL with RLS, `auth.users` for accounts and `supabase-js` on the server. The schema is written (see [[database]]) but unused: the server runs in memory. While deploying to Azure ([[0006-personal-azure-hosting]]), the user said that for persistence, since vm-core is already in use, they would put everything in the same place.
+The initial brief planned for **Supabase**: PostgreSQL with RLS, `auth.users` for accounts, and `supabase-js` on the server. The schema is written (see [[database]]) but nothing uses it. The server runs in memory.
 
-## Decision (proposed)
+While deploying to Azure ([[0006-personal-azure-hosting]]), the user decided persistence would also live on vm-core. Phase 3, the dungeon editor, needs accounts and stored dungeons, so this had to be settled first (see [[roadmap]]).
 
-Persistence will live **on vm-core**, next to the game server, rather than in a Supabase cloud project. It should follow **ADR-0006 of the `azure` repo**, which prefers SQLite over PostgreSQL by default and sets a memory budget.
+**ADR-0006 of the `azure` repo** says SQLite is the default there. Postgres is only for services that need it, as **one shared Postgres container** with one database and one role per service.
 
-## Open questions
+The user weighed the two options on 2026-12-12 and chose PostgreSQL:
 
-These need answers before phase 3 of the [[roadmap]] starts:
+| | SQLite | PostgreSQL |
+|---|---|---|
+| RAM | 0 MB extra (in-process) | ~200 MB on a 4 GB VM |
+| Operations | One file on the container volume | A new shared service: patches, roles, `pg_dump`, monthly restore tests |
+| Current schema | Rewrite it (JSON as text, no GiST, no `pg_cron`) | Mostly reusable |
+| Several processes writing | Weak | Fine (`RoomManager` across processes, separate services later) |
+| Tests | In-memory DB | Need Postgres in Docker |
 
-1. **Engine:** SQLite, as the infrastructure recommends, or PostgreSQL on the VM? SQLite loses RLS and the GiST indexes of the current schema. With a single authoritative server doing the writes, RLS is no longer needed as long as the client never talks to the database directly.
-2. **Accounts:** the current schema hangs off Supabase's `auth.users`. Without Supabase, another authentication system is needed: our own, OAuth, or keeping only Supabase Auth.
-3. **Client access:** does everything go through the game server (simpler and safer), or is there a separate API for the editor and the world map?
-4. **What to do with `supabase/`:** adapt it, keep it as a reference for the data model, or delete it.
+## Decision
+
+1. **Engine: PostgreSQL** in the **shared Postgres container on vm-core** (`services/postgres` in the `azure` repo, prepared but not deployed yet). The game gets its own database (`dungeon`) and its own least-privilege role. Do not use Azure Database for PostgreSQL or Supabase cloud.
+2. **Accounts: our own, with username and password.**
+   - Passwords are hashed with **scrypt** (`node:crypto`), with no external dependency.
+   - Logging in returns a random **session token**. The database stores only its hash, plus an expiry date.
+   - There is no email, so a forgotten password has to be reset by hand.
+3. **Access: everything goes through the game server.**
+   - The same Node process serves a small **HTTP API**: sign up, log in, dungeon CRUD for the editor, and later the world map. It runs next to the existing WebSocket.
+   - **The client never talks to the database.** Authorization lives in server code, so RLS is not needed.
+   - `JOIN` carries the session token, which means a `PROTOCOL_VERSION` bump (see [[network-protocol]]).
+4. **`supabase/` and `packages/server/src/persistence.ts` are deleted when the new persistence lands.**
+   - The **data model** is kept: profiles, characters, `world_tiles`, and `dungeons` with anti-troll validation, expiry and stats. It is rewritten as plain PostgreSQL migrations owned by the server.
+   - An `accounts` table replaces `auth.users`.
+   - RLS policies and grants for anonymous clients are dropped. Triggers that protect invariants stay, such as resetting `is_validated` when `map_data` changes.
+   - Git history keeps the Supabase version.
+
+## Implementation notes
+
+These are suggestions, to confirm when building:
+
+- **Driver:** `pg` (node-postgres) with a small pool.
+- **Migrations:** numbered SQL files in `packages/server`, applied at startup and tracked in a `schema_migrations` table.
+- **A repository interface** between the server and the database. Server tests use an in-memory fake, so they do not need Docker. The simulation stays pure (see [[0002-shared-simulation]]).
+- **Secrets:** the database password goes in `services/dungeon/.env` on the VM, which is not committed, following the `azure` repo's `.env.example` convention. Never in this repo.
+- **Rate-limit** sign-up and login attempts.
 
 ## Consequences
 
-- Until this is settled, `packages/server/src/persistence.ts` (which uses `supabase-js`) and `supabase/` stay in the repo, unused in production.
-- The data model (profiles, characters, `world_tiles`, `dungeons` with anti-troll validation and expiry) remains valid whatever the engine.
+- **The `azure` repo has to deploy `services/postgres` first.** This service is the first one that needs it. Daily encrypted `pg_dump` to Blob and monthly restore tests become the user's responsibility (see the `azure` runbooks).
+- It costs about 200 MB of RAM on vm-core. Watch the budget there.
+- Persistence tests need a real Postgres, in Docker, for anything below the repository interface.
+- Client and server must be deployed together when `JOIN` changes.
+- The anti-troll rule, plot expiry and stats work as designed. The server validates dungeons, and expiry runs as a timer in Node, or with `pg_cron` if the shared container has it.

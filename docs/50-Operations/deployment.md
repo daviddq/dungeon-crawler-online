@@ -14,8 +14,7 @@ Production runs on the user's personal Azure infrastructure. See [[0006-personal
 
 The **canonical runbook** is in the `azure` repo: `~/workspace/azure/docs/20-Services/dungeon.md`. The compose file is `services/dungeon/docker-compose.yml` and the SWA parameters are in `infra/static/dungeons.bicepparam`. Follow that repo's conventions (`lib.sh` pins the subscription).
 
-> [!warning] Pending
-> The `azure` repo commit that adds the service (`95d1b62`) is on the local branch `feat/dungeon-crawler` and has not been merged or pushed.
+The `azure` repo commit that adds the service (`95d1b62`) was merged into `main` on 2026-12-12.
 
 ## Update the server
 
@@ -27,7 +26,7 @@ ssh david@vm-core 'cd /opt/services/dungeon && docker compose up -d --build'
 ```
 
 - If `docker-compose.yml` changed, copy it over from the `azure` repo first.
-- If `ssh vm-core` fails with "Host key verification failed", use the Tailscale IP: `david@100.124.162.77` (see [[known-issues]]).
+- `vm-core` is an alias in `~/.ssh/config` (HostName `100.124.162.77`, user `david`), reached through Tailscale. On a new machine, add it before running the runbook (see [[known-issues]]).
 - If the server code did not change, the image comes out identical and the container does not restart.
 
 ## Update the client

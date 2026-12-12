@@ -45,7 +45,7 @@ URL shortcuts are listed in [[controls-and-hud]]. Example: `?mode=online&name=An
 
 ## Previews from Claude Code
 
-The Claude desktop app's preview uses `.claude/launch.json`, with two configurations: `client` (port 5173) and `server` (port 2567). The file is not committed; see the [[roadmap]].
+The Claude desktop app's preview uses `.claude/launch.json`, with two configurations: `client` (port 5173) and `server` (port 2567). It is local to each machine and ignored by git (`.gitignore`), and so is `.claude/settings.local.json`. When a Claude session runs from a different folder, it needs its own `launch.json` pointing at this repo, with `npm --prefix <repo> run dev:client`.
 
 ## Debugging
 

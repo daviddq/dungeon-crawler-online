@@ -35,7 +35,7 @@ Synthetic `KeyboardEvent`s on `window` do not always reach `Input`. To drive the
 ## Deployment and network
 
 ### `ssh vm-core` → "Host key verification failed"
-`known_hosts` only has the VM's Tailscale IP. Use `david@100.124.162.77`, or add `vm-core` to `~/.ssh/config`. Git Bash's SSH and Windows OpenSSH keep separate `known_hosts` files.
+Seen on 2026-12-12 and fixed the same day. `known_hosts` only had the VM's Tailscale IP, while the name `vm-core` resolved through Tailscale and so had no known key. The fix is a `Host vm-core` block in `~/.ssh/config` with `HostName 100.124.162.77` and `User david`. It works from both Git Bash and Windows OpenSSH. On a new machine, add the same block.
 
 ### "¿Está el servidor arrancado?" with the server up
 Right after DNS records are created, resolvers may cache the "does not exist" answer for up to 30 min (negative TTL). The user's ISP (Digi) also advertises its own **IPv6** DNS servers through RA, so changing the IPv4 DNS on the router is not enough. Options:
@@ -52,5 +52,5 @@ The Cloudflare record has to be **DNS only**, not proxied.
 ## Game
 
 - A single room of 4 players; when it empties, the dungeon resets.
-- No reconnection: if the WebSocket drops, the player has to reload.
+- Reconnecting gives the player a fresh start: new player id, back to the spawn point, and a reset dungeon if the room was empty (see [[client]]).
 - No persistence: a server restart loses everything.

@@ -8,7 +8,8 @@ Work sessions with Claude Code, newest first. Each note records what was asked, 
 
 | Date | Session | Result | Commits |
 |---|---|---|---|
-| 2026-12-12 | [[2026-12-12-documentation-vault]] | This vault | this commit |
+| 2026-12-12 | [[2026-12-12-loose-ends-and-adr-0007]] | ADR-0007 accepted; reconnection; azure branch merged | this commit |
+| 2026-12-12 | [[2026-12-12-documentation-vault]] | This vault | `b85417a`, `52ae4d1` |
 | 2026-12-12 | [[2026-12-12-cleric-and-production-update]] | Cleric sheet; production updated | `5f8e9f1` |
 | 2026-12-12 | [[2026-12-12-azure-deployment]] | Game published on vm-core + SWA | `2b33bc7` (+ `95d1b62` in `azure`) |
 | 2026-12-11 | [[2026-12-11-painted-sprites]] | Gemini sprite sheets and pipeline | `b928aa8`, `3612d9d`, `510293a` |

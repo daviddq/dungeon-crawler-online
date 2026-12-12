@@ -23,12 +23,11 @@ updated: 2026-12-12
 
 ## Not built yet
 
-- **Persistence:** the server runs in memory. The Supabase schema exists but production does not use it, and persistence will go on vm-core instead (see [[0007-persistence-on-vm-core]]).
+- **Persistence:** the server runs in memory. It will use PostgreSQL on vm-core with its own accounts (see [[0007-persistence-on-vm-core]]). The old Supabase schema is still in the repo, unused, until that lands.
 - **Accounts:** there is no login. The name is typed in the menu and the server does not authenticate anyone.
 - **More than one room:** there is a single `main` room for 4 players. When it empties, the dungeon resets.
 - **Dungeon editor, world map, camps and progression:** these are phases 3, 4 and 5 of the [[roadmap]].
 - **Client-side prediction:** the 150 ms interpolation hides latency on a LAN, but high latency will be noticeable.
-- **Reconnection:** if the WebSocket drops, the client shows it as disconnected and does not retry.
 - **Audio:** there is none.
 
 ## Known limitations
@@ -37,4 +36,4 @@ See [[known-issues]]. The ones that matter most for further development:
 
 - In online mode the party panel shows the real teammates. In offline mode it shows 3 simulated allies (`MockParty`) that do not exist in the simulation.
 - The server only loads a map from the database when `DUNGEON_ID` and credentials are set, and only then records stats.
-- The `azure` repo change that documents the deployment sits on the local branch `feat/dungeon-crawler` and has not been merged. See [[deployment]].
+- **Reconnecting gives the player a fresh start.** The client reconnects on its own after a drop, but the server keeps no sessions: the player comes back as a new player, and the dungeon starts over if the room was empty (see [[client]]).
