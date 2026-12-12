@@ -8,9 +8,13 @@ import {
   dirIndex,
   getTile,
   isWall,
+  KEY_COLOR_DEFS,
   opposite,
   SKILLS,
+  type Chest,
   type Direction,
+  type Item,
+  type KeyColor,
   type DungeonMap,
   type Entity,
   type GameEvent,
@@ -83,6 +87,25 @@ interface Mechanism {
   target: number;
   object: THREE.Object3D;
   lift: number;
+  /** Cerradura de color (se oculta al abrirla con su llave). */
+  lock: THREE.Object3D | null;
+}
+
+interface ChestVisual {
+  pos: THREE.Vector3;
+  pivot: THREE.Object3D;
+  open: number;
+  target: number;
+  glow: THREE.Sprite;
+}
+
+interface ItemVisual {
+  group: THREE.Group;
+  /** Parte que flota y gira (llaves y pociones); null = montón de oro en el suelo. */
+  float: THREE.Object3D | null;
+  seed: number;
+  /** Instante en que se recogió (null = sigue en el suelo). */
+  takenAt: number | null;
 }
 
 interface LeverVisual {
@@ -142,6 +165,14 @@ export class DungeonRenderer {
   private levers = new Map<string, LeverVisual>();
   private plates = new Map<string, PlateVisual>();
   private spikes = new Map<string, { group: THREE.Group; until: number; y: number }>();
+  private chests = new Map<string, ChestVisual>();
+  private items = new Map<string, ItemVisual>();
+  private readonly goldMat = new THREE.MeshStandardMaterial({ color: 0xffc94a, metalness: 0.85, roughness: 0.32, emissive: 0x4a2e00 });
+  private readonly keyMats = new Map<KeyColor, THREE.MeshStandardMaterial>();
+  private readonly brassMat = new THREE.MeshStandardMaterial({ color: 0x9a7440, metalness: 0.6, roughness: 0.42, emissive: 0x1a1006 });
+  private chestWoodMat: THREE.MeshStandardMaterial | null = null;
+  private readonly keyGlows = new Map<KeyColor, THREE.Texture>();
+  private readonly darkBoltTex = glowTexture('#e6ffd0', 'rgba(60,220,80,0)');
   private exitFx: { ring: THREE.Mesh; glow: THREE.Sprite } | null = null;
   private entities = new Map<string, EntityVisual>();
   private fx: Fx[] = [];
@@ -204,6 +235,8 @@ export class DungeonRenderer {
     this.levers.clear();
     this.plates.clear();
     this.spikes.clear();
+    this.chests.clear();
+    this.items.clear();
 
     const mats = this.materials;
     const hi = mats.quality === 'high';
@@ -227,7 +260,7 @@ export class DungeonRenderer {
         const cz = worldZ(tile.y);
         ceilings.push(new THREE.PlaneGeometry(TILE, TILE, seg.ceil, seg.ceil).rotateX(Math.PI / 2).translate(cx, WALL_H, cz));
         if (tile.type === 'FLOOR') {
-          const flat = !!(tile.floor?.isExit || tile.floor?.plateId || tile.floor?.trapType === 'SPIKES');
+          const flat = !!(tile.floor?.isExit || tile.floor?.plateId || tile.floor?.trapType === 'SPIKES' || tile.floor?.chestId || tile.floor?.itemId);
           const fv = variant(floors.length, tile.x, tile.y);
           (flat ? flatFloors : (floors[fv] as THREE.BufferGeometry[])).push(
             new THREE.PlaneGeometry(TILE, TILE, seg.floor, seg.floor)
@@ -258,10 +291,14 @@ export class DungeonRenderer {
               .translate(cx + (v.dx * TILE) / 2, WALL_H / 2, cz + (v.dy * TILE) / 2),
           );
         }
-        if (tile.door) this.buildDoor(map, tile.x, tile.y, tile.door.id, tile.door.kind, tile.door.isOpen);
+        if (tile.door) this.buildDoor(map, tile.x, tile.y, tile.door.id, tile.door.kind, tile.door.isOpen, tile.door.key);
         if (tile.floor?.plateId) this.buildPlate(tile.x, tile.y, tile.floor.plateId);
         if (tile.floor?.trapType === 'SPIKES') this.buildSpikes(tile.x, tile.y);
         if (tile.floor?.isExit) this.buildExit(tile.x, tile.y);
+        const chest = tile.floor?.chestId ? map.chests.get(tile.floor.chestId) : undefined;
+        if (chest) this.buildChest(chest);
+        const item = tile.floor?.itemId ? map.items.get(tile.floor.itemId) : undefined;
+        if (item) this.buildItem(item);
       }
     }
 
@@ -419,7 +456,7 @@ export class DungeonRenderer {
     this.exitFx = { ring, glow };
   }
 
-  private buildDoor(map: DungeonMap, x: number, y: number, id: string, kind: 'DOOR' | 'PORTCULLIS', isOpen: boolean): void {
+  private buildDoor(map: DungeonMap, x: number, y: number, id: string, kind: 'DOOR' | 'PORTCULLIS', isOpen: boolean, key?: KeyColor): void {
     const group = new THREE.Group();
     group.position.set(worldX(x), 0, worldZ(y));
     // Si hay muros al N y al S, el paso es E-O y la hoja se orienta en Z.
@@ -465,9 +502,195 @@ export class DungeonRenderer {
       leaf.add(grid);
       lift = WALL_H - 0.35;
     }
+    let lock: THREE.Object3D | null = null;
+    if (key) {
+      lock = this.buildLock(key, kind);
+      leaf.add(lock);
+    }
     const open = isOpen ? 1 : 0;
     leaf.position.y = open * lift;
-    this.doors.set(id, { pos: group.position.clone(), open, target: open, object: leaf, lift });
+    this.doors.set(id, { pos: group.position.clone(), open, target: open, object: leaf, lift, lock });
+  }
+
+  // ---------------------------------------------------------------- botín
+  private keyMaterial(color: KeyColor): THREE.MeshStandardMaterial {
+    let m = this.keyMats.get(color);
+    if (!m) {
+      const c = new THREE.Color(KEY_COLOR_DEFS[color].color);
+      m = new THREE.MeshStandardMaterial({ color: c, metalness: 0.7, roughness: 0.3, emissive: c.clone().multiplyScalar(0.35) });
+      this.keyMats.set(color, m);
+    }
+    return m;
+  }
+
+  private keyGlow(color: KeyColor): THREE.Texture {
+    let t = this.keyGlows.get(color);
+    if (!t) {
+      const c = new THREE.Color(KEY_COLOR_DEFS[color].color);
+      t = glowTexture('#ffffff', `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},0)`);
+      this.keyGlows.set(color, t);
+    }
+    return t;
+  }
+
+  /** Cerradura de color: placa con ojo de cerradura (puerta) o candado (reja), a ambos lados. */
+  private buildLock(color: KeyColor, kind: 'DOOR' | 'PORTCULLIS'): THREE.Object3D {
+    const mat = this.keyMaterial(color);
+    const g = new THREE.Group();
+    const hole = new THREE.MeshBasicMaterial({ color: 0x050302 });
+    if (kind === 'DOOR') {
+      for (const side of [-1, 1]) {
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.03), mat);
+        plate.position.set(0.42, 1.0, side * 0.075);
+        const gem = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), mat);
+        gem.position.set(0.42, 1.12, side * 0.095);
+        const keyhole = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.1, 0.01), hole);
+        keyhole.position.set(0.42, 0.96, side * 0.092);
+        g.add(plate, gem, keyhole);
+      }
+    } else {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.1), mat);
+      body.position.set(0, 0.95, 0);
+      const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 8, 16, Math.PI), this.materials.iron);
+      shackle.position.set(0, 1.06, 0);
+      const keyhole = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.08, 0.11), hole);
+      keyhole.position.set(0, 0.93, 0);
+      g.add(body, shackle, keyhole);
+    }
+    g.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.castShadow = true;
+    });
+    return g;
+  }
+
+  private buildChest(chest: Chest): void {
+    const group = new THREE.Group();
+    group.position.set(worldX(chest.x), 0, worldZ(chest.y));
+    group.rotation.y = normalYaw(chest.facing);
+    const W = 1.05;
+    const D = 0.66;
+    const H = 0.5;
+    // Tablones (textura de las puertas) algo más claros y con un leve brillo propio
+    // para que el cofre se lea en la penumbra.
+    this.chestWoodMat ??= (() => {
+      const m = this.materials.door.clone();
+      m.color.setRGB(1.3, 1.12, 0.95);
+      m.emissive.setHex(0x1c0e05);
+      return m;
+    })();
+    const woodMat = this.chestWoodMat;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), woodMat);
+    body.position.y = H / 2;
+    const bands: THREE.BufferGeometry[] = [];
+    for (const bx of [-0.33, 0.33]) bands.push(new THREE.BoxGeometry(0.07, H + 0.02, D + 0.02).translate(bx, H / 2, 0));
+    bands.push(new THREE.BoxGeometry(W + 0.02, 0.06, D + 0.02).translate(0, 0.04, 0));
+    const ironBands = new THREE.Mesh(mergeGeometries(bands), this.brassMat);
+    const latch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.04), this.goldMat);
+    latch.position.set(0, H - 0.06, D / 2 + 0.02);
+    // Monedas dentro (las tapa la tapa cerrada).
+    const coins = new THREE.Mesh(new THREE.BoxGeometry(W - 0.12, 0.06, D - 0.12), this.goldMat);
+    coins.position.y = H - 0.05;
+    // Tapa: medio cilindro con bisagra en el borde trasero.
+    const pivot = new THREE.Group();
+    pivot.position.set(0, H, -D / 2);
+    const lidGeo = new THREE.CylinderGeometry(D / 2, D / 2, W, 14, 1, false, 0, Math.PI)
+      .rotateZ(Math.PI / 2)
+      .scale(1, 0.55, 1)
+      .translate(0, 0, D / 2);
+    const lid = new THREE.Mesh(lidGeo, woodMat);
+    const lidBands: THREE.BufferGeometry[] = [];
+    for (const bx of [-0.33, 0.33]) {
+      lidBands.push(
+        new THREE.CylinderGeometry(D / 2 + 0.012, D / 2 + 0.012, 0.07, 14, 1, false, 0, Math.PI)
+          .rotateZ(Math.PI / 2)
+          .scale(1, 0.55, 1)
+          .translate(bx, 0, D / 2),
+      );
+    }
+    const lidIron = new THREE.Mesh(mergeGeometries(lidBands), this.brassMat);
+    pivot.add(lid, lidIron);
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }),
+    );
+    glow.position.set(0, H + 0.25, 0);
+    glow.scale.set(1.4, 1.1, 1);
+    for (const m of [body, ironBands, latch, lid, lidIron]) {
+      m.castShadow = true;
+      m.receiveShadow = true;
+    }
+    group.add(body, ironBands, latch, coins, pivot, glow);
+    this.mapGroup.add(group);
+    this.chests.set(chest.id, { pos: group.position.clone(), pivot, open: 0, target: 0, glow });
+  }
+
+  private buildItem(item: Item): void {
+    const group = new THREE.Group();
+    group.position.set(worldX(item.x), 0, worldZ(item.y));
+    let float: THREE.Object3D | null = null;
+    if (item.type === 'GOLD') {
+      // Montón de monedas: más alto cuanto más oro.
+      const coins: THREE.BufferGeometry[] = [];
+      const n = Math.max(6, Math.min(28, Math.round(Math.sqrt(item.amount) * 3)));
+      let seed = item.x * 31 + item.y * 17;
+      const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+      for (let i = 0; i < n; i++) {
+        const r = 0.32 * Math.sqrt(rnd());
+        const a = rnd() * Math.PI * 2;
+        const h = 0.015 + (0.32 - r) * 0.5 * rnd();
+        coins.push(
+          new THREE.CylinderGeometry(0.075, 0.075, 0.022, 14)
+            .rotateX((rnd() - 0.5) * 0.6)
+            .rotateZ((rnd() - 0.5) * 0.6)
+            .translate(Math.cos(a) * r, h, Math.sin(a) * r),
+        );
+      }
+      const pile = new THREE.Mesh(mergeGeometries(coins), this.goldMat);
+      pile.castShadow = true;
+      group.add(pile);
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.25 }),
+      );
+      glow.position.y = 0.2;
+      glow.scale.set(0.9, 0.6, 1);
+      group.add(glow);
+    } else if (item.type === 'POTION') {
+      float = new THREE.Group();
+      const glass = new THREE.MeshStandardMaterial({
+        color: 0xff3030, emissive: 0x7a0808, transparent: true, opacity: 0.85, roughness: 0.12, metalness: 0.1,
+      });
+      const bottle = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), glass);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.14, 10), glass);
+      neck.position.y = 0.17;
+      const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.06, 10), this.materials.wood);
+      cork.position.y = 0.26;
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: glowTexture('#ffd0d0', 'rgba(255,40,40,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.45 }),
+      );
+      glow.scale.set(0.8, 0.8, 1);
+      float.add(bottle, neck, cork, glow);
+      float.position.y = 0.55;
+      group.add(float);
+    } else if (item.key) {
+      float = new THREE.Group();
+      const mat = this.keyMaterial(item.key);
+      const parts: THREE.BufferGeometry[] = [
+        new THREE.TorusGeometry(0.09, 0.025, 8, 20).translate(0, 0.17, 0),
+        new THREE.CylinderGeometry(0.022, 0.022, 0.3, 8).translate(0, -0.06, 0),
+        new THREE.BoxGeometry(0.08, 0.035, 0.03).translate(0.05, -0.17, 0),
+        new THREE.BoxGeometry(0.06, 0.035, 0.03).translate(0.04, -0.1, 0),
+      ];
+      const key = new THREE.Mesh(mergeGeometries(parts), mat);
+      key.castShadow = true;
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: this.keyGlow(item.key), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }),
+      );
+      glow.scale.set(0.75, 0.75, 1);
+      float.add(key, glow);
+      float.position.y = 0.75;
+      group.add(float);
+    }
+    this.mapGroup.add(group);
+    this.items.set(item.id, { group, float, seed: (item.x * 7 + item.y * 13) % 10, takenAt: null });
   }
 
   // ======================================================================
@@ -533,6 +756,13 @@ export class DungeonRenderer {
       const d = this.doors.get(id);
       if (d) d.target = isOpen ? 1 : 0;
     }
+    const used = new Set(snapshot.used);
+    for (const [id, c] of this.chests) c.target = used.has(id) ? 1 : 0;
+    for (const [id, it] of this.items) {
+      if (used.has(id) && it.takenAt === null) it.takenAt = now;
+      if (!used.has(id)) it.takenAt = null;
+    }
+    for (const [id, d] of this.doors) if (d.lock) d.lock.visible = !used.has(id);
     for (const [id, active] of Object.entries(snapshot.triggers)) {
       const lever = this.levers.get(id);
       if (lever) lever.target = active ? 0.65 : Math.PI - 0.65;
@@ -675,6 +905,16 @@ export class DungeonRenderer {
         this.spawnBolt(from, to, now);
         break;
       }
+      case 'PROJECTILE': {
+        const from = new THREE.Vector3(worldX(ev.fromX), 1.2, worldZ(ev.fromY));
+        const to = ev.targetId === this.myId
+          ? this.camera.position.clone().add(new THREE.Vector3(0, -0.2, 0))
+          : new THREE.Vector3(worldX(ev.toX), 1.1, worldZ(ev.toY));
+        const caster = this.entities.get(ev.sourceId);
+        if (caster) caster.castUntil = now + CAST_POSE_MS;
+        this.spawnBolt(from, to, now, this.darkBoltTex);
+        break;
+      }
       default:
         break;
     }
@@ -697,9 +937,9 @@ export class DungeonRenderer {
     });
   }
 
-  private spawnBolt(from: THREE.Vector3, to: THREE.Vector3, now: number): void {
+  private spawnBolt(from: THREE.Vector3, to: THREE.Vector3, now: number, tex: THREE.Texture = this.boltTex): void {
     const s = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: this.boltTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
+      new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
     );
     s.scale.set(0.5, 0.5, 1);
     s.position.copy(from);
@@ -783,6 +1023,27 @@ export class DungeonRenderer {
       if (Math.abs(target - s.y) > EPS) this.markShadowsNear(s.group.position);
       s.y += (target - s.y) * (target > s.y ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 4));
       s.group.position.y = s.y;
+    }
+    for (const c of this.chests.values()) {
+      if (Math.abs(c.target - c.open) > EPS) this.markShadowsNear(c.pos);
+      c.open += (c.target - c.open) * (1 - Math.exp(-dt * 5));
+      c.pivot.rotation.x = -c.open * 1.85;
+      // Destello mientras se abre; luego queda un brillo suave del oro.
+      c.glow.material.opacity = c.open * (c.open > 0.97 ? 0.22 : 0.75);
+    }
+    for (const [id, it] of this.items) {
+      if (it.float) {
+        it.float.position.y = (it.float.userData.baseY ??= it.float.position.y) + Math.sin(t * 2.2 + it.seed) * 0.06;
+        it.float.rotation.y = t * 1.6 + it.seed;
+      }
+      if (it.takenAt !== null) {
+        // Recogido: sube, crece y se desvanece.
+        const k = clamp01((now - it.takenAt) / 450);
+        it.group.position.y = k * 0.8;
+        it.group.scale.setScalar(1 + k * 0.5);
+        it.group.visible = k < 1;
+        if (k >= 1) this.items.delete(id);
+      }
     }
     if (this.exitFx) {
       this.exitFx.ring.rotation.y = t * 0.6;

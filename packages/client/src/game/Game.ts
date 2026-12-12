@@ -1,7 +1,11 @@
 // Orquestador del cliente: une transporte (offline/online), renderer, HUD e input.
 import {
   canUseSkill,
+  ENEMIES,
   getTile,
+  isManualDoor,
+  KEY_COLOR_DEFS,
+  keyName,
   opposite,
   parseDungeon,
   relativeToAbsolute,
@@ -128,9 +132,13 @@ export class Game {
     this.snapshot = snapshot;
     this.entityIndex = new Map(snapshot.entities.map((e) => [e.id, e]));
     if (this.map) {
+      const used = new Set(snapshot.used);
       for (const [id, open] of Object.entries(snapshot.doors)) {
         const d = this.map.doors.get(id);
-        if (d) d.isOpen = open;
+        if (d) {
+          d.isOpen = open;
+          if (d.key) d.unlocked = used.has(id);
+        }
       }
     }
     const now = performance.now();
@@ -146,12 +154,13 @@ export class Game {
       }
       if (snapshot.clearedBy.includes(me.id) && !this.wasCleared) {
         this.wasCleared = true;
+        const gold = snapshot.loot.gold > 0 ? ` Botín del grupo: ${snapshot.loot.gold} de oro.` : '';
         this.hud.showVictory(
-          this.room?.validationRun
+          (this.room?.validationRun
             ? 'Tu mazmorra queda validada y publicada.'
             : this.room?.dungeonId
               ? 'Has superado una mazmorra de la comunidad.'
-              : 'Has superado la cripta de pruebas.',
+              : 'Has superado la cripta de pruebas.') + gold,
         );
       }
     }
@@ -215,6 +224,7 @@ export class Game {
           this.hud.flashDamage(ev.blocked);
           this.hud.portraitHit(ev.targetId);
           if (ev.cause === 'TRAP') this.hud.addLog(`Las púas te hieren: −${ev.amount} PV.`, 'warn');
+          else if (ev.cause === 'SPELL') this.hud.addLog(`El rayo de ${this.nameOf(ev.sourceId)} te alcanza: −${ev.amount} PV${blocked}.`, 'warn');
           else this.hud.addLog(`${this.nameOf(ev.sourceId)} te golpea: −${ev.amount} PV${blocked}.`, 'warn');
         } else if (ev.sourceId === myId) {
           this.hud.addLog(`Golpeas a ${target}: ${ev.amount} de daño.`, 'combat');
@@ -239,10 +249,19 @@ export class Game {
       case 'WINDUP': {
         const me = this.me();
         if (me && ev.x === me.x && ev.y === me.y) {
-          this.hud.addLog(`¡${this.nameOf(ev.sourceId)} alza su arma! ¡Apártate o bloquea!`, 'warn');
+          const type = this.entityIndex.get(ev.sourceId)?.enemyType;
+          this.hud.addLog(
+            type && ENEMIES[type].range
+              ? `¡${this.nameOf(ev.sourceId)} carga un rayo! ¡Sal de su línea o bloquea!`
+              : `¡${this.nameOf(ev.sourceId)} alza su arma! ¡Apártate o bloquea!`,
+            'warn',
+          );
         }
         break;
       }
+      case 'LOOT':
+        if (ev.playerId === myId && (ev.gold > 0 || ev.key)) this.hud.flashLoot();
+        break;
       case 'MISS':
         if (ev.sourceId === myId) this.hud.addLog('Golpeas el aire.', 'info');
         else if (this.entityIndex.get(ev.sourceId)?.kind === 'ENEMY') {
@@ -253,7 +272,7 @@ export class Game {
         }
         break;
       case 'BUMP':
-        if (ev.entityId === myId && (ev.reason === 'WALL' || ev.reason === 'DOOR_CLOSED' || ev.reason === 'OCCUPIED' || ev.reason === 'PIT')) {
+        if (ev.entityId === myId && (ev.reason === 'WALL' || ev.reason === 'DOOR_CLOSED' || ev.reason === 'OCCUPIED' || ev.reason === 'PIT' || ev.reason === 'OBJECT')) {
           const me = this.me();
           const cmd = this.lastMoveDir;
           if (me && cmd?.type === 'MOVE') this.renderer.bump(relativeToAbsolute(me.facing, cmd.dir), now);
@@ -285,9 +304,21 @@ export class Game {
     }
     const tile = getTile(map, front.x, front.y);
     if (tile?.wall?.leverId && tile.wall.leverFace === opposite(me.facing)) return { hint: '[F] Accionar palanca', target };
-    if (tile?.door && !tile.door.isOpen) {
-      const locked = tile.door.lockedBy && tile.door.lockedBy.length > 0;
-      return { hint: locked ? (tile.door.kind === 'PORTCULLIS' ? 'Una reja cerrada por un mecanismo' : 'Puerta sin picaporte') : '[F] Abrir puerta', target };
+    const door = tile?.door;
+    if (door && door.key && !door.unlocked) {
+      const have = this.snapshot?.loot.keys[door.key] ?? 0;
+      return {
+        hint: have > 0 ? `[F] Abrir con la ${keyName(door.key)}` : `Cerradura de ${KEY_COLOR_DEFS[door.key].gem}: necesitas una ${keyName(door.key)}`,
+        target,
+      };
+    }
+    if (door && !door.isOpen) {
+      return { hint: isManualDoor(door) ? '[F] Abrir puerta' : door.kind === 'PORTCULLIS' ? 'Una reja cerrada por un mecanismo' : 'Puerta sin picaporte', target };
+    }
+    if (door && isManualDoor(door)) return { hint: '[F] Cerrar puerta', target };
+    if (tile?.floor?.chestId) {
+      const opened = this.snapshot?.used.includes(tile.floor.chestId);
+      return { hint: opened ? 'Un cofre vacío' : '[F] Abrir cofre', target };
     }
     return { hint: '', target };
   }

@@ -1,5 +1,5 @@
 // Minimapa 2D con niebla de guerra: solo muestra casillas descubiertas.
-import { blocksSight, DIR_VECTORS, getTile, type DungeonMap, type Entity, type GameSnapshot } from '@dungeon/shared';
+import { blocksSight, DIR_VECTORS, getTile, KEY_COLOR_DEFS, type DungeonMap, type Entity, type GameSnapshot } from '@dungeon/shared';
 
 const VIEW_RADIUS = 3;
 const FORWARD_RANGE = 7;
@@ -84,6 +84,7 @@ export class Minimap {
     const oy = Math.floor((this.canvas.height - cell * map.height) / 2);
     g.fillStyle = '#070504';
     g.fillRect(0, 0, W, this.canvas.height);
+    const used = new Set(snapshot.used);
 
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
@@ -142,9 +143,26 @@ export class Minimap {
           g.arc(px + cell / 2, py + cell / 2, cell / 3, 0, Math.PI * 2);
           g.fill();
         }
+        if (t.floor?.chestId) {
+          const opened = used.has(t.floor.chestId);
+          g.fillStyle = opened ? '#5a4632' : '#a0702d';
+          g.fillRect(px + cell * 0.2, py + cell * 0.3, cell * 0.6, cell * 0.45);
+          if (!opened) {
+            g.fillStyle = '#ffc94a';
+            g.fillRect(px + cell * 0.45, py + cell * 0.42, cell * 0.1, cell * 0.14);
+          }
+        }
+        const item = t.floor?.itemId ? map.items.get(t.floor.itemId) : undefined;
+        if (item && !used.has(item.id)) {
+          g.fillStyle = item.type === 'GOLD' ? '#ffc94a' : item.type === 'POTION' ? '#ff4040' : KEY_COLOR_DEFS[item.key ?? 'GOLD'].color;
+          g.beginPath();
+          g.arc(px + cell / 2, py + cell / 2, cell / 5, 0, Math.PI * 2);
+          g.fill();
+        }
         if (t.door) {
           const open = snapshot.doors[t.door.id] ?? t.door.isOpen;
-          g.fillStyle = open ? '#4caf50' : t.door.kind === 'PORTCULLIS' ? '#c0392b' : '#a0622d';
+          const lockColor = t.door.key && !used.has(t.door.id) ? KEY_COLOR_DEFS[t.door.key].color : null;
+          g.fillStyle = open ? '#4caf50' : lockColor ?? (t.door.kind === 'PORTCULLIS' ? '#c0392b' : '#a0622d');
           const ew = getTile(map, x, y - 1)?.type === 'WALL';
           if (ew) g.fillRect(px + cell / 2 - 2, py + 1, 4, cell - 2);
           else g.fillRect(px + 1, py + cell / 2 - 2, cell - 2, 4);

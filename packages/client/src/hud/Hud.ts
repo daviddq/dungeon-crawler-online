@@ -2,6 +2,8 @@
 import {
   CLASSES,
   GLOBAL_COOLDOWN_MS,
+  KEY_COLOR_DEFS,
+  KEY_COLORS,
   SKILL_ORDER,
   SKILLS,
   skillCooldownFor,
@@ -225,6 +227,13 @@ export class Hud {
     row.classList.add('portrait-hit');
   }
 
+  /** Resalta el panel de mecanismos al ganar botín. */
+  flashLoot(): void {
+    this.puzzleEl.classList.remove('loot-flash');
+    void this.puzzleEl.offsetWidth;
+    this.puzzleEl.classList.add('loot-flash');
+  }
+
   showVictory(subtitle: string): void {
     $('victory-sub').textContent = subtitle;
     const v = $('victory');
@@ -344,9 +353,20 @@ export class Hud {
       const open = doors.filter((d) => snapshot.doors[d.id] ?? d.isOpen).length;
       lines.push(`<div class="mt-1">🚪 Puertas abiertas: <b class="${open === doors.length ? 'text-emerald-300' : 'text-amber-200'}">${open}/${doors.length}</b></div>`);
     }
+    // Cuentas atrás de palancas y placas temporizadas.
+    for (const [id, until] of Object.entries(snapshot.timers)) {
+      const left = Math.max(0, Math.ceil((until - f.now) / 1000));
+      const what = map.leverIds.includes(id) ? 'Palanca' : 'Placa';
+      lines.push(`<div class="mt-1 text-amber-300">⏳ ${what}: <b>${left} s</b></div>`);
+    }
     const enemies = snapshot.entities.filter((e) => e.kind === 'ENEMY');
     const alive = enemies.filter((e) => e.alive).length;
     lines.push(`<div class="mt-2">💀 Enemigos: <b>${alive}/${enemies.length}</b> en pie</div>`);
+    // Botín común del grupo.
+    const keys = KEY_COLORS.filter((c) => (snapshot.loot.keys[c] ?? 0) > 0)
+      .map((c) => `<span class="inline-flex items-center gap-0.5 rounded-sm border border-black/50 bg-black/40 px-1 text-xs" title="Llave ${KEY_COLOR_DEFS[c].name}"><span style="color:${KEY_COLOR_DEFS[c].color}">🗝</span>${snapshot.loot.keys[c]}</span>`)
+      .join(' ');
+    lines.push(`<div class="mt-2 flex flex-wrap items-center gap-1">💰 <b class="text-amber-200">${snapshot.loot.gold}</b> de oro ${keys}</div>`);
     const cleared = snapshot.clearedBy.includes(f.me.id);
     lines.push(
       `<div class="mt-2 border-t border-amber-900/50 pt-2 text-xs ${cleared ? 'text-emerald-300' : 'text-stone-400'}">${

@@ -107,6 +107,19 @@
   }
 }
 
+.loot-flash {
+  animation: loot-flash 700ms ease-out;
+}
+
+@keyframes loot-flash {
+  0% {
+    box-shadow: 0 0 18px 3px rgba(255, 200, 60, 0.85);
+  }
+  100% {
+    box-shadow: none;
+  }
+}
+
 /* Editor de mazmorras */
 @layer components {
   .ed-btn {

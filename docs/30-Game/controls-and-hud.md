@@ -12,7 +12,7 @@ code: packages/client/src/game/controls.ts, Input.ts, hud/Hud.ts, hud/Minimap.ts
 | `W` / `↑`, `S` / `↓` | Move forward or back one tile |
 | `A` / `←`, `D` / `→` | Turn 90° (default scheme) |
 | `Q`, `E` | Strafe (default scheme) |
-| `F` or click on the scene | Interact with levers and doors |
+| `F` or click on the scene | Interact with levers, manual doors, key doors and chests |
 | `1` or `Space`, `2`, `3`, `4` | Strike, Block, Spell or shot, Potion |
 | `Enter` | Chat |
 
@@ -52,12 +52,16 @@ It has name, class, mode (Offline or Online, with the server URL), controls and 
 
 | Area | Contents |
 |---|---|
-| Top left | **Minimap** with fog: it reveals a radius of 3 tiles around you and up to 7 tiles in the facing direction. Shows compass, coordinates and the mode badge. Enemies winding up appear in orange |
+| Top left | **Minimap** with fog: it reveals a radius of 3 tiles around you and up to 7 tiles in the facing direction. Shows compass, coordinates and the mode badge. Enemies winding up appear in orange. Chests (until opened), loose items and locked doors (in the key's colour) are marked too |
 | Top centre | **Target:** the enemy in front of you, with its health and the "¡PREPARA UN GOLPE!" warning |
 | Top right | **Party:** portraits with health and class. In online mode these are the real teammates. In offline mode there are 3 simulated allies (`MockParty`) that do not exist in the simulation |
 | Bottom left | **Log and chat:** messages coloured by tone (`info`, `combat`, `warn`, `success`, `system`, `chat`) |
 | Bottom centre | **Clickable d-pad** with each button's key in its corner and the ⚙ scheme button; **4-skill bar** with animated cooldowns and a GCD bar |
-| Bottom right | **Mechanisms:** plates pressed, lever, door, portcullis and enemies standing |
-| Full screen | Damage vignette, death overlay with respawn countdown, "¡MAZMORRA SUPERADA!" |
+| Bottom right | **Mechanisms:** plates pressed, doors open, enemies standing, a countdown for each running timer (levers and `HOLD` plates), and the **party loot**: gold and a coloured chip per key. The panel flashes when loot is gained |
+| Full screen | Damage vignette, death overlay with respawn countdown, "¡MAZMORRA SUPERADA!" with the party's gold |
+
+### Interaction hints
+
+Facing something usable shows a hint such as "[F] Accionar palanca", "[F] Abrir puerta" / "[F] Cerrar puerta" for manual doors, "[F] Abrir cofre", or "[F] Abrir con la llave roja" for a key door ("Cerradura de rubí: necesitas una llave roja" when the party lacks it). Mechanism doors say they cannot be opened by hand.
 
 In-game texts are in **Spanish**.

@@ -22,6 +22,10 @@ Three.js with `WebGLRenderer`. See [[0004-procedural-stone]] for why the stone i
 - Walls are generated **only for faces that touch a floor tile** and merged into one mesh per material, so draw calls stay low (about 25).
 - Pits are shafts with walls going down to a black bottom.
 - Doors, portcullises, levers, plates, spikes and the exit rune are separate meshes with their own animation.
+- **Key locks** (`buildLock`): a lock plate on both faces of a door, or a padlock hanging from a portcullis, in the key's colour (`KEY_COLOR_DEFS`). It disappears when the door id enters the snapshot's `used` list.
+- **Chests** (`buildChest`): a box and a half-cylinder lid on a pivot, with brass bands and a wood material cloned from the door texture and brightened. The lid swings open (`rotation.x = -open × 1.85`) and a warm glow lights up when the chest id is in `used`.
+- **Items** (`buildItem`): a pile of coins, a floating potion or a floating key with a coloured glow. They bob and spin; when picked up they rise and fade out in 450 ms.
+- **Projectiles:** the `PROJECTILE` event from a ranged enemy spawns a green bolt (`spawnBolt` with the `darkBoltTex` texture) from the enemy to its target.
 
 ## Procedural stone
 
@@ -48,7 +52,7 @@ Four maps come out of it: **color** (with cavity occlusion), **normal**, **rough
 | Subdivision | Walls 32×36 · floor 20×20 · ceiling 8×8 | 1×1 |
 
 - Variants are assigned per tile with a deterministic hash. Each floor slab is also rotated a random multiple of 90°.
-- **`floorFlat`:** floor without displacement for the tiles holding the exit, plates or spikes, because the relief would hide them. **New flat objects on the floor must be added to that condition** in `buildMap`.
+- **`floorFlat`:** floor without displacement for the tiles holding the exit, plates, spikes, chests or items, because the relief would hide them. **New flat objects on the floor must be added to that condition** in `buildMap`.
 - The door is still a Canvas texture with a `bumpMap`.
 - Quality is chosen on the start screen, saved under `dungeon.quality`, and can be forced with `?quality=`.
 
