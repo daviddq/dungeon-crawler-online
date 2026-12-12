@@ -130,11 +130,13 @@ Los personajes son billboards animados a partir de hojas de sprites pintadas (`p
 | 0 · 1 · 2 | Vista de frente, de perfil (mirando a la derecha; la izquierda se refleja) y de espaldas: reposo · paso A · paso B · ataque |
 | 3 | Acciones de frente. Esqueleto: preparar golpe · recibir golpe · desmoronarse · muerto. Clases: bloquear · lanzar habilidad · recibir golpe · caído |
 
-Hay hojas para el esqueleto, el guerrero, el mago y la exploradora. El clérigo usa todavía el sprite procedural (le falta la tira de acciones).
+Hay hojas para el esqueleto y las cuatro clases (guerrero, mago, exploradora y clérigo).
 
 El cliente elige la vista comparando hacia dónde mira la entidad con la dirección a la cámara, y la pose según los eventos (`WINDUP`, `SKILL_USED`, `DAMAGE`, muerte) y el movimiento por casillas. La disposición de cada hoja está en `src/render/spriteSheets.ts`; las entidades sin hoja usan el sprite procedural.
 
-Las hojas se montan con `python tools/sprites/build_sheets.py` (Pillow + NumPy + SciPy) a partir de 4 tiras 16:9 por personaje sobre fondo magenta, guardadas en `art/raw/` (no versionado). El script recorta el fondo, separa las figuras, iguala escala y línea de pies, y genera el atlas y una vista previa en `art/preview/`.
+Las hojas se montan con `python tools/sprites/build_sheets.py` (Pillow + NumPy + SciPy) a partir de 4 tiras 16:9 por personaje sobre fondo magenta, guardadas en `art/raw/` (no versionado). El script recorta el fondo, separa las figuras, iguala escala y línea de pies, y genera el atlas y una vista previa en `art/preview/`. Con `glowTint` en `sheets.json` se recolorean los bordes de resplandores cálidos que el fondo magenta tiñe de rosa (lo usa el clérigo).
+
+Al generar las tiras en Gemini hay que activar la herramienta **Crear imagen** (botón `+` → «Imágenes», relación 16:9); sin ella, en conversaciones largas a veces responde solo con texto.
 
 ### Cómo superar la Cripta de Pruebas
 

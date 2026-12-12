@@ -92,6 +92,32 @@
           "refHeight": 0.95
         }
       ]
+    },
+    "cleric": {
+      "rows": [
+        {
+          "src": "cleric_front.jpg",
+          "ref": 0
+        },
+        {
+          "src": "cleric_side.jpg",
+          "ref": 0
+        },
+        {
+          "src": "cleric_back.jpg",
+          "ref": 0
+        },
+        {
+          "src": "cleric_actions.jpg",
+          "ref": 2,
+          "refHeight": 0.95
+        }
+      ],
+      "glowTint": [
+        255,
+        205,
+        95
+      ]
     }
   }
 }

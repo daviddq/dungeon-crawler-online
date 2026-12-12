@@ -43,17 +43,30 @@ def smoothstep(lo: float, hi: float, x: np.ndarray) -> np.ndarray:
     return t * t * (3 - 2 * t)
 
 
-def key_out_magenta(rgb: np.ndarray) -> np.ndarray:
-    """Devuelve RGBA float [0,1] con el magenta convertido en transparencia."""
+def key_out_magenta(rgb: np.ndarray, glow_tint: list[int] | None = None) -> np.ndarray:
+    """Devuelve RGBA float [0,1] con el magenta convertido en transparencia.
+
+    glow_tint: color de los resplandores cálidos del personaje (p. ej. dorado).
+    Un brillo cálido semitransparente sobre magenta sale rosa y no se distingue
+    de un rosa real; con esta opción, los píxeles de borde contaminados de
+    magenta y con R claramente por encima de B se recolorean con ese tono,
+    conservando su brillo. Los bordes neutros (R≈B: armadura, tela blanca) no
+    se tocan.
+    """
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     # Cuánto "magenta" hay: R y B por encima de G. En el fondo ~255, en la figura <= 0.
     magentaness = np.minimum(r, b) - g
     alpha = 1.0 - smoothstep(40.0, 130.0, magentaness)
     # Despill: retira el exceso de R/B sobre G que deja el fondo en los bordes.
-    excess = np.clip(np.minimum(r, b) - g, 0, None)
+    excess = np.clip(magentaness, 0, None)
     out = rgb.copy()
     out[..., 0] -= excess
     out[..., 2] -= excess
+    if glow_tint is not None:
+        warm_glow = (magentaness > 8) & (r - b > 12) & (alpha > 0.01)
+        brightness = out.max(axis=-1, keepdims=True) / 255.0
+        tinted = brightness * np.asarray(glow_tint, dtype=np.float32)
+        out = np.where(warm_glow[..., None], tinted, out)
     rgba = np.dstack([np.clip(out, 0, 255) / 255.0, alpha])
     return rgba
 
@@ -111,7 +124,7 @@ def build(name: str, spec: dict, cfg: dict) -> None:
     for row, strip in enumerate(spec["rows"]):
         src = RAW / strip["src"]
         rgb = np.asarray(Image.open(src).convert("RGB"), dtype=np.float32)
-        rgba = key_out_magenta(rgb)
+        rgba = key_out_magenta(rgb, spec.get("glowTint"))
         masks = split_frames(rgba[..., 3])
         metrics = [measure(m) for m in masks]
         ref = metrics[strip.get("ref", 0)]

@@ -48,6 +48,7 @@ const CLASS_SHEETS: Partial<Record<CharacterClass, SheetDef>> = {
   WARRIOR: classSheet('warrior', 1.72),
   MAGE: classSheet('mage', 1.7),
   RANGER: classSheet('ranger', 1.64),
+  CLERIC: classSheet('cleric', 1.74),
 };
 
 export function sheetFor(e: { kind: string; enemyType?: EnemyType; characterClass?: CharacterClass }): SheetDef | null {
