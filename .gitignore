@@ -35,3 +35,8 @@ packages/client/.vite/
 
 # Arte fuente de sprites (tiras originales y vistas previas; ver tools/sprites)
 art/
+
+# Obsidian (bóveda docs/): estado local del editor
+docs/.obsidian/workspace*.json
+docs/.obsidian/cache
+docs/.trash/

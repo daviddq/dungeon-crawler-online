@@ -1,0 +1,55 @@
+---
+tags: [operations, art, sprites]
+code: tools/sprites/build_sheets.py, tools/sprites/sheets.json
+---
+
+# Generating sprites
+
+How to create or redo a character's sprite sheet. Format and engine behaviour are in [[sprites]], and the reasoning in [[0005-painted-sprite-sheets]].
+
+## 1. Generate the strips in Gemini
+
+- Use the user's Gemini Plus account in **Edge**. The Claude browser extension reports it as "Chrome", but it is Edge: there is no Chrome on that machine.
+- **Turn on the "Images" tool** (`+` button → "Imágenes", 16:9 ratio). Without it, Gemini sometimes answers only in text in long conversations, or says it cannot generate the image.
+- To keep the style consistent, generate all of a character's strips in the same chat, or start a new chat and **upload an existing strip as a reference**.
+- Four **16:9** strips per character, each with **4 full-body figures** on a **flat magenta background (#FF00FF)**, with margin around each figure (weapons must not be cut off):
+
+| File | Content |
+|---|---|
+| `<name>_front.jpg` | Front: idle · step A · step B · attack |
+| `<name>_side.jpg` | Profile facing **right**: same 4 poses |
+| `<name>_back.jpg` | Back: same 4 poses |
+| `<name>_actions.jpg` | From the front. Classes: block · cast · get hit · fallen. Enemies: wind up · get hit · fall apart · dead |
+
+- **Exaggerate the poses:** the attack must read from the silhouette, and both steps must look clearly different.
+- **Glows:** ask for a pure yellow-gold glow. A semi-transparent salmon or orange glow turns pink against the magenta.
+- **Daily limit:** about 25 images a day. When Gemini starts answering in text only, the limit is probably reached.
+
+## 2. Download
+
+- Full-size downloads are 2688×1512 JPEG.
+- **Edge only allows one download per page load:** reload Gemini before each download. The user has allowed multiple automatic downloads for `gemini.google.com`.
+- Save them to `art/raw/` with the names above. That folder is **not versioned**; back it up.
+
+## 3. Build the atlas
+
+1. Add the character to `tools/sprites/sheets.json`, with 4 rows. Per row:
+   - `src`: the strip file name;
+   - `ref`: which frame sets the scale;
+   - optional `refHeight`, a height factor when the reference frame is not a standing pose;
+   - optional `flip`, the frames to mirror (for example a back view with the weapon on the wrong side);
+   - per character, optional `glowTint` to recolour glow edges tinted pink by the magenta (the cleric uses it).
+2. Run:
+   ```powershell
+   python -I tools/sprites/build_sheets.py <name>
+   ```
+   With no name it rebuilds every character.
+3. Check `art/preview/<name>.png`: no magenta halo, feet on the same line, consistent scale between rows.
+
+The script uses a soft magenta chroma key with despill, separates the figures by connected components (k-means over x, so it does not depend on fixed columns), scales each row to the reference frame, aligns the feet and writes WebP at quality 88.
+
+## 4. Integrate
+
+1. Register it in `packages/client/src/render/spriteSheets.ts`, in `ENEMY_SHEETS` or `CLASS_SHEETS`, with its `standHeight` and its `actions` cells.
+2. Check it in game: front, side (mirrored), back, steps and every action.
+3. Commit the `.webp`, `sheets.json` and `spriteSheets.ts`.

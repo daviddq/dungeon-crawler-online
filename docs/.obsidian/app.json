@@ -1,0 +1,9 @@
+{
+  "attachmentFolderPath": "99-Attachments",
+  "newLinkFormat": "shortest",
+  "useMarkdownLinks": false,
+  "alwaysUpdateLinks": true,
+  "showLineNumber": true,
+  "strictLineBreaks": false,
+  "readableLineLength": true
+}

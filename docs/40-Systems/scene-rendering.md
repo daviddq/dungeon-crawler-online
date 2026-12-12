@@ -1,0 +1,79 @@
+---
+tags: [system, rendering]
+code: packages/client/src/render/DungeonRenderer.ts, stone.ts, stone.worker.ts, textures.ts
+---
+
+# Scene rendering
+
+Three.js with `WebGLRenderer`. See [[0004-procedural-stone]] for why the stone is procedural.
+
+## Geometry and camera
+
+| Constant | Value |
+|---|---|
+| `TILE` | 2 world units per tile |
+| `WALL_H` | 2.4 |
+| `EYE_HEIGHT` | 1.12 |
+| `CAM_BACK` | 0.55 (camera set back from the tile centre) |
+| `PIT_DEPTH` | 5 |
+| `MOVE_LERP_MS` | 150 |
+
+- Grid x maps to world +X and grid y to world +Z. Camera yaw is `-dirIndex × π/2`.
+- Walls are generated **only for faces that touch a floor tile** and merged into one mesh per material, so draw calls stay low (about 25).
+- Pits are shafts with walls going down to a black bottom.
+- Doors, portcullises, levers, plates, spikes and the exit rune are separate meshes with their own animation.
+
+## Procedural stone
+
+`stone.ts` → `generateStone(options)` builds a **height map** of irregular blocks:
+
+- chipped edges, chisel relief, clustered pitting and a few cracks;
+- recessed mortar joints;
+- grime and damp at the bottom, streaks and moss.
+
+Four maps come out of it: **color** (with cavity occlusion), **normal**, **roughness** (damp areas are glossier) and **displacement**.
+
+- **The mortar is at height 0 along the texture edges:** neighbouring variants fit together and no cracks open in the geometry.
+- Generation runs in a **Web Worker pool** (`stone.worker.ts`; up to 4 workers, depending on the CPU's cores) while the menu is showing. It takes about 0.6 s per 1024 px texture, and the menu shows "Tallando la piedra… n/6".
+- If workers are not available, it falls back to the main thread.
+
+`textures.ts` → `createDungeonMaterials(quality)`:
+
+| | High | Low |
+|---|---|---|
+| Resolution | 1024 px | 512 px |
+| Wall variants | 3 | 2 |
+| Floor variants | 2 | 2 |
+| Displacement | Walls 0.055 · floor 0.04 · ceiling 0.05 | None |
+| Subdivision | Walls 32×36 · floor 20×20 · ceiling 8×8 | 1×1 |
+
+- Variants are assigned per tile with a deterministic hash. Each floor slab is also rotated a random multiple of 90°.
+- **`floorFlat`:** floor without displacement for the tiles holding the exit, plates or spikes, because the relief would hide them. **New flat objects on the floor must be added to that condition** in `buildMap`.
+- The door is still a Canvas texture with a `bumpMap`.
+- Quality is chosen on the start screen, saved under `dungeon.quality`, and can be forced with `?quality=`.
+
+## Lighting
+
+| Light | Settings |
+|---|---|
+| Torches (7 in the test map) | `PointLight(0xffad6b, 9, 11, 1.7)`, with shadows (1024², bias −0.004) and flicker |
+| Player light (follows the camera) | `PointLight(0xffd2a8, 3.4, 7.5, 1.8)`, no shadows |
+| Ambient fill | `HemisphereLight(0x5a6478, 0x241a12, 0.55)`, cool |
+| Exit | `PointLight(0x55ccff, 2.5, 5, 2)` |
+
+- `ACESFilmicToneMapping`, exposure 0.95, fog `Fog(0x030201, 2.5, 17)`, pixel ratio capped at 1.5, `PCFShadowMap` (`PCFSoftShadowMap` is deprecated in this version of Three).
+- **Static shadows:** torches use `shadow.autoUpdate = false`. `markShadowsNear(pos)` only asks for a new shadow map from the torches within range of a door, lever, plate or spike trap **while it moves**.
+
+## Measured performance
+
+Measured on an RTX 4090, high quality, about 613,000 triangles:
+
+- ~3.3 ms per frame with static shadows;
+- ~8 ms when all 7 torches recompute their shadows at once.
+
+It has not been measured on modest hardware; low quality is meant for it.
+
+## Known visual artefacts
+
+- Under grazing light, **diagonal shadow bands** below each course of blocks. They are the real shadow of the protrusions; lowering the wall `displacementScale` softens them.
+- The scene is very warm overall. The torch colour was desaturated so the stone reads grey-warm rather than orange.

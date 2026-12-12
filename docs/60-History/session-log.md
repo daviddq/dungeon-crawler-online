@@ -1,0 +1,17 @@
+---
+tags: [history, index]
+---
+
+# Session log
+
+Work sessions with Claude Code, newest first. Each note records what was asked, what was decided and what was left pending. New sessions use the `session` template.
+
+| Date | Session | Result | Commits |
+|---|---|---|---|
+| 2026-12-12 | [[2026-12-12-documentation-vault]] | This vault | this commit |
+| 2026-12-12 | [[2026-12-12-cleric-and-production-update]] | Cleric sheet; production updated | `5f8e9f1` |
+| 2026-12-12 | [[2026-12-12-azure-deployment]] | Game published on vm-core + SWA | `2b33bc7` (+ `95d1b62` in `azure`) |
+| 2026-12-11 | [[2026-12-11-painted-sprites]] | Gemini sprite sheets and pipeline | `b928aa8`, `3612d9d`, `510293a` |
+| 2026-12-11 | [[2026-12-11-scaffold-and-prototype]] | Monorepo, playable prototype, procedural stone | `50a3113` … `9457d50` |
+
+Session transcripts are kept by Claude Code in `~/.claude/projects/` (`C--Users-David-workspace-dungeons` for the first session, `C--Users-David-workspace-dungeon-crawler-online` for the rest).

@@ -1,0 +1,73 @@
+---
+tags: [index]
+---
+
+# Dungeon Crawler Online
+
+Documentation vault for the project. Open this folder (`docs/`) as a vault in Obsidian.
+
+This vault and the code together are the **source of truth** for the project. The code is authoritative for the *how*: constants, signatures and exact formats. The vault is authoritative for the *why*: decisions, design intent and status. When they disagree, the code wins, and the note is fixed in the same commit (see [[conventions]]).
+
+## Start here
+
+- [[vision]]: what the game is and which design rules are non-negotiable
+- [[current-state]]: what works today and what does not
+- [[roadmap]]: next phases and open tasks
+- [[architecture]]: monorepo, packages and data flow
+- [[local-development]]: run, test and build
+
+## Structure
+
+| Folder | Contents |
+|---|---|
+| `00-Inbox` | Quick unsorted notes |
+| `10-Vision` | Vision, current state and roadmap |
+| `20-Architecture` | Architecture and decisions (ADR) |
+| `30-Game` | Game rules as implemented |
+| `40-Systems` | One note per technical subsystem |
+| `50-Operations` | Procedures: development, deployment, art, conventions |
+| `60-History` | Log of work sessions |
+| `90-Templates` | Note templates |
+
+## Decisions
+
+| ADR | Decision |
+|---|---|
+| [[0001-npm-workspaces-monorepo]] | npm workspaces monorepo with strict TypeScript |
+| [[0002-shared-simulation]] | The same `DungeonSimulation` on the server and in the browser |
+| [[0003-authoritative-ws-server]] | Authoritative server on plain `ws` at 20 Hz, no Colyseus |
+| [[0004-procedural-stone]] | Procedural stone with real displacement, no downloaded textures |
+| [[0005-painted-sprite-sheets]] | Characters as 4×4 sprite sheets painted with Gemini |
+| [[0006-personal-azure-hosting]] | Server on vm-core, client on Static Web Apps |
+| [[0007-persistence-on-vm-core]] | Future persistence on vm-core, not Supabase cloud (proposed) |
+
+## Game
+
+- [[movement]] · [[combat]] · [[enemies-and-ai]] · [[mechanisms]]
+- [[map-format]] · [[test-crypt]] · [[controls-and-hud]]
+
+## Systems
+
+- [[simulation]] · [[network-protocol]] · [[server]] · [[client]]
+- [[scene-rendering]] · [[sprites]] · [[database]]
+
+## Operations
+
+- [[local-development]] · [[deployment]] · [[generating-sprites]]
+- [[conventions]] · [[known-issues]]
+
+## History
+
+- [[session-log]]
+
+## Key facts
+
+| | |
+|---|---|
+| Repository | `github.com/daviddq/dungeon-crawler-online` (public), branch `main` |
+| Production | https://dungeons.daviddiaz.es · `wss://dungeons-ws.daviddiaz.es` |
+| Stack | TypeScript · Three.js · Vite · Tailwind · Node 24 + `ws` |
+| Server tick | 20 Hz |
+| Players per room | 4, in a single room |
+| Persistence | None in use (everything in memory) |
+| In-game language | Spanish (UI texts and log messages) |

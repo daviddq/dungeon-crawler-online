@@ -1,0 +1,63 @@
+---
+tags: [game, ui, controls]
+code: packages/client/src/game/controls.ts, Input.ts, hud/Hud.ts, hud/Minimap.ts, index.html
+---
+
+# Controls and HUD
+
+## Keyboard
+
+| Key | Action |
+|---|---|
+| `W` / `↑`, `S` / `↓` | Move forward or back one tile |
+| `A` / `←`, `D` / `→` | Turn 90° (default scheme) |
+| `Q`, `E` | Strafe (default scheme) |
+| `F` or click on the scene | Interact with levers and doors |
+| `1` or `Space`, `2`, `3`, `4` | Strike, Block, Spell or shot, Potion |
+| `Enter` | Chat |
+
+### Key schemes
+
+On 2026-12-11 the user asked to swap the turn and strafe keys and to make it configurable.
+
+| Scheme | Turn | Strafe |
+|---|---|---|
+| `TURN_AD` "A/D giran" (**default**) | A / D | Q / E |
+| `TURN_QE` "Q/E giran" (classic) | Q / E | A / D |
+
+- The ←/→ arrows **always turn**.
+- The scheme is chosen on the start screen or with the ⚙ button under the d-pad, and saved in `localStorage` under `dungeon.keyScheme`.
+- All the logic is in `controls.ts`: `keysFor`, `movementBindings` and `keyLabel`. The HUD and the start-screen help are generated from it, so changing a key only means editing that file.
+
+### Input
+
+`Input.ts` keeps a **queue of up to 3 commands**, so turns are not lost when a background tab throttles the animation loop. While a key is held it repeats the step every 180 ms and the turn every 140 ms. The server checks the pace again (see [[movement]]).
+
+## Start screen
+
+It has name, class, mode (Offline or Online, with the server URL), controls and graphics (High or Low quality, see [[scene-rendering]]). Meanwhile the textures are generated and "Tallando la piedra… n/6" is shown.
+
+### URL parameters
+
+| Parameter | Effect |
+|---|---|
+| `?mode=online\|offline` | Forces the mode |
+| `?server=wss://…` | Server URL |
+| `?name=Ana` | Name |
+| `?class=mage` | Class: `warrior`, `mage`, `ranger` or `cleric` |
+| `?quality=low\|high` | Graphics quality |
+| `?autostart` | Skips the menu |
+
+## HUD
+
+| Area | Contents |
+|---|---|
+| Top left | **Minimap** with fog: it reveals a radius of 3 tiles around you and up to 7 tiles in the facing direction. Shows compass, coordinates and the mode badge. Enemies winding up appear in orange |
+| Top centre | **Target:** the enemy in front of you, with its health and the "¡PREPARA UN GOLPE!" warning |
+| Top right | **Party:** portraits with health and class. In online mode these are the real teammates. In offline mode there are 3 simulated allies (`MockParty`) that do not exist in the simulation |
+| Bottom left | **Log and chat:** messages coloured by tone (`info`, `combat`, `warn`, `success`, `system`, `chat`) |
+| Bottom centre | **Clickable d-pad** with each button's key in its corner and the ⚙ scheme button; **4-skill bar** with animated cooldowns and a GCD bar |
+| Bottom right | **Mechanisms:** plates pressed, lever, door, portcullis and enemies standing |
+| Full screen | Damage vignette, death overlay with respawn countdown, "¡MAZMORRA SUPERADA!" |
+
+In-game texts are in **Spanish**.

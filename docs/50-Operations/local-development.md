@@ -1,0 +1,54 @@
+---
+tags: [operations, development]
+---
+
+# Local development
+
+## Requirements
+
+- Node.js 22 or later (tested with 24) and npm 10 or later.
+- Python 3 with Pillow, NumPy and SciPy, only to rebuild sprite sheets (see [[generating-sprites]]).
+- Optional: the Supabase CLI and Docker (see [[database]]).
+
+## Setup
+
+```powershell
+npm install
+copy .env.example .env   # optional; without .env everything runs in memory
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Server (`tsx watch`) and client (Vite) together |
+| `npm run dev:client` / `npm run dev:server` | Each on its own |
+| `npm run build` | Builds `shared` → `server` → `client` (strict `tsc` + `vite build`) |
+| `npm run typecheck` | Type checking in every package |
+| `npm test` | Simulation tests (`node:test` through `tsx`) |
+| `npm start` | Runs the built server (`packages/server/dist`) |
+| `npm run preview` | Serves the client build |
+
+**Before every commit:** `npm run build` and `npm test` must pass.
+
+## Playing
+
+- **Offline:** `npm run dev:client` and open http://localhost:5173.
+- **Online:** `npm run dev`, then open http://localhost:5173/?mode=online in **two tabs** to see two players.
+- **Server health:** http://localhost:2567/health.
+- **Another person on the LAN:**
+  1. Run `npm run dev:server`.
+  2. Run `npm run dev -w @dungeon/client -- --host`.
+  3. The other person opens `http://<your-ip>:5173/?mode=online`. Windows Firewall may ask to allow Node on ports 5173 and 2567.
+
+URL shortcuts are listed in [[controls-and-hud]]. Example: `?mode=online&name=Ana&class=mage&autostart`.
+
+## Previews from Claude Code
+
+The Claude desktop app's preview uses `.claude/launch.json`, with two configurations: `client` (port 5173) and `server` (port 2567). The file is not committed; see the [[roadmap]].
+
+## Debugging
+
+- In development, `window.__game` exposes the `Game` instance in the console: its renderer, materials, connection and so on.
+- In offline mode the whole simulation runs in the browser, which makes it the easiest place to reproduce a rule bug.
+- If the client fails to resolve `@dungeon/shared` after moving the repo folder, run `npm install` again (see [[known-issues]]).

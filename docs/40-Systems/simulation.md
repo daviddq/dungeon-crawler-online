@@ -1,0 +1,60 @@
+---
+tags: [system, shared]
+code: packages/shared/src/simulation.ts
+---
+
+# Simulation (`DungeonSimulation`)
+
+The authoritative implementation of the rules. The server (`Room`) and the browser (`OfflineConnection`) use it unchanged. See [[0002-shared-simulation]].
+
+## API
+
+| Method | Purpose |
+|---|---|
+| `new DungeonSimulation(mapData, { now, rng? })` | Parses the map, places enemies and sets up triggers |
+| `addPlayer(id, name, class)` / `removePlayer(id)` | Players join and leave. Spawns at the nearest free tile to `spawn` |
+| `handleCommand(playerId, cmd, now)` | Applies a `PlayerCommand` at once: `MOVE`, `TURN`, `INTERACT`, `SKILL` or `CHAT` |
+| `update(now)` | One tick: respawns, AI for every enemy, doors waiting for their tile to clear |
+| `drainEvents()` | Returns and clears the pending `GameEvent`s |
+| `consumeDirty()` | `true` if the state changed since the last call |
+| `snapshot()` | A `GameSnapshot` with cloned entities, doors, triggers and `clearedBy` |
+
+`TICK_RATE_HZ = 20` and `TICK_MS = 50`.
+
+## Principles
+
+- **Pure:** no DOM or Node. The clock comes in as `now` (ms); randomness comes from `rng` (deterministic mulberry32 via `createRng(seed)`), so tests can be reproduced.
+- **Commands are applied when they arrive,** not queued for the tick. The caller drains events and the snapshot right after (`flush`).
+- **Private messages:** a `LOG` with `onlyFor` is meant for a single player, for example "The lever is on the other side of the wall". The client filters it.
+
+## Modules it depends on
+
+| Module | Contents | Note |
+|---|---|---|
+| `types.ts` | `Tile`, `Door`, `Entity`, `DungeonMapData`, `GameSnapshot`, `GameEvent` | [[map-format]] |
+| `direction.ts` | Directions, turns, relative moves | [[movement]] |
+| `map.ts` | `validateDungeonData`, `parseDungeon`, tile queries | [[map-format]] |
+| `movement.ts` | `canMoveTo`, `entityAt`, `findPath` | [[movement]] |
+| `triggers.ts` | Levers, plates, doors | [[mechanisms]] |
+| `combat.ts` | Skills, classes, enemies, damage, cooldowns, RNG | [[combat]] |
+| `ai.ts` | `updateEnemy` | [[enemies-and-ai]] |
+| `protocol.ts` | Messages and validation | [[network-protocol]] |
+
+## Events (`GameEvent`)
+
+`LOG`, `CHAT`, `DAMAGE`, `HEAL`, `SKILL_USED`, `WINDUP`, `MISS`, `DEATH`, `RESPAWN`, `TRIGGER`, `DOOR`, `BUMP`, `CLEARED`. The client uses them for the log, floating numbers, effects and sprite poses (see [[sprites]]).
+
+## Tests
+
+`packages/shared/test/simulation.test.ts`, run with `npm test`. 8 tests:
+
+1. The test map is 12×12 and valid.
+2. `canMoveTo` blocks walls, pits, closed doors and occupied tiles.
+3. Two players never share a tile.
+4. The lever opens its linked door.
+5. The two `LATCH` plates open the portcullis.
+6. The enemy telegraphs and hits the tile in front; dodging avoids the damage.
+7. GCD and per-skill cooldowns are respected.
+8. `parseClientMessage` rejects invalid messages.
+
+**Any rule change should come with a test here.** The simulation is the only part of the project that is easy to test in isolation.
