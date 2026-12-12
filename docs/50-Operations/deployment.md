@@ -11,44 +11,24 @@ Production runs on the user's personal Azure infrastructure. See [[0006-personal
 |---|---|---|
 | Client | Static Web Apps Free `swa-dungeons` (`rg-web-weu`) | https://dungeons.daviddiaz.es |
 | Server | `dungeon` container on `vm-core`, behind Traefik | `wss://dungeons-ws.daviddiaz.es` (health at `/health`) |
+| Database | Shared `postgres` container on `vm-core`, database and role `dungeon`, network `postgres-net` | internal only |
 
 The **canonical runbook** is in the `azure` repo: `~/workspace/azure/docs/20-Services/dungeon.md`. The compose file is `services/dungeon/docker-compose.yml` and the SWA parameters are in `infra/static/dungeons.bicepparam`. Follow that repo's conventions (`lib.sh` pins the subscription).
 
-The `azure` repo commit that adds the service (`95d1b62`) was merged into `main` on 2026-12-12.
+The `azure` repo commits that add the service (`95d1b62`) and the shared Postgres (`5f06503`, `6dd1893`) are on its `main`.
 
-> [!warning] Phase 3 is not in production yet
-> Production runs the phase 2 server (`5f8e9f1`) and the phase 2 client, plus nothing of the 2026-12-12 work. **Do not redeploy only one half.**
->
-> - The new server requires `DATABASE_URL`: without it the container fails at startup.
-> - The new client speaks protocol v2, which the old server rejects.
-
-## First deployment of phase 3
-
-All of this is done in the `azure` repo, following its conventions, and has to be approved by the user first:
-
-1. **Postgres on vm-core.**
-   - Bring up the prepared `services/postgres` container.
-   - Create the `dungeon` database and a `dungeon` role that owns it.
-   - Set up the daily encrypted `pg_dump` to Blob and test a restore (`azure` runbooks).
-2. **Game container.**
-   - Add `DATABASE_URL=postgres://dungeon:<password>@<postgres host>:5432/dungeon` and `CORS_ORIGINS=https://dungeons.daviddiaz.es` to `/opt/services/dungeon/.env` on the VM. Never commit it.
-   - Put the container on the same Docker network as Postgres (`services/dungeon/docker-compose.yml`).
-   - Write the variables into `services/dungeon/.env.example`.
-3. **Server, then client right after,** with the procedures below. The server creates the tables at startup: look for `[db] Migraciones aplicadas: 1` in the logs.
-4. **Check:**
-   - `/health` returns `"database":"postgres"`;
-   - `https://dungeons.daviddiaz.es/editor.html` loads;
-   - create an account, save a dungeon, validate it, and see it in the menu from another browser.
+The database is documented in the `azure` repo: `docs/20-Services/postgres.md`. That covers deployment, `add-database.sh`, the daily dumps in `/opt/backups/postgres` and the restore steps. On the VM, `DATABASE_URL` lives in `/opt/services/dungeon/.env`. It was written by `add-database.sh` and never leaves the VM.
 
 ## Update the server
 
 From the game repo, on `main` with everything committed:
 
 ```bash
-git archive HEAD | ssh david@vm-core 'rm -rf /opt/services/dungeon/src && mkdir -p /opt/services/dungeon/src && tar -x -C /opt/services/dungeon/src'
+git -c core.autocrlf=false archive HEAD | ssh david@vm-core 'rm -rf /opt/services/dungeon/src && mkdir -p /opt/services/dungeon/src && tar -x -C /opt/services/dungeon/src'
 ssh david@vm-core 'cd /opt/services/dungeon && docker compose up -d --build'
 ```
 
+- **Keep `-c core.autocrlf=false`.** With `core.autocrlf=true`, Windows' default, `git archive` writes CRLF files.
 - If `docker-compose.yml` changed, copy it over from the `azure` repo first.
 - `vm-core` is an alias in `~/.ssh/config` (HostName `100.124.162.77`, user `david`), reached through Tailscale. On a new machine, add it before running the runbook (see [[known-issues]]).
 - If the server code did not change, the image comes out identical and the container does not restart.
@@ -70,7 +50,8 @@ Then, in the `azure` repo:
 
 ## Checks after deploying
 
-- `https://dungeons-ws.daviddiaz.es/health` returns `ok: true`.
+- `https://dungeons-ws.daviddiaz.es/health` returns `ok: true` and `"database":"postgres"`.
+- The server log shows `[db] Migraciones aplicadas: N` only when there are new migrations.
 - The site serves the new bundle (`assets/index-<hash>.js`) and the sprite sheets return 200.
 - Ideally, play a real game: open the site and enter the dungeon in two tabs.
 

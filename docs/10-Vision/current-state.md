@@ -5,9 +5,9 @@ updated: 2026-12-12
 
 # Current state
 
-**Phase 3, the dungeon editor, is built and tested locally, but not deployed.** Production at https://dungeons.daviddiaz.es still runs phase 2. Phase 3 needs PostgreSQL on vm-core first (see [[deployment]]).
+**Phase 3, the dungeon editor, is live** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core. Deployed on 2026-12-12.
 
-Last reviewed commit: `3ee966f` (2026-12-12).
+Last deployed commit: `b447bfe` (2026-12-12).
 
 ## What works
 
@@ -24,7 +24,7 @@ Last reviewed commit: `3ee966f` (2026-12-12).
 | Characters | Painted sprite sheets for the skeleton and all 4 classes | [[sprites]] |
 | HUD | Minimap with fog, party panel, d-pad with key labels, 4 skills with cooldowns, log and chat, mechanisms panel | [[controls-and-hud]] |
 | Network | Protocol v2, automatic reconnection | [[network-protocol]], [[client]] |
-| Production | Server container on vm-core and client on Static Web Apps, both still on phase 2 | [[deployment]] |
+| Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
 | Tests | 9 shared tests (simulation and lint) and 4 server tests (API, permissions, validation, rooms) | [[local-development]] |
 
 ## Not built yet
@@ -39,6 +39,6 @@ Last reviewed commit: `3ee966f` (2026-12-12).
 
 See [[known-issues]]. The ones that matter most for further development:
 
-- **Production cannot be updated piecemeal.** The new server requires `DATABASE_URL`, and the new client speaks protocol v2. Deploy Postgres, then the server and the client together (see [[deployment]]).
+- **Database backups are local to the VM.** The NAS and Blob copies are still pending in the `azure` repo, so losing the VM loses accounts and dungeons.
 - In offline mode the party panel shows 3 simulated allies (`MockParty`) that do not exist in the simulation.
 - The editor is limited to 40×40 maps, and only skeletons as enemies.

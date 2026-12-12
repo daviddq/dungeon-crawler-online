@@ -16,6 +16,9 @@ A hidden browser tab or pane throttles `requestAnimationFrame` and timers. The H
 ### Server type-check fails with "has no exported member" after changing `shared`
 The server type-checks against `packages/shared/dist`. Run `npm run build -w @dungeon/shared` first. At runtime, `tsx` uses the `source` condition and does not have this problem.
 
+### `git archive` from Windows produces CRLF files
+With `core.autocrlf=true`, `git archive` converts text files to CRLF. On 2026-12-12 this broke a generated `.env` on the VM, where every value ended in `\r`. Always use `git -c core.autocrlf=false archive` for anything copied to the VM.
+
 ### PGlite: "ENOENT mkdir .data/pglite"
 Older builds did not create the folder. The server now creates it. In the Docker image, the `node` user cannot write to `/app`, so **production must set `DATABASE_URL`** (see [[deployment]]).
 

@@ -7,18 +7,14 @@ updated: 2026-12-12
 
 Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Every phase must leave the game deployable.
 
-## Phase 3: 2D dungeon editor (built, not deployed)
+## Phase 3: 2D dungeon editor (done)
 
 - [x] Persistence layer: `pg` and PGlite, SQL migrations ported from the Supabase schema, a repository. `supabase/` deleted ([[0007-persistence-on-vm-core]]).
 - [x] Accounts: sign up and log in over HTTP (scrypt, session tokens), and the token sent in `JOIN` (protocol v2).
 - [x] Shared lint: ids, placement, door links, exit reachability ([[map-format]]).
 - [x] Rooms per dungeon, and private validation rooms for drafts.
 - [x] The editor: tools, links, live lint, undo, offline test, save, online validation ([[dungeon-editor]]).
-- [ ] **Deploy:**
-  1. Bring up `services/postgres` on vm-core (`azure` repo) with backups.
-  2. Create the `dungeon` database and role.
-  3. Set `DATABASE_URL` and `CORS_ORIGINS` for the game container.
-  4. Deploy the server and the client together ([[deployment]]).
+- [x] Deployed on 2026-12-12: shared Postgres on vm-core (`dungeon` database, daily local dumps, restore tested), then server and client ([[deployment]]).
 - [ ] Nice to have:
   - account management (change password, delete account);
   - a moderation tool to unpublish a dungeon;

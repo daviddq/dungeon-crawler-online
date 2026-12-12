@@ -48,7 +48,21 @@ commits: c6d17fe, 339f56d, cbeb01c, fefe576, 3ee966f
 - Validation rooms hold one player: the author alone has to clear the dungeon.
 - Guests can play published dungeons. Creating dungeons needs an account.
 
+## Deployment (same day)
+
+With the user's approval, in the `azure` repo (`5f06503`, `6dd1893`):
+- shared `postgres` container (17.12, data checksums);
+- `add-database.sh` created the `dungeon` role and database and wrote `DATABASE_URL` into the VM's `.env`;
+- `postgres-backup.timer` runs daily local dumps; restore tested into a scratch database.
+
+Then the server (migration 1 applied, `/health` reports `postgres`) and the client went out back to back. A production smoke test passed and its account was deleted afterwards:
+- pages and CORS (only the game's origin is allowed);
+- sign up, `/me`, draft creation, draft hidden from guests, 422 on a bad map, logout;
+- WebSocket `JOIN` with protocol v2.
+
+Pitfall found: `git archive` on Windows writes CRLF (see [[known-issues]]).
+
 ## Left pending
 
-- **Deploying phase 3:** Postgres on vm-core first, then server and client together (see [[deployment]]).
+- Off-VM backups (NAS and Blob) in the `azure` repo.
 - Account management and moderation (see [[roadmap]]).
