@@ -1,7 +1,7 @@
 // Sistema de eventos de mazmorra: palancas y placas de presión activan
 // disparadores; las puertas enlazadas se abren cuando se cumplen sus
 // condiciones (todas o cualquiera; "!id" = disparador inactivo).
-import type { DungeonMap, Entity, GameEvent, PlateFilter } from './types.js';
+import type { DoorKind, DungeonMap, Entity, GameEvent, PlateFilter } from './types.js';
 import { entityAt } from './movement.js';
 import { conditionsMet, getTile } from './map.js';
 
@@ -106,20 +106,24 @@ export function recomputeDoors(map: DungeonMap, triggers: TriggerState, entities
     if (!shouldOpen && entityAt(entities, door.x, door.y)) continue;
     door.isOpen = shouldOpen;
     events.push({ type: 'DOOR', id: door.id, isOpen: shouldOpen });
-    const gate = door.kind === 'PORTCULLIS';
-    events.push({
-      type: 'LOG',
-      tone: shouldOpen ? 'success' : 'warn',
-      text: shouldOpen
-        ? gate ? 'La reja se eleva con un estruendo de cadenas.' : 'La puerta se desliza hacia arriba con un chirrido.'
-        : gate ? 'La reja cae de golpe.' : 'La puerta se cierra de golpe.',
-    });
+    events.push({ type: 'LOG', tone: shouldOpen ? 'success' : 'warn', text: DOOR_LOGS[door.kind][shouldOpen ? 0 : 1] });
   }
   return events;
 }
 
-/** ¿Se abre y cierra a mano (F)? Sin enlaces, y si tiene cerradura, ya abierta con su llave. */
-export function isManualDoor(door: { lockedBy?: string[]; key?: string; unlocked?: boolean }): boolean {
+/** Mensaje al abrirse y al cerrarse cada tipo de puerta. */
+const DOOR_LOGS: Record<DoorKind, [string, string]> = {
+  DOOR: ['La puerta se desliza hacia arriba con un chirrido.', 'La puerta se cierra de golpe.'],
+  PORTCULLIS: ['La reja se eleva con un estruendo de cadenas.', 'La reja cae de golpe.'],
+  WALL: ['Un muro retrocede con un rumor de piedra y se hunde en el suelo.', 'Un muro emerge del suelo y cierra el paso.'],
+};
+
+/**
+ * ¿Se abre y cierra a mano (F)? Sin enlaces, y si tiene cerradura, ya abierta
+ * con su llave. Un muro móvil nunca: solo lo mueven sus disparadores.
+ */
+export function isManualDoor(door: { lockedBy?: string[]; key?: string; unlocked?: boolean; kind?: DoorKind }): boolean {
+  if (door.kind === 'WALL') return false;
   if (door.lockedBy && door.lockedBy.length > 0) return false;
   return !door.key || !!door.unlocked;
 }

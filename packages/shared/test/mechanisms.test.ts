@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  blocksSight,
   canMoveTo,
   createRng,
   DungeonSimulation,
@@ -320,4 +321,48 @@ test('placas: "solo jugadores" ignora a los enemigos y "solo enemigos" a los jug
   assert.equal(n.plates?.[0]?.by, 'ENEMIES');
   assert.equal(n.plates?.[1]?.by, undefined);
   assert.ok(lintDungeon(n).some((i) => i.message.includes('solo para enemigos')));
+});
+
+test('muro móvil: parece un muro, no se abre a mano y retrocede con su palanca', () => {
+  const s = sim(room({
+    levers: [{ id: 'l1', x: 2, y: 0, face: 'S', targetId: 'w' }],
+    plates: [{ id: 'pl', x: 3, y: 3, targetId: 'w2', mode: 'LATCH' }],
+    doors: [
+      { id: 'w', x: 5, y: 2, kind: 'WALL', lockedBy: ['l1'] },
+      { id: 'w2', x: 6, y: 3, kind: 'WALL', lockedBy: ['!pl'] },
+    ],
+  }));
+  assert.equal(s.map.doors.get('w')?.isOpen, false);
+  assert.equal(blocksSight(s.map, 5, 2), true, 'tapa la vista como un muro');
+  const p = s.addPlayer('p', 'Ana', 'WARRIOR');
+  // F delante del muro: no se abre.
+  place(p, 4, 2, 'E');
+  s.drainEvents();
+  s.handleCommand('p', { type: 'INTERACT' }, 500);
+  assert.equal(s.map.doors.get('w')?.isOpen, false);
+  assert.ok(s.drainEvents().some((e) => e.type === 'LOG' && e.text.includes('Solo es piedra')));
+  assert.equal(canMoveTo(s.map, s.entities, 5, 2).ok, false);
+  // La palanca lo mueve.
+  place(p, 2, 1, 'N');
+  s.handleCommand('p', { type: 'INTERACT' }, 1000);
+  assert.equal(s.map.doors.get('w')?.isOpen, true);
+  assert.equal(blocksSight(s.map, 5, 2), false);
+  assert.equal(canMoveTo(s.map, s.entities, 5, 2).ok, true);
+  assert.ok(s.drainEvents().some((e) => e.type === 'LOG' && e.text.includes('Un muro retrocede')));
+  // Con "!placa" empieza abierto y emerge al pisarla.
+  assert.equal(s.map.doors.get('w2')?.isOpen, true);
+  place(p, 3, 2, 'S');
+  s.handleCommand('p', { type: 'MOVE', dir: 'FORWARD' }, 2000);
+  assert.equal(s.map.doors.get('w2')?.isOpen, false);
+});
+
+test('muro móvil: validación, normalización y lint', () => {
+  assert.throws(() => validateDungeonData(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'WALL', key: 'RED' }] })), MapValidationError);
+  assert.throws(() => validateDungeonData(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'ROCK' as never }] })), MapValidationError);
+  const n = normalizeDungeonData(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'WALL', isOpen: true }] }));
+  assert.equal(n.doors?.[0]?.kind, 'WALL');
+  assert.equal(n.doors?.[0]?.isOpen, undefined, 'un muro sin enlaces no empieza abierto');
+  assert.ok(lintDungeon(n).some((i) => i.level === 'warning' && i.message.includes('nunca se moverá')));
+  const s = sim(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'WALL', isOpen: true }] }));
+  assert.equal(s.map.doors.get('w')?.isOpen, false);
 });

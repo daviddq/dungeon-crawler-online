@@ -1,5 +1,5 @@
 import type { Direction, Door, DoorLogic, DungeonMap, DungeonMapData, Tile, TileType } from './types.js';
-import { DIRECTIONS, ENEMY_TYPES, ITEM_TYPES, KEY_COLORS, PLATE_FILTERS } from './types.js';
+import { DIRECTIONS, DOOR_KINDS, ENEMY_TYPES, ITEM_TYPES, KEY_COLORS, PLATE_FILTERS } from './types.js';
 import { opposite, step } from './direction.js';
 
 const CHAR_TO_TILE: Record<string, TileType> = { '#': 'WALL', '.': 'FLOOR', O: 'PIT' };
@@ -84,7 +84,8 @@ export function validateDungeonData(raw: unknown): DungeonMapData {
         if (item.lockedBy !== undefined) {
           if (!Array.isArray(item.lockedBy) || item.lockedBy.some((t) => typeof t !== 'string')) fail('doors: lockedBy inválido');
         }
-        if (item.kind !== undefined && item.kind !== 'DOOR' && item.kind !== 'PORTCULLIS') fail('doors: kind inválido');
+        if (item.kind !== undefined && !oneOf(DOOR_KINDS, item.kind)) fail('doors: kind inválido');
+        if (item.kind === 'WALL' && item.key !== undefined) fail('doors: un muro móvil no admite llave');
         if (item.logic !== undefined && item.logic !== 'ALL' && item.logic !== 'ANY') fail('doors: logic inválido');
         if (item.key !== undefined && !oneOf(KEY_COLORS, item.key)) fail('doors: key inválido');
         if (item.isOpen !== undefined && typeof item.isOpen !== 'boolean') fail('doors: isOpen inválido');
@@ -171,7 +172,8 @@ export function parseDungeon(data: DungeonMapData): DungeonMap {
       y: dd.y,
       // Enlazadas: estado inicial con todos los disparadores inactivos (así una
       // puerta con "!placa" empieza abierta sin animación). Con cerradura: cerrada.
-      isOpen: lockedBy ? conditionsMet(lockedBy, dd.logic, {}) : dd.key ? false : dd.isOpen ?? false,
+      // Un muro móvil sin enlaces no se mueve nunca: siempre cerrado.
+      isOpen: lockedBy ? conditionsMet(lockedBy, dd.logic, {}) : dd.key || dd.kind === 'WALL' ? false : dd.isOpen ?? false,
       kind: dd.kind ?? 'DOOR',
       ...(lockedBy ? { lockedBy } : {}),
       ...(lockedBy && dd.logic === 'ANY' ? { logic: 'ANY' as const } : {}),
@@ -240,5 +242,5 @@ export function wallFeatureInFront(map: DungeonMap, x: number, y: number, dir: D
 export function blocksSight(map: DungeonMap, x: number, y: number): boolean {
   const t = getTile(map, x, y);
   if (!t || t.type === 'WALL') return true;
-  return !!t.door && !t.door.isOpen && t.door.kind === 'DOOR';
+  return !!t.door && !t.door.isOpen && t.door.kind !== 'PORTCULLIS';
 }

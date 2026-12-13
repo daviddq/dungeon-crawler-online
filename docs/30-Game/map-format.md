@@ -18,7 +18,7 @@ The same JSON serves the test map (`shared/src/maps/test-dungeon.json`) and the 
   "levers":  [{ "id": "lever1", "x": 0, "y": 2, "face": "E", "targetId": "door1", "timer": 8 }], // timer optional (s)
   "plates":  [{ "id": "plate1", "x": 1, "y": 10, "targetId": "gate1", "mode": "LATCH", "by": "PLAYERS" }], // HOLD by default; timer only for HOLD; by: ANY (default) | PLAYERS | ENEMIES
   "doors":   [
-    { "id": "door1", "x": 3, "y": 3, "kind": "DOOR", "lockedBy": ["lever1", "!plate1"], "logic": "ALL" }, // kind: DOOR | PORTCULLIS
+    { "id": "door1", "x": 3, "y": 3, "kind": "DOOR", "lockedBy": ["lever1", "!plate1"], "logic": "ALL" }, // kind: DOOR | PORTCULLIS | WALL (moving wall, needs lockedBy)
     { "id": "door2", "x": 5, "y": 3, "key": "RED" },          // locked: RED | BLUE | GREEN | GOLD
     { "id": "door3", "x": 7, "y": 3, "isOpen": true }         // manual, starts open
   ],
@@ -65,8 +65,8 @@ It also checks the type of each field: facings, enemy type (`ENEMY_TYPES`), trap
 | Two floor objects on one tile (spawn, exit, plate, door, trap, chest, item) | The exit may be behind locks without enough keys (greedy check) |
 | Enemy off floor, on the spawn, on a door, on a chest, or sharing a tile | |
 | `lockedBy` naming a trigger that does not exist, or repeating one | |
-| A door with both `key` and `lockedBy` | A plate only for enemies in a map with no enemies |
-| Timer out of range, unknown enemy or item type, key without colour, gold out of range | |
+| A door with both `key` and `lockedBy`, or a moving wall with a key | A plate only for enemies in a map with no enemies |
+| Timer out of range, unknown enemy or item type, key without colour, gold out of range | A moving wall with no triggers (it never moves) |
 | **Exit not reachable from the spawn**, with doors counted as openable and chests as walls | |
 
 The real proof that a dungeon can be solved is the anti-troll rule: its author must clear it (see [[dungeon-editor]]).

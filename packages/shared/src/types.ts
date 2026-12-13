@@ -31,6 +31,12 @@ export type ItemType = 'GOLD' | 'POTION' | 'KEY';
 export const ITEM_TYPES: readonly ItemType[] = ['GOLD', 'POTION', 'KEY'];
 /** Cómo combina una puerta sus condiciones: todas (ALL) o cualquiera (ANY). */
 export type DoorLogic = 'ALL' | 'ANY';
+/**
+ * DOOR: hoja de madera (tapa la vista). PORTCULLIS: reja (deja ver).
+ * WALL: muro móvil; parece un muro y solo lo mueven sus disparadores.
+ */
+export type DoorKind = 'DOOR' | 'PORTCULLIS' | 'WALL';
+export const DOOR_KINDS: readonly DoorKind[] = ['DOOR', 'PORTCULLIS', 'WALL'];
 
 export interface WallProps {
   hasTorch?: boolean;
@@ -101,7 +107,7 @@ export interface Door {
   key?: KeyColor;
   /** La cerradura ya se abrió con su llave: desde entonces es manual. */
   unlocked?: boolean;
-  kind: 'DOOR' | 'PORTCULLIS';
+  kind: DoorKind;
 }
 
 export interface Tile {

@@ -93,7 +93,9 @@ export class Minimap {
         if (!t) continue;
         const px = ox + x * cell;
         const py = oy + y * cell;
-        if (t.type === 'WALL') {
+        // Un muro móvil cerrado se dibuja como un muro: es un secreto.
+        const hiddenWall = t.door?.kind === 'WALL' && !(snapshot.doors[t.door.id] ?? t.door.isOpen);
+        if (t.type === 'WALL' || hiddenWall) {
           g.fillStyle = '#4a4036';
           g.fillRect(px, py, cell, cell);
           g.fillStyle = '#5c5044';
@@ -159,7 +161,7 @@ export class Minimap {
           g.arc(px + cell / 2, py + cell / 2, cell / 5, 0, Math.PI * 2);
           g.fill();
         }
-        if (t.door) {
+        if (t.door && t.door.kind !== 'WALL') {
           const open = snapshot.doors[t.door.id] ?? t.door.isOpen;
           const lockColor = t.door.key && !used.has(t.door.id) ? KEY_COLOR_DEFS[t.door.key].color : null;
           g.fillStyle = open ? '#4caf50' : lockColor ?? (t.door.kind === 'PORTCULLIS' ? '#c0392b' : '#a0622d');

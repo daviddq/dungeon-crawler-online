@@ -113,6 +113,8 @@ export function lintDungeon(d: DungeonMapData): DungeonIssue[] {
   for (const dd of d.doors ?? []) {
     const conds = dd.lockedBy ?? [];
     if (dd.key && conds.length > 0) err(`La puerta "${dd.id}" tiene cerradura y mecanismos a la vez: elige uno.`, dd.x, dd.y);
+    if (dd.kind === 'WALL' && dd.key) err(`El muro móvil "${dd.id}" no puede tener cerradura.`, dd.x, dd.y);
+    if (dd.kind === 'WALL' && conds.length === 0) warn(`El muro móvil "${dd.id}" no depende de ninguna placa ni palanca: nunca se moverá.`, dd.x, dd.y);
     const seenIds = new Set<string>();
     for (const c of conds) {
       const { id } = parseCondition(c);
@@ -258,11 +260,11 @@ export function normalizeDungeonData(d: DungeonMapData): DungeonMapData {
       return {
         id: dd.id,
         ...xy(dd),
-        kind: dd.kind === 'PORTCULLIS' ? 'PORTCULLIS' : 'DOOR',
+        kind: dd.kind === 'PORTCULLIS' || dd.kind === 'WALL' ? dd.kind : 'DOOR',
         ...(linked ? { lockedBy: (dd.lockedBy ?? []).map(String) } : {}),
         ...(linked && dd.logic === 'ANY' ? { logic: 'ANY' as const } : {}),
         ...(dd.key ? { key: dd.key } : {}),
-        ...(!linked && !dd.key && dd.isOpen ? { isOpen: true } : {}),
+        ...(!linked && !dd.key && dd.kind !== 'WALL' && dd.isOpen ? { isOpen: true } : {}),
       };
     }),
     traps: (d.traps ?? []).map((t) => ({ ...xy(t), type: 'SPIKES' as const })),

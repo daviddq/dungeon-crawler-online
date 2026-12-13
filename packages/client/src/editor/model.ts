@@ -58,7 +58,7 @@ export function rectCells(r: CellRect, outline: boolean): { x: number; y: number
 }
 
 /** Variantes ("pinceles") de las herramientas que colocan cosas de varios tipos. */
-export type DoorBrush = 'DOOR' | 'PORTCULLIS';
+export type DoorBrush = 'DOOR' | 'PORTCULLIS' | 'WALL';
 export type ItemBrush = 'GOLD' | 'POTION' | `KEY_${KeyColor}`;
 export interface Brushes {
   DOOR: DoorBrush;
@@ -397,7 +397,7 @@ export function applyTool(
       const bad = canPlaceOnFloor(m, x, y, 'Una puerta');
       if (bad) return { changed: false, message: `${bad} Mejor en un hueco entre muros.` };
       if (l.enemies.some(at(x, y))) return { changed: false, message: 'Ahí hay un enemigo.' };
-      const id = nextId(m, brushes.DOOR === 'PORTCULLIS' ? 'gate' : 'door');
+      const id = nextId(m, brushes.DOOR === 'PORTCULLIS' ? 'gate' : brushes.DOOR === 'WALL' ? 'wall' : 'door');
       l.doors.push({ id, x, y, kind: brushes.DOOR });
       return { changed: true, select: { kind: 'door', id } };
     }

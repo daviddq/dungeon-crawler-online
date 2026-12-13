@@ -10,6 +10,7 @@ import {
   MAX_GOLD,
   MAX_TIMER_S,
   parseCondition,
+  type DoorKind,
   type DungeonMapData,
   type KeyColor,
   type PlateFilter,
@@ -30,6 +31,8 @@ export interface InspectorHooks {
 }
 
 type Door = NonNullable<DungeonMapData['doors']>[number];
+const DOOR_NAMES: Record<DoorKind, string> = { DOOR: 'Puerta', PORTCULLIS: 'Reja', WALL: 'Muro móvil' };
+const doorIcon = (kind: DoorKind | undefined) => (kind === 'PORTCULLIS' ? '⛓️' : kind === 'WALL' ? '🧱' : '🚪');
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
   const el = document.createElement(tag);
@@ -111,17 +114,39 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
     case 'door': {
       const d = find(m.doors);
       if (!d) return;
-      const mode: 'MANUAL' | 'LINKED' | 'KEY' = d.key ? 'KEY' : d.lockedBy?.length || hooks.linking ? 'LINKED' : 'MANUAL';
-      title(d.kind === 'PORTCULLIS' ? '⛓️' : '🚪', d.kind === 'PORTCULLIS' ? 'Reja' : 'Puerta', d.id);
+      const isWall = d.kind === 'WALL';
+      const mode: 'MANUAL' | 'LINKED' | 'KEY' = isWall ? 'LINKED' : d.key ? 'KEY' : d.lockedBy?.length || hooks.linking ? 'LINKED' : 'MANUAL';
+      title(doorIcon(d.kind), DOOR_NAMES[d.kind ?? 'DOOR'], d.id);
       const mutDoor = (f: (door: Door) => void) =>
         hooks.edit((map) => {
           const door = (map.doors ?? []).find((x) => x.id === d.id);
           if (door) f(door);
         });
       root.append(
-        row('Tipo', ...choice([{ value: 'DOOR', label: '🚪 Puerta' }, { value: 'PORTCULLIS', label: '⛓️ Reja' }], d.kind ?? 'DOOR', (v) => mutDoor((x) => (x.kind = v)))),
+        row(
+          'Tipo',
+          ...choice<DoorKind>(
+            [
+              { value: 'DOOR', label: '🚪 Puerta' },
+              { value: 'PORTCULLIS', label: '⛓️ Reja' },
+              { value: 'WALL', label: '🧱 Muro', title: 'Muro móvil: parece un muro y solo lo mueven placas y palancas' },
+            ],
+            d.kind ?? 'DOOR',
+            (v) =>
+              mutDoor((x) => {
+                x.kind = v;
+                if (v === 'WALL') {
+                  delete x.key;
+                  delete x.isOpen;
+                }
+              }),
+          ),
+        ),
       );
-      root.append(
+      if (isWall) {
+        root.append(note('Muro móvil: en el juego parece un muro más (también en el minimapa). Cuando se cumplen sus condiciones retrocede y se hunde en el suelo, abriendo el paso.'));
+      }
+      if (!isWall) root.append(
         row(
           'Se abre con',
           ...choice(
@@ -395,7 +420,7 @@ function linkedDoors(root: HTMLElement, m: DungeonMapData, triggerId: string, ho
   const box = h('div', 'flex flex-wrap gap-1');
   for (const d of doors) {
     const neg = (d.lockedBy ?? []).includes(`!${triggerId}`);
-    const b = h('button', 'ed-btn px-2 py-1 font-normal', `${d.kind === 'PORTCULLIS' ? '⛓️' : '🚪'} ${d.id}${neg ? ' (inactiva)' : ''}`);
+    const b = h('button', 'ed-btn px-2 py-1 font-normal', `${doorIcon(d.kind)} ${d.id}${neg ? ' (inactiva)' : ''}`);
     b.addEventListener('click', () => hooks.select({ kind: 'door', id: d.id }));
     box.append(b);
   }

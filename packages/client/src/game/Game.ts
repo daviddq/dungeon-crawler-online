@@ -305,6 +305,7 @@ export class Game {
     const tile = getTile(map, front.x, front.y);
     if (tile?.wall?.leverId && tile.wall.leverFace === opposite(me.facing)) return { hint: '[F] Accionar palanca', target };
     const door = tile?.door;
+    if (door?.kind === 'WALL') return { hint: '', target };
     if (door && door.key && !door.unlocked) {
       const have = this.snapshot?.loot.keys[door.key] ?? 0;
       return {

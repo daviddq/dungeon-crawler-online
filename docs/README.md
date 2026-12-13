@@ -42,6 +42,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0007-persistence-on-vm-core]] | PostgreSQL on vm-core, own accounts, all data access through the game server |
 | [[0008-door-logic-keys-and-party-loot]] | Negated and ANY door conditions, timers, coloured keys, shared party loot |
 | [[0009-torch-light-pool]] | At most 8 torch lights, assigned to the torches nearest the camera |
+| [[0010-moving-walls]] | Moving walls as a third door kind, hidden in the minimap and HUD |
 
 ## Game
 

@@ -22,6 +22,7 @@ Three.js with `WebGLRenderer`. See [[0004-procedural-stone]] for why the stone i
 - Walls are generated **only for faces that touch a floor tile** and merged into one mesh per material, so draw calls stay low (about 25).
 - Pits are shafts with walls going down to a black bottom.
 - Doors, portcullises, levers, plates, spikes and the exit rune are separate meshes with their own animation.
+- **Moving walls** (`buildMovingWall`): a box the size of the tile with the wall material and the same subdivision as the walls. When it starts moving it picks the axis pointing away from the camera; it slides back 0.4 tiles and then sinks below the floor at constant speed (`MOVING_WALL_S`, 2.6 s), with a slight camera rumble within 4 tiles.
 - **Filtered plates** carry a glowing mark on top (`plateMarkTexture`, a Canvas texture): blue footprints for `PLAYERS`, red claw marks for `ENEMIES`. The mark moves with the plate.
 - **Key locks** (`buildLock`): a lock plate on both faces of a door, or a padlock hanging from a portcullis, in the key's colour (`KEY_COLOR_DEFS`). It disappears when the door id enters the snapshot's `used` list.
 - **Chests** (`buildChest`): a box and a half-cylinder lid on a pivot, with brass bands and a wood material cloned from the door texture and brightened. The lid swings open (`rotation.x = -open × 1.85`) and a warm glow lights up when the chest id is in `used`.

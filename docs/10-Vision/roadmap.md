@@ -20,6 +20,7 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
   - a moderation tool to unpublish a dungeon;
   - [x] more enemy types in the editor (2026-12-12: giant rat, ogre, acolyte);
   - [x] door logic (ALL/ANY, negated conditions, doors that start open), timed levers and plates, coloured keys, chests and items (2026-12-12, [[0008-door-logic-keys-and-party-loot]]).
+  - [x] plates only for players or enemies, rectangle painting, moving walls (2026-12-13, [[0010-moving-walls]]).
 
 ## Phase 4: World map and camps
 

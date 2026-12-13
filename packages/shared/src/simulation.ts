@@ -417,6 +417,11 @@ export class DungeonSimulation implements AIContext {
       this.processTriggers();
       return;
     }
+    if (tile?.door?.kind === 'WALL') {
+      // Un muro móvil cerrado se comporta como cualquier otro muro.
+      tell(tile.door.isOpen ? 'No hay nada con lo que interactuar.' : 'Solo es piedra... ¿o no?');
+      return;
+    }
     if (tile?.door) {
       const door = tile.door;
       if (door.key && !door.unlocked) {

@@ -342,7 +342,8 @@ export class Hud {
       const up = map.leverIds.filter((id) => snapshot.triggers[id]).length;
       lines.push(`<div class="mt-2">🕹️ Palancas arriba: <b class="text-amber-200">${up}/${map.leverIds.length}</b></div>`);
     }
-    const doors = [...map.doors.values()];
+    // Los muros móviles no se cuentan: son secretos.
+    const doors = [...map.doors.values()].filter((d) => d.kind !== 'WALL');
     if (doors.length <= 2) {
       for (const door of doors) {
         const open = snapshot.doors[door.id] ?? door.isOpen;

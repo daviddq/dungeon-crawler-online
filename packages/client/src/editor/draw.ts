@@ -17,6 +17,7 @@ export const ENEMY_ICONS: Record<EnemyType, string> = { SKELETON: '💀', RAT: '
 export function startsOpen(d: NonNullable<DungeonMapData['doors']>[number]): boolean {
   if (d.key) return false;
   if (d.lockedBy && d.lockedBy.length > 0) return conditionsMet(d.lockedBy, d.logic, {});
+  if (d.kind === 'WALL') return false;
   return !!d.isOpen;
 }
 
@@ -146,7 +147,19 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
   for (const d of m.doors ?? []) {
     const selected = o.selected?.kind === 'door' && d.id === o.selected.id;
     const open = startsOpen(d);
-    if (d.kind === 'PORTCULLIS') {
+    if (d.kind === 'WALL') {
+      // Muro móvil: bloque de muro (o su hueco si empieza abierto) con borde discontinuo y flecha.
+      if (!open) {
+        ctx.fillStyle = '#3b2a1c';
+        ctx.fillRect(d.x * c, d.y * c, c, c);
+      }
+      ctx.strokeStyle = selected ? '#ffd27a' : '#d9a441';
+      ctx.lineWidth = Math.max(1.5, c * 0.06);
+      ctx.setLineDash([Math.max(2, c * 0.12), Math.max(2, c * 0.08)]);
+      ctx.strokeRect(d.x * c + c * 0.1, d.y * c + c * 0.1, c * 0.8, c * 0.8);
+      ctx.setLineDash([]);
+      badge(ctx, cx(d.x), cy(d.y), c, open ? '⇡' : '⇣', '#d9a441');
+    } else if (d.kind === 'PORTCULLIS') {
       ctx.strokeStyle = selected ? '#ffd27a' : '#9aa0a6';
       ctx.lineWidth = Math.max(1.5, c * 0.06);
       ctx.globalAlpha = open ? 0.45 : 1;

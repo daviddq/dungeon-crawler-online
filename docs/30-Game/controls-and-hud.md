@@ -52,12 +52,12 @@ It has name, class, mode (Offline or Online, with the server URL), controls and 
 
 | Area | Contents |
 |---|---|
-| Top left | **Minimap** with fog: it reveals a radius of 3 tiles around you and up to 7 tiles in the facing direction. Shows compass, coordinates and the mode badge. Enemies winding up appear in orange. Chests (until opened), loose items and locked doors (in the key's colour) are marked too |
+| Top left | **Minimap** with fog: it reveals a radius of 3 tiles around you and up to 7 tiles in the facing direction. Shows compass, coordinates and the mode badge. Enemies winding up appear in orange. Chests (until opened), loose items and locked doors (in the key's colour) are marked too. A closed moving wall is drawn as a wall |
 | Top centre | **Target:** the enemy in front of you, with its health and the "¡PREPARA UN GOLPE!" warning |
 | Top right | **Party:** portraits with health and class. In online mode these are the real teammates. In offline mode there are 3 simulated allies (`MockParty`) that do not exist in the simulation |
 | Bottom left | **Log and chat:** messages coloured by tone (`info`, `combat`, `warn`, `success`, `system`, `chat`) |
 | Bottom centre | **Clickable d-pad** with each button's key in its corner and the ⚙ scheme button; **4-skill bar** with animated cooldowns and a GCD bar |
-| Bottom right | **Mechanisms:** plates pressed, doors open, enemies standing, a countdown for each running timer (levers and `HOLD` plates), and the **party loot**: gold and a coloured chip per key. The panel flashes when loot is gained |
+| Bottom right | **Mechanisms:** plates pressed, doors open (moving walls are not counted), enemies standing, a countdown for each running timer (levers and `HOLD` plates), and the **party loot**: gold and a coloured chip per key. The panel flashes when loot is gained |
 | Full screen | Damage vignette, death overlay with respawn countdown, "¡MAZMORRA SUPERADA!" with the party's gold |
 
 ### Interaction hints

@@ -52,7 +52,7 @@ const TOOLS: { id: Tool; key: string; icon: string; label: string; hint: string 
   { id: 'TORCH', key: 'A', icon: '🔥', label: 'Antorcha', hint: 'En un muro junto a suelo. Púlsala para cambiar de cara o quitarla.' },
   { id: 'LEVER', key: 'P', icon: '🕹️', label: 'Palanca', hint: 'En un muro junto a suelo; se acciona desde esa cara. Púlsala para cambiar de cara o quitarla. Temporizador en el inspector.' },
   { id: 'PLATE', key: 'L', icon: '🟨', label: 'Placa', hint: 'Placa de presión. Hueca: activa mientras se pisa (HOLD). Rellena: se queda hundida (LATCH). Modo y temporizador en el inspector.' },
-  { id: 'DOOR', key: 'D', icon: '🚪', label: 'Puerta', hint: 'Coloca una puerta o reja. En el inspector: a mano (y si empieza abierta), por mecanismos o con cerradura de color.' },
+  { id: 'DOOR', key: 'D', icon: '🚪', label: 'Puerta', hint: 'Coloca una puerta, reja o muro móvil. En el inspector: a mano (y si empieza abierta), por mecanismos o con cerradura de color.' },
   { id: 'SPIKES', key: 'T', icon: '🔺', label: 'Pinchos', hint: 'Trampa: 8 de daño al pisarla (no se puede bloquear).' },
   { id: 'ENEMY', key: 'K', icon: '💀', label: 'Enemigo', hint: 'Elige el tipo abajo. Púlsalo otra vez para girarlo.' },
   { id: 'CHEST', key: 'C', icon: '🧰', label: 'Cofre', hint: 'Bloquea su casilla y se abre con F. Contenido (oro, llave, poción) en el inspector. Púlsalo para girarlo.' },
@@ -288,6 +288,7 @@ function renderBrushes(): void {
   } else if (tool === 'DOOR') {
     add('🚪 Puerta', brushes.DOOR === 'DOOR', 'Puerta de madera', () => (brushes.DOOR = 'DOOR'));
     add('⛓️ Reja', brushes.DOOR === 'PORTCULLIS', 'Reja de hierro (deja ver a través)', () => (brushes.DOOR = 'PORTCULLIS'));
+    add('🧱 Muro móvil', brushes.DOOR === 'WALL', 'Parece un muro; placas y palancas lo hacen retroceder y hundirse', () => (brushes.DOOR = 'WALL'));
   } else if (tool === 'ENEMY') {
     for (const t of ENEMY_TYPES) add(`${ENEMY_ICONS[t]} ${ENEMIES[t].name}`, brushes.ENEMY === t, ENEMIES[t].description, () => (brushes.ENEMY = t));
   } else if (tool === 'ITEM') {
