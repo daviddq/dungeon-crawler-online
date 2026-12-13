@@ -27,6 +27,8 @@ export interface DrawOptions {
   hover: { x: number; y: number } | null;
   /** Casilla resaltada al pulsar un problema de la lista. */
   flash: { x: number; y: number } | null;
+  /** Vista previa de un rectángulo que se está arrastrando. */
+  preview?: { cells: { x: number; y: number }[]; color: string } | null;
 }
 
 const DIR_VEC: Record<Direction, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -98,6 +100,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
       ctx.fillRect(p.x * c + c * 0.2, p.y * c + c * 0.2, c * 0.6, c * 0.6);
     }
     if (p.timer && p.mode !== 'LATCH') badge(ctx, p.x * c + c * 0.5, p.y * c + c * 0.82, c, `${p.timer}s`, '#ffd27a');
+    if (p.by === 'PLAYERS') badge(ctx, p.x * c + c * 0.5, p.y * c + c * 0.5, c, '👤', '#9fd0ff');
+    if (p.by === 'ENEMIES') badge(ctx, p.x * c + c * 0.5, p.y * c + c * 0.5, c, '💀', '#ff8f7a');
   }
   if (m.exit) {
     ctx.fillStyle = 'rgba(80,200,255,0.35)';
@@ -306,6 +310,15 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
   if (o.hover) {
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(o.hover.x * c, o.hover.y * c, c, c);
+  }
+  if (o.preview) {
+    ctx.fillStyle = o.preview.color;
+    for (const p of o.preview.cells) ctx.fillRect(p.x * c, p.y * c, c, c);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    for (const p of o.preview.cells) ctx.strokeRect(p.x * c + 0.5, p.y * c + 0.5, c - 1, c - 1);
+    ctx.setLineDash([]);
   }
 }
 

@@ -24,9 +24,12 @@ import {
   MAX_SIZE,
   MIN_SIZE,
   newMap,
+  rectCells,
   removeObject,
-  PAINT_TOOLS,
   resize,
+  SHAPE_TOOLS,
+  type CellRect,
+  type PaintShape,
   selectionExists,
   type Brushes,
   type ItemBrush,
@@ -41,8 +44,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 const TOOLS: { id: Tool; key: string; icon: string; label: string; hint: string }[] = [
   { id: 'SELECT', key: 'V', icon: '👆', label: 'Elegir', hint: 'Selecciona un objeto para cambiar sus propiedades en el inspector. Supr lo borra.' },
-  { id: 'WALL', key: 'M', icon: '🧱', label: 'Muro', hint: 'Pinta muros. Arrastra para pintar varias casillas.' },
-  { id: 'FLOOR', key: 'S', icon: '⬜', label: 'Suelo', hint: 'Pinta suelo transitable.' },
+  { id: 'WALL', key: 'M', icon: '🧱', label: 'Muro', hint: 'Pinta muros. Arrastra para pintar; elige abajo rectángulo o contorno (o usa Mayús + arrastrar).' },
+  { id: 'FLOOR', key: 'S', icon: '⬜', label: 'Suelo', hint: 'Pinta suelo transitable. Con «Rectángulo» excavas una sala de un trazo.' },
   { id: 'PIT', key: 'F', icon: '⚫', label: 'Foso', hint: 'Casilla infranqueable; los proyectiles la cruzan.' },
   { id: 'SPAWN', key: 'E', icon: '🟢', label: 'Entrada', hint: 'Coloca la entrada. Púlsala otra vez para girarla.' },
   { id: 'EXIT', key: 'X', icon: '🔵', label: 'Salida', hint: 'La runa de salida: llegar a ella supera la mazmorra.' },
@@ -55,8 +58,16 @@ const TOOLS: { id: Tool; key: string; icon: string; label: string; hint: string 
   { id: 'CHEST', key: 'C', icon: '🧰', label: 'Cofre', hint: 'Bloquea su casilla y se abre con F. Contenido (oro, llave, poción) en el inspector. Púlsalo para girarlo.' },
   { id: 'ITEM', key: 'O', icon: '💰', label: 'Objeto', hint: 'Oro, poción o llave sueltos: se recogen al pisarlos. Elige cuál abajo.' },
   { id: 'LINK', key: 'N', icon: '🔗', label: 'Enlazar', hint: 'Elige una puerta y pulsa palancas/placas: 1.er clic = debe estar activa (amarillo), 2.º = inactiva (rojo), 3.º = quitar.' },
-  { id: 'ERASE', key: 'B', icon: '🧽', label: 'Borrar', hint: 'Quita el objeto de la casilla (no la entrada).' },
+  { id: 'ERASE', key: 'B', icon: '🧽', label: 'Borrar', hint: 'Quita los objetos de las casillas (no la entrada). Arrastra, o elige «Rectángulo» para limpiar una zona.' },
 ];
+
+/** Color de la vista previa de rectángulo según la herramienta. */
+const PREVIEW_COLOR: Partial<Record<Tool, string>> = {
+  WALL: 'rgba(150,110,70,0.55)',
+  FLOOR: 'rgba(220,210,190,0.45)',
+  PIT: 'rgba(0,0,0,0.6)',
+  ERASE: 'rgba(230,80,80,0.35)',
+};
 
 // --- Estado -------------------------------------------------------------------
 interface Doc {
@@ -83,6 +94,9 @@ let doc: Doc = loadDraft() ?? { map: newMap(), id: null, revision: 0, isValidate
 let tool: Tool = 'WALL';
 let selected: Selection | null = null;
 let brushes: Brushes = { ...DEFAULT_BRUSHES };
+let shape: PaintShape = 'FREE';
+/** Rectángulo que se está arrastrando (forma RECT/OUTLINE o Mayús). */
+let rectDrag: (CellRect & { outline: boolean }) | null = null;
 let issues: DungeonIssue[] = [];
 let hover: { x: number; y: number } | null = null;
 let flash: { x: number; y: number } | null = null;
@@ -117,7 +131,7 @@ function fitCell(): void {
 }
 
 function redraw(): void {
-  drawMap(ctx, doc.map, { cell, selected, issues, hover, flash });
+  drawMap(ctx, doc.map, { cell, selected, issues, hover, flash, preview: rectDrag ? { cells: rectCells(rectDrag, rectDrag.outline), color: PREVIEW_COLOR[tool] ?? 'rgba(255,255,255,0.25)' } : null });
 }
 
 function select(sel: Selection | null): void {
@@ -264,7 +278,14 @@ function renderBrushes(): void {
     });
     bar.appendChild(b);
   };
-  if (tool === 'DOOR') {
+  if (SHAPE_TOOLS.includes(tool)) {
+    const shapes: { id: PaintShape; label: string; title: string }[] = [
+      { id: 'FREE', label: '✏️ A mano', title: 'Arrastra para pintar casilla a casilla' },
+      { id: 'RECT', label: '⬛ Rectángulo', title: 'Arrastra de una esquina a la opuesta para rellenar un rectángulo (también con Mayús + arrastrar)' },
+    ];
+    if (tool !== 'ERASE') shapes.push({ id: 'OUTLINE', label: '⬜ Contorno', title: 'Arrastra para pintar solo el borde del rectángulo' });
+    for (const s of shapes) add(s.label, shape === s.id, s.title, () => (shape = s.id));
+  } else if (tool === 'DOOR') {
     add('🚪 Puerta', brushes.DOOR === 'DOOR', 'Puerta de madera', () => (brushes.DOOR = 'DOOR'));
     add('⛓️ Reja', brushes.DOOR === 'PORTCULLIS', 'Reja de hierro (deja ver a través)', () => (brushes.DOOR = 'PORTCULLIS'));
   } else if (tool === 'ENEMY') {
@@ -311,6 +332,29 @@ function use(t: Tool, x: number, y: number, recordUndo: boolean): void {
   }
 }
 
+/** Aplica la herramienta a todas las casillas del rectángulo como un solo paso de deshacer. */
+function applyRect(r: CellRect & { outline: boolean }): void {
+  const before = JSON.stringify(doc.map);
+  const cells = rectCells(r, r.outline);
+  let message: string | undefined;
+  for (const p of cells) {
+    const res = applyTool(doc.map, tool, p.x, p.y, selected, brushes);
+    if (res.message) message ??= res.message;
+  }
+  if (JSON.stringify(doc.map) === before) {
+    if (message) say(message);
+    redraw();
+    return;
+  }
+  undoStack.push(before);
+  if (undoStack.length > 100) undoStack.shift();
+  redoStack.length = 0;
+  const w = Math.abs(r.x1 - r.x0) + 1;
+  const h = Math.abs(r.y1 - r.y0) + 1;
+  say(message ? `${w}×${h} aplicado; alguna casilla se quedó igual: ${message}` : `${w}×${h}: ${cells.length} casillas.`);
+  changed();
+}
+
 let painting = false;
 let paintedThisStroke = new Set<string>();
 canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
@@ -322,7 +366,12 @@ canvas.addEventListener('mousedown', (ev) => {
     return;
   }
   if (ev.button !== 0) return;
-  if (PAINT_TOOLS.includes(tool)) {
+  if (SHAPE_TOOLS.includes(tool) && (shape !== 'FREE' || ev.shiftKey)) {
+    rectDrag = { x0: c.x, y0: c.y, x1: c.x, y1: c.y, outline: shape === 'OUTLINE' && tool !== 'ERASE' && !ev.shiftKey };
+    redraw();
+    return;
+  }
+  if (SHAPE_TOOLS.includes(tool)) {
     painting = true;
     pushUndo();
     paintedThisStroke = new Set([`${c.x},${c.y}`]);
@@ -335,6 +384,14 @@ canvas.addEventListener('mousemove', (ev) => {
   const c = cellAt(ev);
   const moved = c?.x !== hover?.x || c?.y !== hover?.y;
   hover = c;
+  if (rectDrag) {
+    if (c && (c.x !== rectDrag.x1 || c.y !== rectDrag.y1)) {
+      rectDrag.x1 = c.x;
+      rectDrag.y1 = c.y;
+      redraw();
+    }
+    return;
+  }
   if (painting && c && !paintedThisStroke.has(`${c.x},${c.y}`)) {
     paintedThisStroke.add(`${c.x},${c.y}`);
     use(tool, c.x, c.y, false);
@@ -347,6 +404,12 @@ canvas.addEventListener('mouseleave', () => {
   redraw();
 });
 window.addEventListener('mouseup', () => {
+  if (rectDrag) {
+    const r = rectDrag;
+    rectDrag = null;
+    applyRect(r);
+    return;
+  }
   if (!painting) return;
   painting = false;
   // Un trazo que no cambió nada no deja entrada en el historial.
@@ -370,7 +433,12 @@ window.addEventListener('keydown', (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const t = TOOLS.find((x) => x.key === ev.key.toUpperCase());
   if (t) setTool(t.id);
-  if (ev.key === 'Escape') select(null);
+  if (ev.key === 'Escape') {
+    if (rectDrag) {
+      rectDrag = null;
+      redraw();
+    } else select(null);
+  }
   if ((ev.key === 'Delete' || ev.key === 'Backspace') && selected) {
     const sel = selected;
     selected = null;

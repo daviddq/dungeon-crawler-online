@@ -32,6 +32,30 @@ export type Tool =
 
 /** Herramientas que pintan casillas (admiten arrastrar). */
 export const PAINT_TOOLS: readonly Tool[] = ['WALL', 'FLOOR', 'PIT'];
+/** Herramientas que admiten trazo libre y formas (rectángulo, contorno). */
+export const SHAPE_TOOLS: readonly Tool[] = [...PAINT_TOOLS, 'ERASE'];
+
+/** Forma de pintado: a mano alzada, rectángulo relleno o solo su contorno. */
+export type PaintShape = 'FREE' | 'RECT' | 'OUTLINE';
+export interface CellRect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** Casillas de un rectángulo entre dos esquinas (en cualquier orden), relleno o solo el borde. */
+export function rectCells(r: CellRect, outline: boolean): { x: number; y: number }[] {
+  const [xa, xb] = r.x0 <= r.x1 ? [r.x0, r.x1] : [r.x1, r.x0];
+  const [ya, yb] = r.y0 <= r.y1 ? [r.y0, r.y1] : [r.y1, r.y0];
+  const out: { x: number; y: number }[] = [];
+  for (let y = ya; y <= yb; y++) {
+    for (let x = xa; x <= xb; x++) {
+      if (!outline || x === xa || x === xb || y === ya || y === yb) out.push({ x, y });
+    }
+  }
+  return out;
+}
 
 /** Variantes ("pinceles") de las herramientas que colocan cosas de varios tipos. */
 export type DoorBrush = 'DOOR' | 'PORTCULLIS';

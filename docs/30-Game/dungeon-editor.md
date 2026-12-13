@@ -14,7 +14,7 @@ Keys in brackets.
 | Tool | Click on… | Notes |
 |---|---|---|
 | Elegir [V] | any object | Selects it for the inspector. `Supr`/`Backspace` deletes the selection, `Esc` clears it |
-| Muro [M] / Suelo [S] / Foso [F] | any tile | Paint by dragging. Objects that no longer fit are removed or reoriented. The spawn tile cannot be painted over |
+| Muro [M] / Suelo [S] / Foso [F] | any tile | Paint by dragging. The brush bar picks the shape: **A mano** (freehand), **Rectángulo** (filled, from one corner to the opposite one) or **Contorno** (only the border). `Shift` + drag always draws a filled rectangle. Objects that no longer fit are removed or reoriented. The spawn tile cannot be painted over |
 | Entrada [E] | floor | Moves the spawn. Clicking it again turns it |
 | Salida [X] | floor | Moves the exit |
 | Antorcha [A] / Palanca [P] | a wall next to floor | Each click moves it to the next face that looks onto floor, then removes it. A lever is used from the face it is on |
@@ -25,7 +25,7 @@ Keys in brackets.
 | Cofre [C] | floor | Places a chest (it blocks its tile). Clicking it again turns it. Contents in the inspector |
 | Objeto [O] | floor | Places the item chosen in the brush bar (gold, potion, or a key of each colour) |
 | Enlazar [N] | door, then triggers | Each click on a lever or plate cycles its link: **must be active** (yellow dashed line) → **must be inactive** (red line, "NO" badge, stored as `!id`) → removed. Doors with a key lock cannot be linked |
-| Borrar [B] or right-click | any tile | Removes the object, but never the spawn |
+| Borrar [B] or right-click | any tile | Removes the object, but never the spawn. Drag to erase several tiles, or use **Rectángulo** (or `Shift` + drag) to clear an area |
 
 There are also undo and redo (Ctrl+Z / Ctrl+Y, 100 steps), map size between 5 and 40 per side, a name, and JSON import and export.
 
@@ -38,7 +38,7 @@ There are also undo and redo (Ctrl+Z / Ctrl+Y, 100 steps), map size between 5 an
 |---|---|
 | Door | Door or portcullis. Opens with: **a mano** (manual, with "starts open"), **mecanismos** (linked triggers, `Todas`/`Cualquiera` logic, a list of conditions where each one can be switched between active and inactive or removed) or **llave** (key colour) |
 | Lever | Timer: off or 1–120 s (it springs back) |
-| Plate | `HOLD` or `LATCH`. A `HOLD` plate can have a timer that keeps it active after it is released |
+| Plate | `HOLD` or `LATCH`. A `HOLD` plate can have a timer that keeps it active after it is released. **La hunde**: anyone, only players (👤) or only enemies (💀) |
 | Chest | Gold, key (none or a colour), potion |
 | Item | Type, gold amount, key colour |
 | Enemy | Type |
@@ -46,7 +46,8 @@ There are also undo and redo (Ctrl+Z / Ctrl+Y, 100 steps), map size between 5 an
 ## How the canvas shows mechanics
 
 - Doors that start open are drawn dashed; key doors carry a lock in the key's colour; `ANY` doors show a "1+" badge.
-- Timed levers and plates show a "Ns" badge.
+- Timed levers and plates show a "Ns" badge. Plates only for players show 👤 and plates only for enemies show 💀.
+- While dragging a rectangle, the tiles it will cover are previewed. `Esc` cancels it. The whole rectangle is one undo step.
 - Links to a trigger that must be inactive are red with a "NO" badge.
 - Chests, items and enemies use emoji icons; keys are drawn in their colour.
 - The selected object is outlined.
