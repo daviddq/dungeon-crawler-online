@@ -26,4 +26,4 @@ commits: [03b2412, bd65829]
 
 ## Left pending
 
-- Not deployed. It needs server and client together: the production server rejects `kind: "WALL"` when saving.
+- Deployed on 2026-12-13 at `9002baf`, server and client together.

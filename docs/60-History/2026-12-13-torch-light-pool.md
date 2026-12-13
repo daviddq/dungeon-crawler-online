@@ -22,4 +22,4 @@ commits: [bcfad36]
 
 ## Left pending
 
-- Not deployed yet.
+- Deployed on 2026-12-13 at `9002baf`, together with [[2026-12-13-lighting-and-moving-walls]].
