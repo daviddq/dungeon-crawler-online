@@ -73,6 +73,11 @@ const MAX_TORCH_LIGHTS = 8;
 const TORCH_INTENSITY = 9;
 /** Velocidad del fundido al reasignar una luz (1/s). */
 const TORCH_FADE_SPEED = 4;
+/**
+ * Luz del propio jugador. Su alcance (en unidades; una casilla = TILE) acota
+ * lo que se ve sin antorchas a unas 4 casillas; la niebla oscurece el resto.
+ */
+const PLAYER_LIGHT = { intensity: 6.5, range: 8.5, decay: 1.3 };
 
 const worldX = (x: number) => x * TILE;
 const worldZ = (y: number) => y * TILE;
@@ -223,11 +228,11 @@ export class DungeonRenderer {
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
     this.scene.background = new THREE.Color(0x020101);
-    this.scene.fog = new THREE.Fog(0x030201, 2.5, 17);
-    this.scene.add(new THREE.HemisphereLight(0x5a6478, 0x241a12, 0.55));
+    this.scene.fog = new THREE.Fog(0x030201, 3, 15);
+    this.scene.add(new THREE.HemisphereLight(0x5a6478, 0x241a12, 0.8));
 
     // Linterna/aura del propio jugador: evita la oscuridad total en pasillos.
-    this.playerLight = new THREE.PointLight(0xffd2a8, 3.4, 7.5, 1.8);
+    this.playerLight = new THREE.PointLight(0xffd2a8, PLAYER_LIGHT.intensity, PLAYER_LIGHT.range, PLAYER_LIGHT.decay);
     this.playerLight.position.set(0, 0.1, 0.2);
     this.camera.add(this.playerLight);
 
@@ -1093,7 +1098,7 @@ export class DungeonRenderer {
       torch.glow.material.opacity = 0.3 + n * 0.06;
     }
     this.updateTorchLights(dt);
-    this.playerLight.intensity = 3.4 + Math.sin(t * 7) * 0.12;
+    this.playerLight.intensity = PLAYER_LIGHT.intensity * (1 + Math.sin(t * 7) * 0.035);
 
     // Mecanismos
     const k = 1 - Math.exp(-dt * 4);

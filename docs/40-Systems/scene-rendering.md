@@ -62,11 +62,11 @@ Four maps come out of it: **color** (with cavity occlusion), **normal**, **rough
 | Light | Settings |
 |---|---|
 | Torches (7 in the test map) | Pool of at most 8 `PointLight(0xffad6b, 9, 11, 1.7)`, with shadows (1024², bias −0.004) and flicker, assigned to the torches nearest the camera ([[0009-torch-light-pool]]) |
-| Player light (follows the camera) | `PointLight(0xffd2a8, 3.4, 7.5, 1.8)`, no shadows |
-| Ambient fill | `HemisphereLight(0x5a6478, 0x241a12, 0.55)`, cool |
+| Player light (follows the camera) | `PointLight(0xffd2a8, 6.5, 8.5, 1.3)` (`PLAYER_LIGHT`), no shadows. Its range of 8.5 units limits what you see without torches to about 4 tiles |
+| Ambient fill | `HemisphereLight(0x5a6478, 0x241a12, 0.8)`, cool |
 | Exit | `PointLight(0x55ccff, 2.5, 5, 2)` |
 
-- `ACESFilmicToneMapping`, exposure 0.95, fog `Fog(0x030201, 2.5, 17)`, pixel ratio capped at 1.5, `PCFShadowMap` (`PCFSoftShadowMap` is deprecated in this version of Three).
+- `ACESFilmicToneMapping`, exposure 0.95, fog `Fog(0x030201, 3, 15)`, pixel ratio capped at 1.5, `PCFShadowMap` (`PCFSoftShadowMap` is deprecated in this version of Three).
 - **Static shadows:** torches use `shadow.autoUpdate = false`. `markShadowsNear(pos)` only asks for a new shadow map from the torches within range of a door, lever, plate or spike trap **while it moves**.
 - **Torch light pool:** each torch is only a visual. `assignTorchLights()` runs when the camera has moved half a unit; a light whose torch drops out of the nearest 8 fades out, moves, recomputes its shadow map once and fades in. The light count is fixed per map, so reassigning never recompiles shaders. Without the pool, more than about 13 torches overflowed the 16 texture units of the stone shader and the walls disappeared.
 
