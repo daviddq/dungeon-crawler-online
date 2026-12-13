@@ -63,6 +63,16 @@ const CAM_BACK = 0.55;
 const PIT_DEPTH = 5;
 /** Duración de la interpolación de movimiento / giro (ms). */
 export const MOVE_LERP_MS = 150;
+/**
+ * Luces reales de antorcha. Cada una lleva un cubemap de sombras, que ocupa
+ * una unidad de textura en el shader de la piedra (que ya usa 3 de 16); con
+ * muchas antorchas el shader no compilaba y la mazmorra desaparecía. Por eso
+ * hay un número fijo de luces que se asignan a las antorchas más cercanas.
+ */
+const MAX_TORCH_LIGHTS = 8;
+const TORCH_INTENSITY = 9;
+/** Velocidad del fundido al reasignar una luz (1/s). */
+const TORCH_FADE_SPEED = 4;
 
 const worldX = (x: number) => x * TILE;
 const worldZ = (y: number) => y * TILE;
@@ -74,12 +84,20 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
 interface Torch {
-  light: THREE.PointLight;
   worldPos: THREE.Vector3;
   flame: THREE.Sprite;
   glow: THREE.Sprite;
   seed: number;
-  base: number;
+  /** Parpadeo actual, entre -1 y 1. */
+  flicker: number;
+}
+
+/** Luz de antorcha del grupo fijo: sigue a `torch` y se funde hacia `next`. */
+interface TorchLight {
+  light: THREE.PointLight;
+  torch: Torch | null;
+  next: Torch | null;
+  fade: number;
 }
 
 interface Mechanism {
@@ -162,6 +180,8 @@ export class DungeonRenderer {
   private materials: DungeonMaterials;
   private mapGroup = new THREE.Group();
   private torches: Torch[] = [];
+  private torchLights: TorchLight[] = [];
+  private torchLightsAt = new THREE.Vector3(Infinity, 0, 0);
   private doors = new Map<string, Mechanism>();
   private levers = new Map<string, LeverVisual>();
   private plates = new Map<string, PlateVisual>();
@@ -231,6 +251,9 @@ export class DungeonRenderer {
   // ======================================================================
   buildMap(map: DungeonMap): void {
     this.mapGroup.clear();
+    for (const tl of this.torchLights) tl.light.dispose();
+    this.torchLights = [];
+    this.torchLightsAt.set(Infinity, 0, 0);
     this.torches = [];
     this.doors.clear();
     this.levers.clear();
@@ -327,6 +350,70 @@ export class DungeonRenderer {
         if (tile.wall.leverId && tile.wall.leverFace) this.buildLever(tile.x, tile.y, tile.wall.leverFace, tile.wall.leverId);
       }
     }
+    for (let i = 0; i < Math.min(MAX_TORCH_LIGHTS, this.torches.length); i++) {
+      this.torchLights.push({ light: this.torchLight(), torch: null, next: null, fade: 0 });
+    }
+  }
+
+  private torchLight(): THREE.PointLight {
+    const light = new THREE.PointLight(0xffad6b, 0, 11, 1.7);
+    light.castShadow = true;
+    // La geometría es estática: los mapas de sombra solo se recalculan al
+    // mover la luz o cuando se mueve un mecanismo cercano (ver markShadowsNear).
+    light.shadow.autoUpdate = false;
+    light.shadow.needsUpdate = true;
+    light.shadow.mapSize.set(1024, 1024);
+    light.shadow.camera.near = 0.1;
+    light.shadow.camera.far = 12;
+    light.shadow.bias = -0.004;
+    light.shadow.radius = 3;
+    this.mapGroup.add(light);
+    return light;
+  }
+
+  /** Asigna las luces del grupo a las antorchas más cercanas a la cámara. */
+  private assignTorchLights(): void {
+    const cam = this.camera.position;
+    if (this.torchLights.length === 0 || cam.distanceToSquared(this.torchLightsAt) < 0.25) return;
+    this.torchLightsAt.copy(cam);
+    const wanted = new Set(
+      [...this.torches]
+        .sort((a, b) => a.worldPos.distanceToSquared(cam) - b.worldPos.distanceToSquared(cam))
+        .slice(0, this.torchLights.length),
+    );
+    // Las luces que ya están en una antorcha deseada se quedan; el resto se
+    // funden hacia una antorcha deseada que no tenga luz.
+    const free: TorchLight[] = [];
+    for (const tl of this.torchLights) {
+      if (tl.torch && wanted.has(tl.torch)) {
+        wanted.delete(tl.torch);
+        tl.next = tl.torch;
+      } else {
+        free.push(tl);
+      }
+    }
+    const pending = [...wanted];
+    for (const tl of free) tl.next = pending.shift() ?? null;
+  }
+
+  private updateTorchLights(dt: number): void {
+    this.assignTorchLights();
+    for (const tl of this.torchLights) {
+      if (tl.torch !== tl.next) {
+        tl.fade -= dt * TORCH_FADE_SPEED;
+        if (tl.fade <= 0 || !tl.torch) {
+          tl.fade = 0;
+          tl.torch = tl.next;
+          if (tl.torch) {
+            tl.light.position.copy(tl.torch.worldPos);
+            tl.light.shadow.needsUpdate = true;
+          }
+        }
+      } else if (tl.torch) {
+        tl.fade = Math.min(1, tl.fade + dt * TORCH_FADE_SPEED);
+      }
+      tl.light.intensity = tl.torch ? TORCH_INTENSITY * (0.86 + tl.torch.flicker * 0.12) * tl.fade : 0;
+    }
   }
 
   private get wallMaterial(): THREE.MeshStandardMaterial {
@@ -370,22 +457,11 @@ export class DungeonRenderer {
     );
     glow.position.copy(flame.position);
     glow.scale.set(1.2, 1.2, 1);
-    const light = new THREE.PointLight(0xffad6b, 9, 11, 1.7);
-    light.position.set(0, 0.5, 0.55);
-    light.castShadow = true;
-    // La geometría es estática: los mapas de sombra solo se recalculan cuando
-    // se mueve un mecanismo cercano (ver markShadowsNear).
-    light.shadow.autoUpdate = false;
-    light.shadow.needsUpdate = true;
-    light.shadow.mapSize.set(1024, 1024);
-    light.shadow.camera.near = 0.1;
-    light.shadow.camera.far = 12;
-    light.shadow.bias = -0.004;
-    light.shadow.radius = 3;
-    g.add(bracket, stick, flame, glow, light);
+    g.add(bracket, stick, flame, glow);
     g.updateMatrixWorld(true);
-    const worldPos = light.getWorldPosition(new THREE.Vector3());
-    this.torches.push({ light, worldPos, flame, glow, seed: Math.random() * 100, base: light.intensity });
+    // Punto desde el que ilumina la luz que se le asigne (ver assignTorchLights).
+    const worldPos = g.localToWorld(new THREE.Vector3(0, 0.5, 0.55));
+    this.torches.push({ worldPos, flame, glow, seed: Math.random() * 100, flicker: 0 });
   }
 
   private buildLever(x: number, y: number, face: Direction, id: string): void {
@@ -1012,10 +1088,11 @@ export class DungeonRenderer {
     for (const torch of this.torches) {
       const n =
         Math.sin(t * 9.1 + torch.seed) * 0.5 + Math.sin(t * 23.7 + torch.seed * 2.1) * 0.3 + Math.sin(t * 3.3 + torch.seed) * 0.2;
-      torch.light.intensity = torch.base * (0.86 + n * 0.12);
+      torch.flicker = n;
       torch.flame.scale.set(0.2 + n * 0.02, 0.38 + n * 0.05, 1);
       torch.glow.material.opacity = 0.3 + n * 0.06;
     }
+    this.updateTorchLights(dt);
     this.playerLight.intensity = 3.4 + Math.sin(t * 7) * 0.12;
 
     // Mecanismos
@@ -1084,8 +1161,8 @@ export class DungeonRenderer {
 
   /** Pide recalcular las sombras de las antorchas que alcanzan `pos`. */
   private markShadowsNear(pos: THREE.Vector3): void {
-    for (const t of this.torches) {
-      if (t.worldPos.distanceTo(pos) < t.light.distance) t.light.shadow.needsUpdate = true;
+    for (const tl of this.torchLights) {
+      if (tl.torch && tl.torch.worldPos.distanceTo(pos) < tl.light.distance) tl.light.shadow.needsUpdate = true;
     }
   }
 
