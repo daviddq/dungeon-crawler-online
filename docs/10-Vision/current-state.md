@@ -5,9 +5,9 @@ updated: 2026-12-12
 
 # Current state
 
-**Phase 3, the dungeon editor, is live** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, and three new enemies. Deployed on 2026-12-12.
+**Phase 3, the dungeon editor, is live** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, and rectangle painting in the editor. Last deployed on 2026-12-13.
 
-Last deployed commit: `57921e1` (2026-12-12), protocol v3, server and client together.
+Last deployed commit: `967cc27` (2026-12-13), protocol v3, server and client together.
 
 ## What works
 

@@ -35,4 +35,4 @@ Two requests from the user, in Spanish:
 
 ## Left pending
 
-- Not deployed. Until the server is updated, production drops `by` when saving a dungeon, because its normalization does not know the field.
+- Deployed on 2026-12-13 at `967cc27`, server and client together, so production keeps `by` when saving.
