@@ -1,7 +1,7 @@
 // Sistema de eventos de mazmorra: palancas y placas de presión activan
 // disparadores; las puertas enlazadas se abren cuando se cumplen sus
 // condiciones (todas o cualquiera; "!id" = disparador inactivo).
-import type { DungeonMap, Entity, GameEvent } from './types.js';
+import type { DungeonMap, Entity, GameEvent, PlateFilter } from './types.js';
 import { entityAt } from './movement.js';
 import { conditionsMet, getTile } from './map.js';
 
@@ -14,6 +14,13 @@ export function initialTriggers(map: DungeonMap): TriggerState {
   for (const id of map.leverIds) t[id] = false;
   for (const id of map.plateIds) t[id] = false;
   return t;
+}
+
+/** ¿Hay sobre la casilla alguna criatura viva de las que pueden hundir la placa? */
+function pressedBy(entities: readonly Entity[], x: number, y: number, by: PlateFilter): boolean {
+  return entities.some(
+    (e) => e.alive && e.x === x && e.y === y && (by === 'ANY' || (by === 'PLAYERS' ? e.kind === 'PLAYER' : e.kind === 'ENEMY')),
+  );
 }
 
 /** Alterna una palanca. Devuelve el nuevo estado. */
@@ -41,7 +48,7 @@ export function updatePlates(
     for (const tile of row) {
       const plateId = tile.floor?.plateId;
       if (!plateId) continue;
-      const pressed = !!entityAt(entities, tile.x, tile.y);
+      const pressed = pressedBy(entities, tile.x, tile.y, tile.floor?.plateBy ?? 'ANY');
       const was = !!triggers[plateId];
       let next: boolean;
       if (tile.floor?.plateMode === 'LATCH') {

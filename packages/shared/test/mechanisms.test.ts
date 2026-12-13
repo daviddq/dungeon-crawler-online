@@ -286,3 +286,38 @@ test('lint: cerraduras sin llave, puertas mixtas y salida tras una cerradura', (
   walled.items = [];
   assert.ok(lintDungeon(walled).some((i) => i.message.includes('Cerraduras de rubí')));
 });
+
+test('placas: "solo jugadores" ignora a los enemigos y "solo enemigos" a los jugadores', () => {
+  const s = sim(room({
+    plates: [
+      { id: 'pj', x: 3, y: 1, targetId: 'd1', by: 'PLAYERS' },
+      { id: 'pe', x: 3, y: 3, targetId: 'd2', by: 'ENEMIES' },
+    ],
+    doors: [
+      { id: 'd1', x: 6, y: 1, lockedBy: ['pj'] },
+      { id: 'd2', x: 6, y: 3, lockedBy: ['pe'] },
+    ],
+    enemies: [{ id: 'e', type: 'RAT', x: 3, y: 1, facing: 'S' }],
+  }));
+  const p = s.addPlayer('p', 'Ana', 'WARRIOR');
+  const rat = s.entities.find((e) => e.id === 'e')!;
+  s.update(10);
+  assert.equal(s.triggers.pj, false, 'la rata no hunde la placa de jugadores');
+  place(rat, 3, 3, 'N');
+  place(p, 3, 1, 'S');
+  s.update(20);
+  assert.equal(s.triggers.pj, true);
+  assert.equal(s.triggers.pe, true);
+  assert.equal(s.map.doors.get('d2')?.isOpen, true);
+  place(rat, 4, 3, 'N');
+  place(p, 3, 3, 'N');
+  s.update(30);
+  assert.equal(s.triggers.pe, false, 'el jugador no hunde la placa de enemigos');
+  // validación y normalización
+  const data = room({ plates: [{ id: 'x', x: 3, y: 2, targetId: 'd', by: 'NOBODY' as never }] });
+  assert.throws(() => validateDungeonData(data), MapValidationError);
+  const n = normalizeDungeonData(room({ plates: [{ id: 'x', x: 3, y: 2, targetId: 'd', by: 'ENEMIES' }, { id: 'y', x: 4, y: 2, targetId: 'd', by: 'ANY' }] }));
+  assert.equal(n.plates?.[0]?.by, 'ENEMIES');
+  assert.equal(n.plates?.[1]?.by, undefined);
+  assert.ok(lintDungeon(n).some((i) => i.message.includes('solo para enemigos')));
+});

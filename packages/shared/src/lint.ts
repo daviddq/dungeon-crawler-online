@@ -129,6 +129,7 @@ export function lintDungeon(d: DungeonMapData): DungeonIssue[] {
   for (const p of d.plates ?? []) {
     if (timerBad(p.timer)) err(`Temporizador fuera de rango (${MIN_TIMER_S}-${MAX_TIMER_S} s).`, p.x, p.y);
     if (p.timer && p.mode === 'LATCH') warn('Una placa LATCH no usa temporizador.', p.x, p.y);
+    if (p.by === 'ENEMIES' && (d.enemies ?? []).length === 0) warn('Placa solo para enemigos, pero el mapa no tiene ninguno.', p.x, p.y);
   }
 
   // --- Enemigos, cofres y objetos ----------------------------------------------
@@ -249,6 +250,7 @@ export function normalizeDungeonData(d: DungeonMapData): DungeonMapData {
       ...xy(p),
       targetId: String(p.targetId ?? ''),
       mode: p.mode === 'LATCH' ? 'LATCH' : 'HOLD',
+      ...(p.by === 'PLAYERS' || p.by === 'ENEMIES' ? { by: p.by } : {}),
       ...(p.timer && p.mode !== 'LATCH' ? { timer: p.timer } : {}),
     })),
     doors: (d.doors ?? []).map((dd) => {

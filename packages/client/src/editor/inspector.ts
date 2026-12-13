@@ -12,6 +12,7 @@ import {
   parseCondition,
   type DungeonMapData,
   type KeyColor,
+  type PlateFilter,
 } from '@dungeon/shared';
 import { ENEMY_ICONS, startsOpen } from './draw';
 import type { Selection } from './model';
@@ -278,7 +279,34 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
           ),
         );
       }
-      root.append(note('Cualquier criatura la pisa, enemigos incluidos.'));
+      const by = p.by ?? 'ANY';
+      root.append(
+        row(
+          'La hunde',
+          ...choice<PlateFilter>(
+            [
+              { value: 'ANY', label: 'Cualquiera', title: 'Jugadores y enemigos' },
+              { value: 'PLAYERS', label: '👤 Jugadores', title: 'Los enemigos la cruzan sin hundirla' },
+              { value: 'ENEMIES', label: '💀 Enemigos', title: 'Solo la hunde un enemigo: atrae a uno hasta ella' },
+            ],
+            by,
+            (v) =>
+              mutPlate((x) => {
+                if (v === 'ANY') delete x.by;
+                else x.by = v;
+              }),
+          ),
+        ),
+      );
+      root.append(
+        note(
+          by === 'PLAYERS'
+            ? 'Solo la hunden los jugadores: los enemigos pasan por encima sin activarla.'
+            : by === 'ENEMIES'
+              ? 'Solo la hunde un enemigo: los jugadores tienen que atraer a uno hasta ella (o temerlo, si cierra una reja).'
+              : 'Cualquier criatura la hunde, enemigos incluidos.',
+        ),
+      );
       linkedDoors(root, m, p.id, hooks);
       break;
     }

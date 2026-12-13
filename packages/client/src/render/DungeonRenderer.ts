@@ -15,6 +15,7 @@ import {
   type Direction,
   type Item,
   type KeyColor,
+  type PlateFilter,
   type DungeonMap,
   type Entity,
   type GameEvent,
@@ -292,7 +293,7 @@ export class DungeonRenderer {
           );
         }
         if (tile.door) this.buildDoor(map, tile.x, tile.y, tile.door.id, tile.door.kind, tile.door.isOpen, tile.door.key);
-        if (tile.floor?.plateId) this.buildPlate(tile.x, tile.y, tile.floor.plateId);
+        if (tile.floor?.plateId) this.buildPlate(tile.x, tile.y, tile.floor.plateId, tile.floor.plateBy);
         if (tile.floor?.trapType === 'SPIKES') this.buildSpikes(tile.x, tile.y);
         if (tile.floor?.isExit) this.buildExit(tile.x, tile.y);
         const chest = tile.floor?.chestId ? map.chests.get(tile.floor.chestId) : undefined;
@@ -406,12 +407,30 @@ export class DungeonRenderer {
     this.levers.set(id, { pos: g.position.clone(), pivot, angle, target: angle });
   }
 
-  private buildPlate(x: number, y: number, id: string): void {
+  private buildPlate(x: number, y: number, id: string, by?: PlateFilter): void {
     const material = this.materials.plate.clone();
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 1.15), material);
     mesh.position.set(worldX(x), 0.02, worldZ(y));
     mesh.receiveShadow = true;
     mesh.castShadow = true;
+    if (by === 'PLAYERS' || by === 'ENEMIES') {
+      // Marca grabada con un leve brillo: huellas azules (solo jugadores) o zarpazos rojos (solo enemigos).
+      const mark = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.9, 0.9),
+        new THREE.MeshStandardMaterial({
+          map: plateMarkTexture(by),
+          emissiveMap: plateMarkTexture(by),
+          emissive: 0xffffff,
+          emissiveIntensity: 0.55,
+          transparent: true,
+          roughness: 0.9,
+          depthWrite: false,
+        }),
+      );
+      mark.rotation.x = -Math.PI / 2;
+      mark.position.y = 0.041;
+      mesh.add(mark);
+    }
     this.mapGroup.add(mesh);
     this.plates.set(id, { pos: mesh.position.clone(), mesh, material, pressed: 0, target: 0 });
   }
@@ -1174,4 +1193,49 @@ export class DungeonRenderer {
     v.material.opacity = opacity;
     v.group.visible = opacity > 0;
   }
+}
+
+const plateMarks = new Map<PlateFilter, THREE.CanvasTexture>();
+
+/** Textura de la marca de una placa filtrada: dos huellas de pie o tres zarpazos. */
+function plateMarkTexture(by: PlateFilter): THREE.CanvasTexture {
+  const cached = plateMarks.get(by);
+  if (cached) return cached;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.lineCap = 'round';
+  if (by === 'PLAYERS') {
+    ctx.fillStyle = 'rgba(120,190,255,0.9)';
+    for (const [x, y, rot] of [
+      [46, 72, -0.15],
+      [82, 52, 0.15],
+    ] as const) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      // Huella de bota mirando al norte: suela delante, tacón detrás.
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 11, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 8, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else {
+    ctx.strokeStyle = 'rgba(255,90,60,0.9)';
+    ctx.lineWidth = 7;
+    for (const dx of [-24, 0, 24]) {
+      ctx.beginPath();
+      ctx.moveTo(64 + dx - 16, 26);
+      ctx.quadraticCurveTo(64 + dx + 4, 64, 64 + dx + 16, 102);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  plateMarks.set(by, tex);
+  return tex;
 }

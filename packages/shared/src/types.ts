@@ -20,6 +20,9 @@ export type WorldTileType = 'EMPTY' | 'OFFICIAL_DUNGEON' | 'PLAYER_PLOT';
 export type TileType = 'WALL' | 'FLOOR' | 'PIT';
 export type TrapType = 'SPIKES';
 export type PlateMode = 'HOLD' | 'LATCH';
+/** Quién puede hundir una placa: cualquier criatura, solo jugadores o solo enemigos. */
+export type PlateFilter = 'ANY' | 'PLAYERS' | 'ENEMIES';
+export const PLATE_FILTERS: readonly PlateFilter[] = ['ANY', 'PLAYERS', 'ENEMIES'];
 /** Colores de llave: cada llave abre una puerta con cerradura del mismo color. */
 export type KeyColor = 'RED' | 'BLUE' | 'GREEN' | 'GOLD';
 export const KEY_COLORS: readonly KeyColor[] = ['RED', 'BLUE', 'GREEN', 'GOLD'];
@@ -45,6 +48,8 @@ export interface WallProps {
 export interface FloorProps {
   plateId?: string;
   plateMode?: PlateMode;
+  /** Quién hunde la placa (por defecto, cualquiera). */
+  plateBy?: PlateFilter;
   /** Id del objetivo que acciona la placa. */
   targetId?: string;
   trapType?: TrapType;
@@ -122,8 +127,8 @@ export interface DungeonMapData {
   torches?: { x: number; y: number; face: Direction }[];
   /** `timer`: segundos tras los que vuelve sola a su sitio (palanca temporizada). */
   levers?: { id: string; x: number; y: number; face: Direction; targetId: string; timer?: number }[];
-  /** `timer` (solo HOLD): segundos que sigue activa tras soltarla. */
-  plates?: { id: string; x: number; y: number; targetId: string; mode?: PlateMode; timer?: number }[];
+  /** `timer` (solo HOLD): segundos que sigue activa tras soltarla. `by`: quién la hunde (por defecto ANY). */
+  plates?: { id: string; x: number; y: number; targetId: string; mode?: PlateMode; timer?: number; by?: PlateFilter }[];
   /**
    * `isOpen`: estado inicial de una puerta manual (las enlazadas lo calculan).
    * `lockedBy` admite "!id" (disparador inactivo). `key`: cerradura de color.

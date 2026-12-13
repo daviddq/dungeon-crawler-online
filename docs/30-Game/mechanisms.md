@@ -18,7 +18,10 @@ Levers and pressure plates are **triggers** with a boolean state. Doors depend o
 | **`LATCH` plate** | An entity standing on it | Stays active forever |
 
 - A lever only responds **from the right face** (`leverFace`). From another side the log says the lever is on the other side of the wall.
-- **Any living entity presses a plate,** enemies included.
+- **Who presses a plate** is set per plate with `by`:
+  - `ANY` (default): any living creature, enemies included;
+  - `PLAYERS`: only players. Enemies walk over it without pressing it. Marked in game with glowing blue footprints;
+  - `ENEMIES`: only enemies. The players have to lure a monster onto it, or fear it when it shuts a gate. Marked with red claw marks.
 - Timers go from 1 to 120 seconds (`MIN_TIMER_S`, `MAX_TIMER_S`). Pulling a timed lever down by hand cancels its countdown.
 
 ## Doors

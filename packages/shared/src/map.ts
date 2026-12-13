@@ -1,5 +1,5 @@
 import type { Direction, Door, DoorLogic, DungeonMap, DungeonMapData, Tile, TileType } from './types.js';
-import { DIRECTIONS, ENEMY_TYPES, ITEM_TYPES, KEY_COLORS } from './types.js';
+import { DIRECTIONS, ENEMY_TYPES, ITEM_TYPES, KEY_COLORS, PLATE_FILTERS } from './types.js';
 import { opposite, step } from './direction.js';
 
 const CHAR_TO_TILE: Record<string, TileType> = { '#': 'WALL', '.': 'FLOOR', O: 'PIT' };
@@ -77,6 +77,7 @@ export function validateDungeonData(raw: unknown): DungeonMapData {
       if ((key === 'torches' || key === 'levers') && !isDirection(item.face)) fail(`${key}: face inválido`);
       if ((key === 'levers' || key === 'plates') && !timerOk(item.timer)) fail(`${key}: timer inválido (${MIN_TIMER_S}..${MAX_TIMER_S} s)`);
       if (key === 'plates' && item.mode !== undefined && item.mode !== 'HOLD' && item.mode !== 'LATCH') fail('plates: mode inválido');
+      if (key === 'plates' && item.by !== undefined && !oneOf(PLATE_FILTERS, item.by)) fail('plates: by inválido');
       if (key === 'enemies' && (!isDirection(item.facing) || !oneOf(ENEMY_TYPES, item.type))) fail('enemies: tipo u orientación inválidos');
       if (key === 'traps' && item.type !== 'SPIKES') fail('traps: tipo inválido');
       if (key === 'doors') {
@@ -150,6 +151,7 @@ export function parseDungeon(data: DungeonMapData): DungeonMap {
         plateId: p.id,
         targetId: p.targetId,
         plateMode: mode,
+        ...(p.by && p.by !== 'ANY' ? { plateBy: p.by } : {}),
         ...(p.timer && mode === 'HOLD' ? { plateTimer: p.timer } : {}),
       };
       map.plateIds.push(p.id);
