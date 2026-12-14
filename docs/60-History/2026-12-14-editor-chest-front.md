@@ -23,4 +23,4 @@ commits: [058ea7e]
 
 ## Left pending
 
-- Not deployed.
+- Deployed on 2026-12-14: client only (no server change), bundle `editor-fhnFNQTf.js`.
