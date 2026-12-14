@@ -1,0 +1,44 @@
+---
+tags: [history, session]
+date: 2026-12-14
+commits: [066240e]
+---
+
+# 2026-12-14 · Join notifications
+
+## Request
+
+"Quiero que me avises de alguna forma cuando alguien entre a una mazmorra, para poder conectarme y jugar con esa persona." The requirements:
+
+- ask for the channel first;
+- the server sends the notice;
+- no notice when the user joins;
+- group reconnections and quick joins;
+- include the player, the dungeon and a join link;
+- secrets only in the container's environment.
+
+## What was done
+
+- Offered ntfy (recommended), Telegram, Discord webhook, and email or Web Push, with pros and cons. The user chose **Telegram**.
+- `packages/server/src/notify.ts`:
+  - `JoinNotifier` batches joins in a 20 s window and gives each player in a room a 30 min cooldown;
+  - it ignores the accounts in `NOTIFY_IGNORE_ACCOUNTS`, and skips rooms where such an account is already playing or that emptied;
+  - `createTelegramSender` calls `sendMessage` with HTML.
+- `Room` has an `onJoin` hook and `accountNames`. `RoomManager` wires the hook on the crypt and on published rooms (never on validation runs) and exposes `presence(roomId)`.
+- New variables in `env.ts` and `.env.example`. Notifications are off without a token and a chat id.
+- 11 tests in `packages/server/test/notify.test.ts`, including the Telegram request against a fake HTTP server.
+- Checked locally end to end: the real server with in-memory PGlite, a fake Telegram API and WebSocket clients.
+  - A guest who joins, reconnects, and is joined by another guest gives **one** message with both names and the link.
+  - A later reconnection gives nothing.
+  - The ignored account gives nothing, and neither does a guest who joins while that account is inside.
+- Vault: [[join-notifications]], [[server]], [[deployment]] (VM `.env` and the compose lines), [[current-state]], README.
+
+## Decisions
+
+- [[0012-join-notifications-telegram]]: Telegram bot, the owner recognised by account, grouped and filtered on the server.
+
+## Left pending
+
+- Not tested against the real Telegram API: there is no bot yet. The user needs to create one with BotFather and get the chat id (steps in [[join-notifications]]).
+- The `azure` repo's `services/dungeon/docker-compose.yml` must pass the new variables through, and the values must go into `/opt/services/dungeon/.env` on vm-core (see [[deployment]]).
+- Not pushed and not deployed.

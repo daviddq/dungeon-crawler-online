@@ -8,6 +8,7 @@ Work sessions with Claude Code, newest first. Each note records what was asked, 
 
 | Date | Session | Result | Commits |
 |---|---|---|---|
+| 2026-12-14 | [[2026-12-14-join-notifications]] | Telegram notice when someone joins a room, batched, owner ignored (not deployed) | `066240e` |
 | 2026-12-14 | [[2026-12-14-procedural-audio]] | First sound: synthesised effects and ambience, M to mute (not deployed) | `a95086b` |
 | 2026-12-13 | [[2026-12-13-lighting-and-moving-walls]] | Brighter surroundings up to about 4 tiles; moving walls that slide back and sink; deployed | `03b2412`, `bd65829` |
 | 2026-12-13 | [[2026-12-13-torch-light-pool]] | Fix: walls disappeared with many torches; pool of 8 torch lights; deployed | `bcfad36` |
