@@ -1,7 +1,7 @@
 ---
 tags: [history, session]
 date: 2026-12-14
-commits:
+commits: [058ea7e]
 ---
 
 # 2026-12-14 · Editor: chest front under the cursor
