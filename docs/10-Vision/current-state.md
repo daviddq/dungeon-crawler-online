@@ -33,7 +33,7 @@ Last deployed commit: `9002baf` (2026-12-13), protocol v3, server and client tog
 - **Progression:** phase 5. The `characters` table exists but nothing uses it.
 - **Sessions in rooms:** after a reconnection the server treats the player as a new one.
 - **Account management:** there is no password change, password reset or account deletion. A forgotten password has to be reset by hand in the database.
-- **Client-side prediction and audio.**
+- **Client-side prediction.** Audio exists since 2026-12-14 ([[audio]]), but without occlusion or a volume slider.
 
 ## Known limitations
 

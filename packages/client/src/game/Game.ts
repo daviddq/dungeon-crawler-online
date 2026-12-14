@@ -24,6 +24,7 @@ import { DungeonRenderer } from '../render/DungeonRenderer';
 import type { DungeonMaterials } from '../render/textures';
 import { Hud, type PartyMember } from '../hud/Hud';
 import { Minimap } from '../hud/Minimap';
+import { Sfx } from '../audio/Sfx';
 import { Input } from './Input';
 import { MockParty } from './MockParty';
 import { controlsSummary, saveKeyScheme, type KeyScheme } from './controls';
@@ -45,6 +46,9 @@ export class Game {
   private reconnectNoticeShown = false;
   private room: RoomInfo | null = null;
   private running = false;
+  private readonly sfx = new Sfx();
+  /** Última casilla conocida de cada entidad, para las pisadas de los demás. */
+  private lastCells = new Map<string, string>();
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -65,6 +69,7 @@ export class Game {
       {
         isTyping: () => this.hud.isTyping(),
         focusChat: () => this.hud.focusChat(),
+        toggleSound: () => this.hud.addLog(this.sfx.toggleMute() ? 'Sonido desactivado (M).' : 'Sonido activado (M).', 'system'),
         sendMovement: (cmd) => this.sendMovement(cmd),
         sendAction: (cmd) => this.sendAction(cmd),
       },
@@ -108,6 +113,8 @@ export class Game {
     this.renderer.setLocalPlayer(playerId);
     this.renderer.buildMap(this.map);
     this.minimap.setMap(this.map);
+    this.sfx.setMap(this.map);
+    this.lastCells.clear();
     this.hud.show(this.connection.mode, this.map.name, this.join.characterClass, this.keyScheme);
     if (reconnecting) {
       this.hud.addLog('Reconectado al servidor.', 'success');
@@ -117,7 +124,7 @@ export class Game {
       if (room.validationRun) {
         this.hud.addLog('Modo validación: llega a la salida para publicar tu mazmorra.', 'warn');
       }
-      this.hud.addLog(`${controlsSummary(this.keyScheme)} · F interactuar · 1-4 habilidades.`, 'system');
+      this.hud.addLog(`${controlsSummary(this.keyScheme)} · F interactuar · 1-4 habilidades · M sonido.`, 'system');
     }
     this.onState(snapshot);
     const me = this.entityIndex.get(playerId);
@@ -144,6 +151,8 @@ export class Game {
     const now = performance.now();
     this.renderer.syncSnapshot(snapshot, now);
     const me = this.me();
+    if (me) this.sfx.setListener(me.x, me.y, me.facing);
+    this.stepSounds(snapshot);
     if (me) {
       const pose = `${me.x},${me.y},${me.facing},${me.alive}`;
       if (pose !== this.lastPose) {
@@ -163,6 +172,98 @@ export class Game {
               : 'Has superado la cripta de pruebas.') + gold,
         );
       }
+    }
+  }
+
+  /** Pisadas: las propias sin posición; las de los demás, por cercanía. */
+  private stepSounds(snapshot: GameSnapshot): void {
+    const seen = new Set<string>();
+    for (const e of snapshot.entities) {
+      seen.add(e.id);
+      const cell = `${e.x},${e.y}`;
+      const prev = this.lastCells.get(e.id);
+      this.lastCells.set(e.id, cell);
+      if (prev === undefined || prev === cell || !e.alive) continue;
+      // Más de una casilla de golpe es un teletransporte (reaparición), no un paso.
+      const [px, py] = prev.split(',').map(Number) as [number, number];
+      if (Math.abs(px - e.x) + Math.abs(py - e.y) !== 1) continue;
+      if (e.id === this.myId) this.sfx.step();
+      else if (e.kind === 'ENEMY' && e.enemyType) this.sfx.enemyStep(e.enemyType, e);
+      else this.sfx.step(e, 0.8);
+    }
+    for (const id of [...this.lastCells.keys()]) if (!seen.has(id)) this.lastCells.delete(id);
+  }
+
+  /** Sonido de cada evento, situado donde ocurre. */
+  private eventSound(ev: GameEvent): void {
+    const myId = this.myId;
+    const at = (id: string | undefined) => (id ? this.entityIndex.get(id) : undefined);
+    switch (ev.type) {
+      case 'DAMAGE': {
+        const pos = at(ev.targetId);
+        if (ev.cause === 'TRAP') this.sfx.spikes(pos);
+        if (ev.blocked) this.sfx.clang(pos);
+        else if (ev.cause === 'SPELL') this.sfx.zap(pos);
+        else this.sfx.hit(pos);
+        break;
+      }
+      case 'HEAL':
+        this.sfx.heal(ev.targetId === myId ? undefined : at(ev.targetId));
+        break;
+      case 'SKILL_USED': {
+        const pos = ev.sourceId === myId ? undefined : at(ev.sourceId);
+        if (ev.skill === 'STRIKE') this.sfx.swing(pos);
+        else if (ev.skill === 'BLOCK') this.sfx.shield(pos);
+        else if (ev.skill === 'BOLT') this.sfx.cast(pos);
+        break;
+      }
+      case 'WINDUP':
+        this.sfx.windup(at(ev.sourceId)?.enemyType, at(ev.sourceId) ?? ev);
+        break;
+      case 'MISS':
+        if (ev.sourceId !== myId) this.sfx.swing(at(ev.sourceId));
+        break;
+      case 'PROJECTILE':
+        this.sfx.darkBolt({ x: ev.fromX, y: ev.fromY });
+        break;
+      case 'LOOT': {
+        const pos = ev.playerId === myId ? undefined : (this.sfx.posOf(ev.sourceId) ?? at(ev.playerId));
+        if (this.map?.chests.has(ev.sourceId)) this.sfx.chest(this.sfx.posOf(ev.sourceId));
+        if (ev.gold > 0) this.sfx.coins(pos);
+        if (ev.key) this.sfx.keyPickup(pos);
+        if (ev.potion) this.sfx.bottle(pos);
+        break;
+      }
+      case 'UNLOCK':
+        this.sfx.unlock(this.sfx.posOf(ev.doorId));
+        break;
+      case 'DEATH': {
+        const e = at(ev.entityId);
+        this.sfx.death(e?.kind === 'PLAYER', ev.entityId === myId ? undefined : e);
+        break;
+      }
+      case 'RESPAWN':
+        if (ev.entityId === myId) this.sfx.respawn();
+        break;
+      case 'TRIGGER': {
+        const pos = this.sfx.posOf(ev.id);
+        if (this.map?.leverIds.includes(ev.id)) this.sfx.lever(pos);
+        else this.sfx.plate(pos);
+        break;
+      }
+      case 'DOOR': {
+        const door = this.map?.doors.get(ev.id);
+        if (door) this.sfx.door(door.kind, ev.isOpen, door);
+        break;
+      }
+      case 'BUMP':
+        if (ev.entityId === myId && ev.reason !== 'COOLDOWN' && ev.reason !== 'DEAD') this.sfx.bump();
+        break;
+      case 'CLEARED':
+        if (ev.playerId === myId) this.sfx.victory();
+        break;
+      default:
+        break;
     }
   }
 
@@ -210,6 +311,7 @@ export class Game {
     const myId = this.myId;
     const now = performance.now();
     this.renderer.handleEvent(ev, now, this.entityIndex);
+    this.eventSound(ev);
     switch (ev.type) {
       case 'LOG':
         if (!ev.onlyFor || ev.onlyFor === myId) this.hud.addLog(ev.text, ev.tone);
@@ -347,6 +449,7 @@ export class Game {
     const dt = Math.min(0.1, (t - this.lastFrame) / 1000);
     this.lastFrame = t;
     this.input.update(t);
+    this.sfx.update(t);
     const me = this.me();
     const snapshot = this.snapshot;
     if (me && snapshot && this.map && this.myId) {

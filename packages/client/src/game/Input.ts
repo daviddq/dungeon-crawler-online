@@ -23,6 +23,8 @@ const MAX_QUEUE = 3;
 export interface InputCallbacks {
   isTyping(): boolean;
   focusChat(): void;
+  /** M: activa o silencia el sonido. */
+  toggleSound(): void;
   sendMovement(cmd: PlayerCommand): void;
   sendAction(cmd: PlayerCommand): void;
 }
@@ -78,6 +80,10 @@ export class Input {
     if (e.repeat) return;
     if (e.code === 'KeyF') {
       this.cb.sendAction({ type: 'INTERACT' });
+      return;
+    }
+    if (e.code === 'KeyM') {
+      this.cb.toggleSound();
       return;
     }
     const skill = SKILL_KEYS[e.code];

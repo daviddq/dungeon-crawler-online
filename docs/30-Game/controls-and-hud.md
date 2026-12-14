@@ -13,6 +13,7 @@ code: packages/client/src/game/controls.ts, Input.ts, hud/Hud.ts, hud/Minimap.ts
 | `A` / `←`, `D` / `→` | Turn 90° (default scheme) |
 | `Q`, `E` | Strafe (default scheme) |
 | `F` or click on the scene | Interact with levers, manual doors, key doors and chests |
+| `M` | Mute or unmute the sound ([[audio]]) |
 | `1` or `Space`, `2`, `3`, `4` | Strike, Block, Spell or shot, Potion |
 | `Enter` | Chat |
 
