@@ -1,13 +1,13 @@
 ---
 tags: [status]
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 # Current state
 
-**Phase 3, the dungeon editor, is live** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, rectangle painting in the editor, moving walls, brighter surroundings and a pool of torch lights. Last deployed on 2026-12-13.
+**Phase 3, the dungeon editor, is live** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, rectangle painting in the editor, moving walls, brighter surroundings, a pool of torch lights, synthesised sound and Telegram join notifications. Last deployed on 2026-12-14.
 
-Last deployed commit: `9002baf` (2026-12-13), protocol v3, server and client together.
+Last deployed commit: `f972deb` (2026-12-14), protocol v3, server and client together.
 
 ## What works
 
@@ -25,7 +25,7 @@ Last deployed commit: `9002baf` (2026-12-13), protocol v3, server and client tog
 | HUD | Minimap with fog, party panel, d-pad with key labels, 4 skills with cooldowns, log and chat, mechanisms panel | [[controls-and-hud]] |
 | Network | Protocol v3, automatic reconnection | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
-| Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Not configured in production yet | [[join-notifications]] |
+| Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Live in production with `@the_dungeon_crawler_bot` | [[join-notifications]] |
 | Tests | 26 shared tests (simulation, mechanisms and lint) and 15 server tests (API, permissions, validation, rooms, join notifications) | [[local-development]] |
 
 ## Not built yet

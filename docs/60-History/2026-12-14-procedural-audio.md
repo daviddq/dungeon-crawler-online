@@ -25,4 +25,4 @@ commits: [a95086b]
 
 - Listening and tuning the sounds.
 - No occlusion by walls and no volume slider.
-- Not deployed yet.
+- Deployed on 2026-12-14 at `f972deb`, together with join notifications.

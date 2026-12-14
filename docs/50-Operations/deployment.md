@@ -41,7 +41,7 @@ NOTIFY_IGNORE_ACCOUNTS=<your username in the game>
       CLIENT_URL: "https://dungeons.${DOMAIN}"
 ```
 
-As of 2026-12-14, this compose change has **not** been made yet.
+Done on 2026-12-14 (`azure` commit `58bb25e`); the three values are in the VM `.env`, with a copy of the previous file in `.env.bak-20261214`.
 
 **3. Check.** After `docker compose up -d --build`, `docker logs dungeon` shows `[notify] Avisos de entrada por Telegram activos (ignorando: …)`. Join as a guest from another browser, and the message should arrive about 20 s later.
 

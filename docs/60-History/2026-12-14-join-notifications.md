@@ -32,14 +32,16 @@ commits: [066240e]
   - A later reconnection gives nothing.
   - The ignored account gives nothing, and neither does a guest who joins while that account is inside.
 - Vault: [[join-notifications]], [[server]], [[deployment]] (VM `.env` and the compose lines), [[current-state]], README.
+- The user created the bot `@the_dungeon_crawler_bot`. Its token and the user's private chat id went into the local `.env` only. A local server with the real Bot API sent a guest join, and the user received it.
 
 ## Decisions
 
 - [[0012-join-notifications-telegram]]: Telegram bot, the owner recognised by account, grouped and filtered on the server.
 
-- The user created the bot `@the_dungeon_crawler_bot`. Its token and the user's private chat id went into the local `.env` only. A local server with the real Bot API sent a guest join without errors.
-
 ## Left pending
 
-- The `azure` repo's `services/dungeon/docker-compose.yml` must pass the new variables through, and the values must go into `/opt/services/dungeon/.env` on vm-core (see [[deployment]]).
-- Not pushed and not deployed.
+- Nothing. Deployed on 2026-12-14 at `f972deb`, server and client together, with the sound and moving-wall commits:
+  - the `azure` compose passes the variables through (`58bb25e`);
+  - the values are in `/opt/services/dungeon/.env`;
+  - the log shows `[notify] … activos (ignorando: daviddq)`;
+  - the first real join after the restart sent its notice without errors.
