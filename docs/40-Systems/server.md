@@ -34,7 +34,7 @@ Node 24 with `ws`, with no framework. A single process serves the game's **WebSo
 - There are at most 50 rooms (`MAX_ROOMS`).
 - **Published rooms** record `clear` and `death` stats.
 - **Validation rooms:** when the author reaches the exit, the server runs `markValidated(id, revision)` and announces the result in the log. It only succeeds if the map has not changed since the room was opened. Validation runs do not count stats.
-- `JOIN` with a valid token uses the account's username as the player name.
+- `JOIN` uses the name the player typed as the character name, with or without a session. A valid token only identifies the account: validation runs, `RoomInfo.account`, stats and the ignored accounts of [[join-notifications]] depend on it, never on the character name.
 - Joining the test crypt or a published room can send the owner a Telegram notice; validation runs never do (see [[join-notifications]]).
 
 ## HTTP API

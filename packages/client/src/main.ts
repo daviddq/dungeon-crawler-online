@@ -57,7 +57,23 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const nameInput = $<HTMLInputElement>('player-name');
 const serverInput = $<HTMLInputElement>('server-url');
 const status = $('start-status');
-nameInput.value = params.get('name') ?? NAMES[Math.floor(Math.random() * NAMES.length)] ?? 'Aventurero';
+// El nombre del personaje es independiente de la cuenta: se recuerda el último usado.
+const NAME_KEY = 'dungeon.playerName';
+function loadPlayerName(): string | null {
+  try {
+    return localStorage.getItem(NAME_KEY);
+  } catch {
+    return null;
+  }
+}
+function savePlayerName(name: string): void {
+  try {
+    localStorage.setItem(NAME_KEY, name);
+  } catch {
+    /* sin almacenamiento: solo esta sesión */
+  }
+}
+nameInput.value = params.get('name') ?? loadPlayerName() ?? NAMES[Math.floor(Math.random() * NAMES.length)] ?? 'Aventurero';
 serverInput.value = defaultServerUrl(params);
 
 // --- Cuenta y mazmorra (solo online) ------------------------------------------
@@ -75,13 +91,6 @@ function loadEditorTestMap(): DungeonMapData | null {
   }
 }
 const editorTestMap = params.has('testmap') ? loadEditorTestMap() : null;
-
-function syncAccountName(): void {
-  const session = loadSession();
-  if (session) nameInput.value = session.username;
-  nameInput.disabled = mode === 'online' && !!session;
-  nameInput.title = nameInput.disabled ? 'Con sesión iniciada juegas con tu nombre de usuario.' : '';
-}
 
 function renderDungeonInfo(): void {
   const d = dungeonList.find((x) => x.id === selectedDungeon);
@@ -144,10 +153,7 @@ dungeonSelect.addEventListener('change', () => {
   renderDungeonInfo();
 });
 serverInput.addEventListener('change', () => void refreshDungeons());
-window.addEventListener('dungeon:session', () => {
-  syncAccountName();
-  void refreshDungeons();
-});
+window.addEventListener('dungeon:session', () => void refreshDungeons());
 mountAccountWidget($('account-box'), api);
 $<HTMLAnchorElement>('editor-link').addEventListener('click', (ev) => {
   ev.preventDefault();
@@ -190,7 +196,6 @@ function renderPickers(): void {
   }
   serverInput.classList.toggle('hidden', mode !== 'online');
   $('online-section').classList.toggle('hidden', mode !== 'online');
-  syncAccountName();
 
   const schemePicker = $('scheme-picker');
   schemePicker.innerHTML = '';
@@ -235,6 +240,7 @@ function renderPickers(): void {
 
 async function start(): Promise<void> {
   const join = { name: nameInput.value.trim() || 'Aventurero', characterClass: selectedClass };
+  if (nameInput.value.trim()) savePlayerName(join.name);
   const session = loadSession();
   const connection: GameConnection =
     mode === 'online'

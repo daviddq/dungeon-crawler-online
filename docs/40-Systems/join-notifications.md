@@ -61,6 +61,7 @@ With only one of the token and the chat id set, the server warns at startup and 
 ## Known limitations
 
 - **Ignoring works by account only.** A guest can type any name, so a guest called like the owner still notifies. The owner must play signed in to stay silent.
+- The message shows the character name, which signed-in players also choose freely. Ignoring and cooldowns use the account, so the owner can rename the character without breaking them.
 - The occupancy in the message is read when the window closes, not live.
 - Validation runs never notify: they are private to the author.
 - Batches and cooldowns live in memory, so a server restart forgets them.

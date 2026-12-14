@@ -99,7 +99,8 @@ async function main(): Promise<void> {
           if (target.isFull()) return fail(target.info.validationRun ? 'Ya estás validando esta mazmorra en otra pestaña.' : 'La mazmorra está llena (máx. 4 jugadores).');
           clearTimeout(joinTimer);
           room = target;
-          room.join(ws, account?.username ?? msg.name, msg.characterClass, account);
+          // El nombre del personaje es el que elige el jugador; la cuenta solo lo identifica.
+          room.join(ws, msg.name, msg.characterClass, account);
         })()
           .catch((err) => {
             console.error('[ws] error en JOIN:', err);

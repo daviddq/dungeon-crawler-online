@@ -6,6 +6,7 @@ import type { WebSocket } from 'ws';
 import { buildJoinUrl, createTelegramSender, JoinNotifier, type JoinNotice, type RoomPresence } from '../src/notify.ts';
 import { RoomManager } from '../src/RoomManager.ts';
 import type { Repository } from '../src/db/repository.ts';
+import type { ServerMessage } from '@dungeon/shared';
 
 /** Notificador con reloj y temporizador manuales. */
 function setup(presence: Record<string, RoomPresence | null> = {}, ignore: string[] = ['David']) {
@@ -134,13 +135,19 @@ test('RoomManager avisa al entrar en la cripta y nunca en validaciones', async (
     }),
   } as unknown as Repository;
   const rooms = new RoomManager(repo, 4, { onPlayerJoined: (n) => notices.push(n) });
-  const ws = { readyState: 1, OPEN: 1, send() {} } as unknown as WebSocket;
+  const sent: string[] = [];
+  const ws = { readyState: 1, OPEN: 1, send: (data: string) => void sent.push(data) } as unknown as WebSocket;
 
   const main = await rooms.open(undefined, null);
   assert.ok(!('error' in main));
-  main.join(ws, 'Bram', 'WARRIOR', { id: 'u2', username: 'Bram' });
-  assert.deepEqual(notices, [{ roomId: 'main', dungeonId: null, dungeonTitle: 'Cripta de Pruebas', playerName: 'Bram', accountName: 'Bram' }]);
+  // El personaje se llama distinto de la cuenta: el aviso lleva los dos y la presencia, la cuenta.
+  main.join(ws, 'Grimbold', 'WARRIOR', { id: 'u2', username: 'Bram' });
+  assert.deepEqual(notices, [{ roomId: 'main', dungeonId: null, dungeonTitle: 'Cripta de Pruebas', playerName: 'Grimbold', accountName: 'Bram' }]);
   assert.deepEqual(rooms.presence('main'), { players: 1, maxPlayers: 4, accounts: ['Bram'] });
+  const welcome = JSON.parse(sent[0] ?? '{}') as ServerMessage;
+  assert.ok(welcome.type === 'WELCOME');
+  assert.equal(welcome.room.account, 'Bram');
+  assert.equal(welcome.snapshot.entities.find((e) => e.id === welcome.playerId)?.name, 'Grimbold');
   main.leave(ws);
 
   const draft = await rooms.open('00000000-0000-0000-0000-000000000001', { id: 'u1', username: 'Ana' });
