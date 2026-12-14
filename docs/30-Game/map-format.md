@@ -18,7 +18,7 @@ The same JSON serves the test map (`shared/src/maps/test-dungeon.json`) and the 
   "levers":  [{ "id": "lever1", "x": 0, "y": 2, "face": "E", "targetId": "door1", "timer": 8 }], // timer optional (s)
   "plates":  [{ "id": "plate1", "x": 1, "y": 10, "targetId": "gate1", "mode": "LATCH", "by": "PLAYERS" }], // HOLD by default; timer only for HOLD; by: ANY (default) | PLAYERS | ENEMIES
   "doors":   [
-    { "id": "door1", "x": 3, "y": 3, "kind": "DOOR", "lockedBy": ["lever1", "!plate1"], "logic": "ALL" }, // kind: DOOR | PORTCULLIS | WALL (moving wall, needs lockedBy)
+    { "id": "door1", "x": 3, "y": 3, "kind": "DOOR", "lockedBy": ["lever1", "!plate1"], "logic": "ALL" }, // kind: DOOR | PORTCULLIS | WALL (moving wall, needs lockedBy; "slide": N|E|S|W, where it slides back)
     { "id": "door2", "x": 5, "y": 3, "key": "RED" },          // locked: RED | BLUE | GREEN | GOLD
     { "id": "door3", "x": 7, "y": 3, "isOpen": true }         // manual, starts open
   ],

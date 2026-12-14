@@ -27,3 +27,10 @@ commits: [03b2412, bd65829]
 ## Left pending
 
 - Deployed on 2026-12-13 at `9002baf`, server and client together.
+
+## Follow-up on 2026-12-14
+
+- "la dirección en la que se desplaza el muro móvil depende de la orientación del jugador al pisar la placa. Esto es incorrecto": moving walls now have a `slide` direction in the map, chosen in the inspector ("Retrocede hacia") and shown as an arrow on the canvas, with a default pointing into the rock.
+- "el jugador puede penetrar en la zona ocupada por el muro mientras éste se está moviendo": the tile now stays blocked for `MOVING_WALL_MS` while the wall moves.
+- Checked in the browser: the wall slides east as set in the map; walking into it during the movement says "El paso está cerrado."; after it sinks the tile can be entered. Shared tests: 26.
+- Not deployed yet; server and client must go together, because old servers drop `slide` when saving.

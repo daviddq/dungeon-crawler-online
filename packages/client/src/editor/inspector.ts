@@ -2,6 +2,7 @@
 // placas, cofres, objetos y enemigos). Cada cambio pasa por `edit`, que guarda
 // el paso de deshacer y vuelve a dibujar.
 import {
+  defaultWallSlide,
   ENEMIES,
   ENEMY_TYPES,
   ITEM_LABELS,
@@ -10,6 +11,7 @@ import {
   MAX_GOLD,
   MAX_TIMER_S,
   parseCondition,
+  type Direction,
   type DoorKind,
   type DungeonMapData,
   type KeyColor,
@@ -138,13 +140,31 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
                 if (v === 'WALL') {
                   delete x.key;
                   delete x.isOpen;
+                  x.slide ??= defaultWallSlide(m, x.x, x.y);
+                } else {
+                  delete x.slide;
                 }
               }),
           ),
         ),
       );
       if (isWall) {
-        root.append(note('Muro móvil: en el juego parece un muro más (también en el minimapa). Cuando se cumplen sus condiciones retrocede y se hunde en el suelo, abriendo el paso.'));
+        root.append(
+          row(
+            'Retrocede hacia',
+            ...choice<Direction>(
+              [
+                { value: 'N', label: '↑ N' },
+                { value: 'E', label: '→ E' },
+                { value: 'S', label: '↓ S' },
+                { value: 'W', label: '← O' },
+              ],
+              d.slide ?? defaultWallSlide(m, d.x, d.y),
+              (v) => mutDoor((x) => (x.slide = v)),
+            ),
+          ),
+        );
+        root.append(note('Muro móvil: en el juego parece un muro más (también en el minimapa). Cuando se cumplen sus condiciones retrocede en esa dirección y se hunde en el suelo; nadie puede pasar hasta que termina.'));
       }
       if (!isWall) root.append(
         row(

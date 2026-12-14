@@ -2,6 +2,7 @@
 // Sin DOM: la interfaz vive en main.ts y el dibujo en draw.ts.
 import {
   DIRECTIONS,
+  defaultWallSlide,
   ENEMY_TYPES,
   KEY_COLORS,
   parseCondition,
@@ -398,7 +399,7 @@ export function applyTool(
       if (bad) return { changed: false, message: `${bad} Mejor en un hueco entre muros.` };
       if (l.enemies.some(at(x, y))) return { changed: false, message: 'Ahí hay un enemigo.' };
       const id = nextId(m, brushes.DOOR === 'PORTCULLIS' ? 'gate' : brushes.DOOR === 'WALL' ? 'wall' : 'door');
-      l.doors.push({ id, x, y, kind: brushes.DOOR });
+      l.doors.push({ id, x, y, kind: brushes.DOOR, ...(brushes.DOOR === 'WALL' ? { slide: defaultWallSlide(m, x, y) } : {}) });
       return { changed: true, select: { kind: 'door', id } };
     }
     case 'SPIKES': {

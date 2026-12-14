@@ -35,6 +35,7 @@ import {
   expireLevers,
   initialTriggers,
   recomputeDoors,
+  settleMovingWalls,
   toggleLever,
   toggleManualDoor,
   updatePlates,
@@ -271,7 +272,7 @@ export class DungeonSimulation implements AIContext {
 
   private processTriggers(): void {
     for (const e of updatePlates(this.map, this.triggers, this.entities, this.timers, this.now)) this.emit(e);
-    for (const e of recomputeDoors(this.map, this.triggers, this.entities)) this.emit(e);
+    for (const e of recomputeDoors(this.map, this.triggers, this.entities, this.now)) this.emit(e);
   }
 
   /** Recoge un objeto suelto al pisarlo. */
@@ -518,6 +519,7 @@ export class DungeonSimulation implements AIContext {
   update(now: number): void {
     this.now = Math.max(this.now, now);
     this.tick++;
+    settleMovingWalls(this.map, this.now);
 
     for (const e of this.entityMap.values()) {
       if (e.kind === 'PLAYER' && !e.alive && e.respawnAt !== undefined && this.now >= e.respawnAt) {

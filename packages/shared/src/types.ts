@@ -37,6 +37,8 @@ export type DoorLogic = 'ALL' | 'ANY';
  */
 export type DoorKind = 'DOOR' | 'PORTCULLIS' | 'WALL';
 export const DOOR_KINDS: readonly DoorKind[] = ['DOOR', 'PORTCULLIS', 'WALL'];
+/** Lo que tarda un muro móvil en retroceder y hundirse; mientras, sigue bloqueando el paso. */
+export const MOVING_WALL_MS = 2600;
 
 export interface WallProps {
   hasTorch?: boolean;
@@ -108,6 +110,10 @@ export interface Door {
   /** La cerradura ya se abrió con su llave: desde entonces es manual. */
   unlocked?: boolean;
   kind: DoorKind;
+  /** Muro móvil: dirección hacia la que retrocede al abrirse. */
+  slide?: Direction;
+  /** Muro móvil abriéndose: hasta este instante (ms) sigue bloqueando el paso y la vista. */
+  movingUntil?: number;
 }
 
 export interface Tile {
@@ -148,6 +154,8 @@ export interface DungeonMapData {
     lockedBy?: string[];
     logic?: DoorLogic;
     key?: KeyColor;
+    /** Solo muros móviles: hacia dónde retroceden. Por defecto, lejos de su primer vecino abierto. */
+    slide?: Direction;
   }[];
   traps?: { x: number; y: number; type: TrapType }[];
   exit?: { x: number; y: number };

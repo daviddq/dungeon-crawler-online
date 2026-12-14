@@ -36,7 +36,7 @@ There are also undo and redo (Ctrl+Z / Ctrl+Y, 100 steps), map size between 5 an
 
 | Object | Fields |
 |---|---|
-| Door | Door, portcullis or **muro móvil** (🧱 brush; a moving wall that only triggers move it, so its inspector shows only the conditions). Opens with: **a mano** (manual, with "starts open"), **mecanismos** (linked triggers, `Todas`/`Cualquiera` logic, a list of conditions where each one can be switched between active and inactive or removed) or **llave** (key colour) |
+| Door | Door, portcullis or **muro móvil** (🧱 brush; a moving wall that only triggers move it, so its inspector shows only the direction it slides back in and the conditions; the canvas shows that direction as an arrow). Opens with: **a mano** (manual, with "starts open"), **mecanismos** (linked triggers, `Todas`/`Cualquiera` logic, a list of conditions where each one can be switched between active and inactive or removed) or **llave** (key colour) |
 | Lever | Timer: off or 1–120 s (it springs back) |
 | Plate | `HOLD` or `LATCH`. A `HOLD` plate can have a timer that keeps it active after it is released. **La hunde**: anyone, only players (👤) or only enemies (💀) |
 | Chest | Gold, key (none or a colour), potion |

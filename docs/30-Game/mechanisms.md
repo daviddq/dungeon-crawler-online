@@ -48,7 +48,7 @@ There are three kinds:
 
 - `DOOR`: a wooden leaf. Blocks sight while closed.
 - `PORTCULLIS`: iron bars. You can see and shoot through it while closed.
-- `WALL`: a **moving wall** ([[0010-moving-walls]]). It looks exactly like a wall, in 3D and in the minimap, and blocks sight. Only its triggers move it: `F` on it says "Solo es piedra... ¿o no?", and it cannot have a key. When its conditions hold it slides back away from whoever is looking and sinks into the floor (2.6 s), revealing what was behind it; when they stop holding it rises and slides forward again. With `!plate` it starts open and rises when someone steps on the plate. It is left out of the HUD door count, so it stays a secret.
+- `WALL`: a **moving wall** ([[0010-moving-walls]]). It looks exactly like a wall, in 3D and in the minimap, and blocks sight. Only its triggers move it: `F` on it says "Solo es piedra... ¿o no?", and it cannot have a key. When its conditions hold it slides back in its own direction (`slide`, set in the editor) and sinks into the floor, revealing what was behind it. It keeps blocking movement and sight until it has finished moving (`MOVING_WALL_MS`, 2.6 s); when they stop holding it rises and slides forward again. With `!plate` it starts open and rises when someone steps on the plate. It is left out of the HUD door count, so it stays a secret.
 
 Apart from that, kinds differ only in 3D model and log messages. The `targetId` field on levers and plates is **informational**. The real link is the door's `lockedBy`.
 

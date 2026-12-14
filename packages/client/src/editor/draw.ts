@@ -1,6 +1,7 @@
 // Dibujo del mapa en el canvas del editor (vista cenital).
 import {
   conditionsMet,
+  defaultWallSlide,
   KEY_COLOR_DEFS,
   parseCondition,
   type Direction,
@@ -14,6 +15,9 @@ import { tileAt, type Selection } from './model';
 export const ENEMY_ICONS: Record<EnemyType, string> = { SKELETON: '💀', RAT: '🐀', OGRE: '👹', CULTIST: '🧙' };
 
 /** ¿Empieza abierta la puerta? (las enlazadas, con todos los disparadores inactivos). */
+/** Flecha de la dirección en la que retrocede un muro móvil. */
+const SLIDE_ARROWS: Record<Direction, string> = { N: '↑', E: '→', S: '↓', W: '←' };
+
 export function startsOpen(d: NonNullable<DungeonMapData['doors']>[number]): boolean {
   if (d.key) return false;
   if (d.lockedBy && d.lockedBy.length > 0) return conditionsMet(d.lockedBy, d.logic, {});
@@ -158,7 +162,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
       ctx.setLineDash([Math.max(2, c * 0.12), Math.max(2, c * 0.08)]);
       ctx.strokeRect(d.x * c + c * 0.1, d.y * c + c * 0.1, c * 0.8, c * 0.8);
       ctx.setLineDash([]);
-      badge(ctx, cx(d.x), cy(d.y), c, open ? '⇡' : '⇣', '#d9a441');
+      badge(ctx, cx(d.x), cy(d.y), c, SLIDE_ARROWS[d.slide ?? defaultWallSlide(m, d.x, d.y)], '#d9a441');
     } else if (d.kind === 'PORTCULLIS') {
       ctx.strokeStyle = selected ? '#ffd27a' : '#9aa0a6';
       ctx.lineWidth = Math.max(1.5, c * 0.06);

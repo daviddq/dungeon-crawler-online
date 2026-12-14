@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   DIR_VECTORS,
+  MOVING_WALL_MS,
   DIRECTIONS,
   dirIndex,
   getTile,
@@ -78,8 +79,8 @@ const TORCH_FADE_SPEED = 4;
  * lo que se ve sin antorchas a unas 4 casillas; la niebla oscurece el resto.
  */
 const PLAYER_LIGHT = { intensity: 6.5, range: 8.5, decay: 1.3 };
-/** Muro móvil: segundos que tarda en abrirse del todo y fracción del recorrido que retrocede antes de hundirse. */
-const MOVING_WALL_S = 2.6;
+/** Muro móvil: segundos que tarda en abrirse del todo (lo fija la regla) y fracción del recorrido que retrocede antes de hundirse. */
+const MOVING_WALL_S = MOVING_WALL_MS / 1000;
 const MOVING_WALL_BACK = 0.4;
 
 const worldX = (x: number) => x * TILE;
@@ -327,7 +328,7 @@ export class DungeonRenderer {
               .translate(cx + (v.dx * TILE) / 2, WALL_H / 2, cz + (v.dy * TILE) / 2),
           );
         }
-        if (tile.door?.kind === 'WALL') this.buildMovingWall(tile.x, tile.y, tile.door.id, tile.door.isOpen, seg);
+        if (tile.door?.kind === 'WALL') this.buildMovingWall(tile.x, tile.y, tile.door.id, tile.door.isOpen, tile.door.slide ?? 'N', seg);
         else if (tile.door) this.buildDoor(map, tile.x, tile.y, tile.door.id, tile.door.kind, tile.door.isOpen, tile.door.key);
         if (tile.floor?.plateId) this.buildPlate(tile.x, tile.y, tile.floor.plateId, tile.floor.plateBy);
         if (tile.floor?.trapType === 'SPIKES') this.buildSpikes(tile.x, tile.y);
@@ -566,10 +567,10 @@ export class DungeonRenderer {
 
   /**
    * Muro móvil: un bloque de piedra del tamaño de la casilla, con el mismo
-   * material que los muros. Al abrirse retrocede (alejándose de quien mira) y
-   * luego se hunde en el suelo; al cerrarse hace el camino inverso.
+   * material que los muros. Al abrirse retrocede hacia `slide` (definida en el
+   * mapa) y luego se hunde en el suelo; al cerrarse hace el camino inverso.
    */
-  private buildMovingWall(x: number, y: number, id: string, isOpen: boolean, seg: { wallX: number; wallY: number }): void {
+  private buildMovingWall(x: number, y: number, id: string, isOpen: boolean, slide: Direction, seg: { wallX: number; wallY: number }): void {
     const block = new THREE.Mesh(
       new THREE.BoxGeometry(TILE, WALL_H, TILE, seg.wallX, seg.wallY, seg.wallX).translate(0, WALL_H / 2, 0),
       this.wallMaterial,
@@ -580,7 +581,8 @@ export class DungeonRenderer {
     block.position.copy(pos);
     this.mapGroup.add(block);
     const open = isOpen ? 1 : 0;
-    const d: Mechanism = { pos, open, target: open, object: block, lift: 0, lock: null, slide: new THREE.Vector3(0, 0, -1) };
+    const v = DIR_VECTORS[slide];
+    const d: Mechanism = { pos, open, target: open, object: block, lift: 0, lock: null, slide: new THREE.Vector3(v.dx, 0, v.dy) };
     this.placeMovingWall(d);
     this.doors.set(id, d);
   }
@@ -589,13 +591,6 @@ export class DungeonRenderer {
     const back = smooth(clamp01(d.open / MOVING_WALL_BACK)) * MOVING_WALL_BACK * TILE;
     const down = smooth(clamp01((d.open - MOVING_WALL_BACK) / (1 - MOVING_WALL_BACK))) * (WALL_H + 0.02);
     d.object.position.set(d.pos.x + (d.slide?.x ?? 0) * back, -down, d.pos.z + (d.slide?.z ?? 0) * back);
-  }
-
-  /** Eje (X o Z) que más se aleja de la cámara desde `pos`. */
-  private awayFromCamera(pos: THREE.Vector3): THREE.Vector3 {
-    const dx = pos.x - this.camera.position.x;
-    const dz = pos.z - this.camera.position.z;
-    return Math.abs(dx) > Math.abs(dz) ? new THREE.Vector3(Math.sign(dx) || 1, 0, 0) : new THREE.Vector3(0, 0, Math.sign(dz) || 1);
   }
 
   private buildDoor(map: DungeonMap, x: number, y: number, id: string, kind: 'DOOR' | 'PORTCULLIS', isOpen: boolean, key?: KeyColor): void {
@@ -896,11 +891,7 @@ export class DungeonRenderer {
   syncSnapshot(snapshot: GameSnapshot, now: number): void {
     for (const [id, isOpen] of Object.entries(snapshot.doors)) {
       const d = this.doors.get(id);
-      if (!d) continue;
-      const target = isOpen ? 1 : 0;
-      // Un muro móvil en reposo elige al arrancar hacia dónde retrocede: lejos de quien mira.
-      if (d.slide && target !== d.target && (d.open < 0.01 || d.open > 0.99)) d.slide = this.awayFromCamera(d.pos);
-      d.target = target;
+      if (d) d.target = isOpen ? 1 : 0;
     }
     const used = new Set(snapshot.used);
     for (const [id, c] of this.chests) c.target = used.has(id) ? 1 : 0;

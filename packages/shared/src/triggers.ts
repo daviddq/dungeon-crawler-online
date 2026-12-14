@@ -2,6 +2,7 @@
 // disparadores; las puertas enlazadas se abren cuando se cumplen sus
 // condiciones (todas o cualquiera; "!id" = disparador inactivo).
 import type { DoorKind, DungeonMap, Entity, GameEvent, PlateFilter } from './types.js';
+import { MOVING_WALL_MS } from './types.js';
 import { entityAt } from './movement.js';
 import { conditionsMet, getTile } from './map.js';
 
@@ -97,7 +98,7 @@ export function expireLevers(map: DungeonMap, triggers: TriggerState, timers: Tr
  * Aplica el estado de los disparadores a las puertas vinculadas.
  * Una puerta no se cierra si hay una entidad debajo (se reintenta cada tick).
  */
-export function recomputeDoors(map: DungeonMap, triggers: TriggerState, entities: readonly Entity[]): GameEvent[] {
+export function recomputeDoors(map: DungeonMap, triggers: TriggerState, entities: readonly Entity[], now = 0): GameEvent[] {
   const events: GameEvent[] = [];
   for (const door of map.doors.values()) {
     if (!door.lockedBy || door.lockedBy.length === 0) continue;
@@ -105,10 +106,20 @@ export function recomputeDoors(map: DungeonMap, triggers: TriggerState, entities
     if (shouldOpen === door.isOpen) continue;
     if (!shouldOpen && entityAt(entities, door.x, door.y)) continue;
     door.isOpen = shouldOpen;
+    // El muro móvil no deja pasar hasta que termina de moverse (ver settleMovingWalls).
+    if (door.kind === 'WALL' && shouldOpen) door.movingUntil = now + MOVING_WALL_MS;
+    else delete door.movingUntil;
     events.push({ type: 'DOOR', id: door.id, isOpen: shouldOpen });
     events.push({ type: 'LOG', tone: shouldOpen ? 'success' : 'warn', text: DOOR_LOGS[door.kind][shouldOpen ? 0 : 1] });
   }
   return events;
+}
+
+/** Los muros móviles que han terminado de hundirse dejan libre el paso. */
+export function settleMovingWalls(map: DungeonMap, now: number): void {
+  for (const door of map.doors.values()) {
+    if (door.movingUntil !== undefined && now >= door.movingUntil) delete door.movingUntil;
+  }
 }
 
 /** Mensaje al abrirse y al cerrarse cada tipo de puerta. */

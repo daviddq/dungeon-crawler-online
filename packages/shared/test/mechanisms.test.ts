@@ -7,6 +7,7 @@ import {
   DungeonSimulation,
   lintDungeon,
   MapValidationError,
+  MOVING_WALL_MS,
   normalizeDungeonData,
   validateDungeonData,
   type DungeonMapData,
@@ -346,14 +347,37 @@ test('muro móvil: parece un muro, no se abre a mano y retrocede con su palanca'
   place(p, 2, 1, 'N');
   s.handleCommand('p', { type: 'INTERACT' }, 1000);
   assert.equal(s.map.doors.get('w')?.isOpen, true);
+  // Mientras retrocede y se hunde sigue ocupando la casilla.
+  assert.equal(canMoveTo(s.map, s.entities, 5, 2).ok, false);
+  assert.equal(blocksSight(s.map, 5, 2), true);
+  s.update(1000 + MOVING_WALL_MS - 1);
+  assert.equal(canMoveTo(s.map, s.entities, 5, 2).ok, false);
+  s.update(1000 + MOVING_WALL_MS);
   assert.equal(blocksSight(s.map, 5, 2), false);
   assert.equal(canMoveTo(s.map, s.entities, 5, 2).ok, true);
   assert.ok(s.drainEvents().some((e) => e.type === 'LOG' && e.text.includes('Un muro retrocede')));
   // Con "!placa" empieza abierto y emerge al pisarla.
   assert.equal(s.map.doors.get('w2')?.isOpen, true);
   place(p, 3, 2, 'S');
-  s.handleCommand('p', { type: 'MOVE', dir: 'FORWARD' }, 2000);
+  s.handleCommand('p', { type: 'MOVE', dir: 'FORWARD' }, 5000);
   assert.equal(s.map.doors.get('w2')?.isOpen, false);
+});
+
+test('muro móvil: la dirección es la del mapa, o lejos de su primer vecino abierto', () => {
+  const s = sim(room({
+    levers: [{ id: 'l1', x: 2, y: 0, face: 'S', targetId: 'w' }],
+    doors: [
+      { id: 'w', x: 5, y: 2, kind: 'WALL', lockedBy: ['l1'], slide: 'W' },
+      { id: 'w2', x: 7, y: 1, kind: 'WALL', lockedBy: ['l1'] },
+    ],
+  }));
+  assert.equal(s.map.doors.get('w')?.slide, 'W');
+  // (7,1): el norte es muro y el este también; el primer vecino abierto es el sur.
+  assert.equal(s.map.doors.get('w2')?.slide, 'N');
+  assert.throws(() => validateDungeonData(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'WALL', slide: 'UP' as never }] })), MapValidationError);
+  const n = normalizeDungeonData(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'WALL', slide: 'E' }, { id: 'd', x: 3, y: 2, slide: 'E' }] }));
+  assert.equal(n.doors?.[0]?.slide, 'E');
+  assert.equal(n.doors?.[1]?.slide, undefined, 'solo los muros móviles guardan dirección');
 });
 
 test('muro móvil: validación, normalización y lint', () => {

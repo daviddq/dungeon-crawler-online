@@ -264,6 +264,7 @@ export function normalizeDungeonData(d: DungeonMapData): DungeonMapData {
         ...(linked ? { lockedBy: (dd.lockedBy ?? []).map(String) } : {}),
         ...(linked && dd.logic === 'ANY' ? { logic: 'ANY' as const } : {}),
         ...(dd.key ? { key: dd.key } : {}),
+        ...(dd.kind === 'WALL' && dd.slide ? { slide: dd.slide } : {}),
         ...(!linked && !dd.key && dd.kind !== 'WALL' && dd.isOpen ? { isOpen: true } : {}),
       };
     }),

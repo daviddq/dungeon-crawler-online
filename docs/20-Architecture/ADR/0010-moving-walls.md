@@ -16,7 +16,8 @@ The user asked: "¿podemos tener una mecánica en la que un muro se desplaza hac
 - It must be linked: it cannot have a key (validation error), and without triggers lint warns that it never moves. It is never manual, and `F` on it does not reveal it.
 - It blocks sight like a wooden door.
 - It is a **secret** on the client: drawn as a wall in the minimap while closed, left out of the HUD door count, no interaction hint.
-- The animation is decided on the client: it slides back along the axis pointing away from the camera, then sinks into the floor. The direction is not stored, because the map has no notion of the wall's front.
+- The wall slides back in a **direction stored in the map** (`slide`), chosen in the editor. When it is missing, `defaultWallSlide` points away from the wall's first open neighbour (N, E, S, W), into the rock. A first version picked the axis away from the camera, which made the direction depend on where the player was looking; the user rejected it: "el muro debe desplazarse siempre en la dirección predefinida".
+- **The tile stays blocked while the wall moves.** Opening sets `movingUntil = now + MOVING_WALL_MS` (2.6 s); until the simulation clears it, the tile blocks movement and sight. The client animation lasts the same time. Closing blocks at once, and still waits for the tile to be empty.
 
 ## Consequences
 

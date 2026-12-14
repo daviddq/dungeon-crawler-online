@@ -86,6 +86,7 @@ export function validateDungeonData(raw: unknown): DungeonMapData {
         }
         if (item.kind !== undefined && !oneOf(DOOR_KINDS, item.kind)) fail('doors: kind inválido');
         if (item.kind === 'WALL' && item.key !== undefined) fail('doors: un muro móvil no admite llave');
+        if (item.slide !== undefined && !isDirection(item.slide)) fail('doors: slide inválido');
         if (item.logic !== undefined && item.logic !== 'ALL' && item.logic !== 'ANY') fail('doors: logic inválido');
         if (item.key !== undefined && !oneOf(KEY_COLORS, item.key)) fail('doors: key inválido');
         if (item.isOpen !== undefined && typeof item.isOpen !== 'boolean') fail('doors: isOpen inválido');
@@ -178,6 +179,7 @@ export function parseDungeon(data: DungeonMapData): DungeonMap {
       ...(lockedBy ? { lockedBy } : {}),
       ...(lockedBy && dd.logic === 'ANY' ? { logic: 'ANY' as const } : {}),
       ...(dd.key ? { key: dd.key } : {}),
+      ...(dd.kind === 'WALL' ? { slide: dd.slide ?? defaultWallSlide(data, dd.x, dd.y) } : {}),
     };
     tile.door = door;
     map.doors.set(door.id, door);
@@ -238,9 +240,23 @@ export function wallFeatureInFront(map: DungeonMap, x: number, y: number, dir: D
   return { tile, facesUs: tile.wall.leverFace === opposite(dir) };
 }
 
-/** ¿Bloquea la vista / proyectiles la casilla? */
+/** ¿Bloquea la vista / proyectiles la casilla? Un muro móvil, también mientras se mueve. */
 export function blocksSight(map: DungeonMap, x: number, y: number): boolean {
   const t = getTile(map, x, y);
   if (!t || t.type === 'WALL') return true;
-  return !!t.door && !t.door.isOpen && t.door.kind !== 'PORTCULLIS';
+  if (!t.door || t.door.kind === 'PORTCULLIS') return false;
+  return !t.door.isOpen || t.door.movingUntil !== undefined;
+}
+
+/**
+ * Dirección por defecto de un muro móvil: alejándose de su primer vecino
+ * abierto (N, E, S, O), es decir, hacia dentro de la roca. 'N' si no tiene.
+ */
+export function defaultWallSlide(data: Pick<DungeonMapData, 'rows'>, x: number, y: number): Direction {
+  for (const d of DIRECTIONS) {
+    const n = step(x, y, d);
+    const ch = data.rows[n.y]?.[n.x];
+    if (ch !== undefined && ch !== '#') return opposite(d);
+  }
+  return 'N';
 }
