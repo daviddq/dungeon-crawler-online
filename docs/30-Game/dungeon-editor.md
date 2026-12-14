@@ -51,6 +51,8 @@ There are also undo and redo (Ctrl+Z / Ctrl+Y, 100 steps), map size between 5 an
 - Links to a trigger that must be inactive are red with a "NO" badge.
 - Chests, items and enemies use emoji icons; keys are drawn in their colour.
 - The selected object is outlined.
+- A chest's front is a yellow dot on that side of its tile. It is drawn last, so the selection outline, the problem outlines and the cursor never cover it.
+- The tile under the cursor gets a light tint drawn beneath the objects, plus a thin outline on top.
 
 See [[mechanisms]] for the rules behind these options.
 

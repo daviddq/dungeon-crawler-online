@@ -80,6 +80,12 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     ctx.lineTo(W, y * c + 0.5);
   }
   ctx.stroke();
+  // Tinte de la casilla bajo el ratón: debajo de los objetos, para no tapar
+  // detalles pequeños como el punto que marca el frente de un cofre.
+  if (o.hover) {
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(o.hover.x * c, o.hover.y * c, c, c);
+  }
 
   // --- Objetos de suelo -------------------------------------------------------
   for (const t of m.traps ?? []) {
@@ -130,12 +136,6 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     ctx.fillRect(x0 + c * 0.64, y0 + c * 0.28, c * 0.06, c * 0.46);
     ctx.fillStyle = ch.key ? KEY_COLOR_DEFS[ch.key].color : '#ffc94a';
     ctx.fillRect(x0 + c * 0.45, y0 + c * 0.44, c * 0.1, c * 0.12);
-    // Frente del cofre
-    const [dx, dy] = DIR_VEC[ch.facing];
-    ctx.fillStyle = '#ffd27a';
-    ctx.beginPath();
-    ctx.arc(cx(ch.x) + dx * c * 0.42, cy(ch.y) + dy * c * 0.42, Math.max(1.5, c * 0.06), 0, Math.PI * 2);
-    ctx.fill();
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -325,8 +325,22 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     ctx.strokeRect(o.flash.x * c - 2, o.flash.y * c - 2, c + 4, c + 4);
   }
   if (o.hover) {
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(o.hover.x * c, o.hover.y * c, c, c);
+    // Encima solo un borde: el contenido de la casilla sigue a la vista.
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(o.hover.x * c + 0.5, o.hover.y * c + 0.5, c - 1, c - 1);
+  }
+  // Frente de los cofres: lo último, para que ni la selección, ni los
+  // problemas, ni el cursor tapen el punto que indica hacia dónde mira.
+  for (const ch of m.chests ?? []) {
+    const [dx, dy] = DIR_VEC[ch.facing];
+    ctx.fillStyle = '#ffd27a';
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx(ch.x) + dx * c * 0.42, cy(ch.y) + dy * c * 0.42, Math.max(2, c * 0.07), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   }
   if (o.preview) {
     ctx.fillStyle = o.preview.color;
