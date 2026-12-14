@@ -28,4 +28,4 @@ commits: [b34de72]
 
 ## Left pending
 
-- Deploy the server and the client (not done; needs the user's go-ahead).
+- Deployed on 2026-12-14 at `cc5216b`, server and client together, with the chat bubbles and the idle kick.

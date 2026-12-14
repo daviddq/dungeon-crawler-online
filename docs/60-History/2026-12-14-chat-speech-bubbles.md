@@ -28,6 +28,6 @@ commits: [2c97cef]
 
 ## Left pending
 
-- Not deployed. Client only: `PROTOCOL_VERSION` did not change.
+- Deployed on 2026-12-14 at `cc5216b`, together with the character name and the idle kick.
 - Bubbles show through walls, like name labels.
 - Two players standing close together can have overlapping bubbles.
