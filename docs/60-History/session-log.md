@@ -8,6 +8,7 @@ Work sessions with Claude Code, newest first. Each note records what was asked, 
 
 | Date | Session | Result | Commits |
 |---|---|---|---|
+| 2026-12-14 | [[2026-12-14-idle-kick]] | Players idle for 15 minutes are kicked; a forgotten tab no longer holds a slot | see note |
 | 2026-12-14 | [[2026-12-14-chat-speech-bubbles]] | Chat messages as speech bubbles over the speaker in the 3D view, own bubble on screen (not deployed) | `2c97cef` |
 | 2026-12-14 | [[2026-12-14-character-name]] | Signed-in players choose their character name; the account only identifies them (not deployed) | `b34de72` |
 | 2026-12-14 | [[2026-12-14-join-notifications]] | Telegram notice when someone joins a room, batched, owner ignored; deployed | `066240e`, `5acd449`, `f972deb` |

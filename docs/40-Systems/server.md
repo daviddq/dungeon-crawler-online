@@ -32,6 +32,7 @@ Node 24 with `ws`, with no framework. A single process serves the game's **WebSo
 
 - A room creates a **new simulation** when its first player joins, and stops its 20 Hz timer when the last one leaves. Dungeon rooms are deleted when they empty; `main` stays.
 - There are at most 50 rooms (`MAX_ROOMS`).
+- **Idle players are kicked** after `IDLE_TIMEOUT_MINUTES` without sending any command (15 by default, in every room). The player gets a log line and an `ERROR`, so the client stops reconnecting and asks to reload. The others see "X se ha desconectado por inactividad." The heartbeat cannot catch this case: a forgotten tab still answers pings, and after a server restart it reconnects on its own. See [[0014-idle-kick]].
 - **Published rooms** record `clear` and `death` stats.
 - **Validation rooms:** when the author reaches the exit, the server runs `markValidated(id, revision)` and announces the result in the log. It only succeeds if the map has not changed since the room was opened. Validation runs do not count stats.
 - `JOIN` uses the name the player typed as the character name, with or without a session. A valid token only identifies the account: validation runs, `RoomInfo.account`, stats and the ignored accounts of [[join-notifications]] depend on it, never on the character name.
@@ -70,6 +71,7 @@ All routes are under `/api/`. JSON in and out, with errors as `{ error, issues? 
 | `PGLITE_DIR` | `<repo>/.data/pglite` | PGlite folder when there is no `DATABASE_URL`, or `memory` |
 | `CORS_ORIGINS` | `*` | Origins allowed to call the API, separated by commas. In production: `https://dungeons.daviddiaz.es` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Join notifications, off without both. The token is secret |
+| `IDLE_TIMEOUT_MINUTES` | 15 | Minutes without commands before a player is kicked. `0` turns it off |
 | `NOTIFY_IGNORE_ACCOUNTS`, `CLIENT_URL`, `NOTIFY_BATCH_SECONDS`, `NOTIFY_COOLDOWN_MINUTES`, `TELEGRAM_API_URL` | see [[join-notifications]] | Tuning for join notifications |
 
 The session tokens are bearer tokens and there are no cookies, so CORS only controls which origins may call the API.
@@ -84,7 +86,7 @@ Returns `{ ok, players, rooms, tickRate, database }`, where `database` is `postg
 
 ## Tests
 
-`packages/server/test/notify.test.ts` covers join notifications (see [[join-notifications]]).
+`packages/server/test/notify.test.ts` covers join notifications (see [[join-notifications]]). `packages/server/test/room.test.ts` covers the idle kick, with an injected clock.
 
 `packages/server/test/api.test.ts`, run with `npm test` against in-memory PGlite. It covers:
 

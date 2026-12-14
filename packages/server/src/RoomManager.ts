@@ -3,13 +3,15 @@
 import { TEST_DUNGEON } from '@dungeon/shared';
 import type { Account, Repository } from './db/repository.js';
 import type { JoinNotice, RoomPresence } from './notify.js';
-import { Room, type RoomHooks } from './Room.js';
+import { Room, type RoomHooks, type RoomOptions } from './Room.js';
 
 export const MAX_ROOMS = 50;
 
 export interface RoomManagerOptions {
   /** Alguien ha entrado en una sala pública (cripta o mazmorra publicada; nunca validaciones). */
   onPlayerJoined?(notice: JoinNotice): void;
+  /** Expulsa a quien pase este tiempo sin enviar órdenes, en todas las salas. 0 = nunca. */
+  idleMs?: number;
 }
 
 export class RoomManager {
@@ -24,7 +26,7 @@ export class RoomManager {
       'main',
       new Room('main', TEST_DUNGEON, maxPlayers, { dungeonId: null, validationRun: false }, {
         onJoin: this.joinHook(null, TEST_DUNGEON.name),
-      }),
+      }, this.roomOptions),
     );
   }
 
@@ -64,7 +66,7 @@ export class RoomManager {
         onCleared: () => void this.repo.incrementStat(rec.id, 'clear').catch(logDbError),
         onPlayerDeath: () => void this.repo.incrementStat(rec.id, 'death').catch(logDbError),
         onEmpty: (r) => this.rooms.delete(r.id),
-      });
+      }, this.roomOptions);
       this.rooms.set(key, room);
       return room;
     }
@@ -91,9 +93,13 @@ export class RoomManager {
           .catch(logDbError);
       },
       onEmpty: (r) => this.rooms.delete(r.id),
-    });
+    }, this.roomOptions);
     this.rooms.set(key, room);
     return room;
+  }
+
+  private get roomOptions(): RoomOptions {
+    return { idleMs: this.options.idleMs ?? 0 };
   }
 }
 

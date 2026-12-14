@@ -26,7 +26,7 @@ Last deployed commit: `f972deb` (2026-12-14), protocol v3, server and client tog
 | Network | Protocol v3, automatic reconnection | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
 | Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Live in production with `@the_dungeon_crawler_bot` | [[join-notifications]] |
-| Tests | 26 shared tests (simulation, mechanisms and lint) and 15 server tests (API, permissions, validation, rooms, join notifications) | [[local-development]] |
+| Tests | 26 shared tests (simulation, mechanisms and lint) and 17 server tests (API, permissions, validation, rooms, join notifications, idle kick) | [[local-development]] |
 
 ## Not built yet
 

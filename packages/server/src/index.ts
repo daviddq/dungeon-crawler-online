@@ -34,6 +34,7 @@ async function main(): Promise<void> {
   const notifier = createNotifier(() => rooms);
   const rooms = new RoomManager(repo, config.maxPlayersPerRoom, {
     onPlayerJoined: (n) => notifier?.playerJoined(n),
+    idleMs: config.idleTimeoutMinutes * 60_000,
   });
   const handleApi = createApi(repo, { corsOrigins: config.corsOrigins });
 

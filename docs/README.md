@@ -46,6 +46,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0011-procedural-audio]] | All sound synthesised with Web Audio, no sound files |
 | [[0012-join-notifications-telegram]] | Telegram notice to the owner when someone joins a room |
 | [[0013-chat-speech-bubbles]] | Chat shown as speech bubbles drawn in the scene, client only |
+| [[0014-idle-kick]] | The server kicks players who send no commands for 15 minutes |
 
 ## Game
 
