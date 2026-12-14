@@ -37,8 +37,9 @@ commits: [066240e]
 
 - [[0012-join-notifications-telegram]]: Telegram bot, the owner recognised by account, grouped and filtered on the server.
 
+- The user created the bot `@the_dungeon_crawler_bot`. Its token and the user's private chat id went into the local `.env` only. A local server with the real Bot API sent a guest join without errors.
+
 ## Left pending
 
-- Not tested against the real Telegram API: there is no bot yet. The user needs to create one with BotFather and get the chat id (steps in [[join-notifications]]).
 - The `azure` repo's `services/dungeon/docker-compose.yml` must pass the new variables through, and the values must go into `/opt/services/dungeon/.env` on vm-core (see [[deployment]]).
 - Not pushed and not deployed.
