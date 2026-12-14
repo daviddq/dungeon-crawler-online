@@ -238,3 +238,100 @@ export function textSprite(text: string, color: string, size = 64): THREE.Sprite
   sprite.renderOrder = 10;
   return sprite;
 }
+
+/** Bocadillo de chat: medidas del lienzo (px). */
+const BUBBLE_FONT = 30;
+const BUBBLE_LINE = 38;
+const BUBBLE_MAX_TEXT_W = 420;
+const BUBBLE_PAD_X = 20;
+const BUBBLE_PAD_Y = 14;
+const BUBBLE_TAIL = 18;
+const BUBBLE_MAX_LINES = 6;
+
+/** Parte el texto en líneas que caben en `maxWidth`; corta también las palabras demasiado largas. */
+export function wrapText(g: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  const push = (l: string) => lines.push(l);
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (g.measureText(candidate).width <= maxWidth) {
+      line = candidate;
+      continue;
+    }
+    if (line) push(line);
+    line = '';
+    // Palabra más ancha que la línea: se trocea letra a letra.
+    let rest = word;
+    while (g.measureText(rest).width > maxWidth) {
+      let n = rest.length - 1;
+      while (n > 1 && g.measureText(rest.slice(0, n)).width > maxWidth) n--;
+      push(rest.slice(0, n));
+      rest = rest.slice(n);
+    }
+    line = rest;
+  }
+  if (line) push(line);
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines);
+    let last = `${kept[maxLines - 1]}…`;
+    while (last.length > 1 && g.measureText(last).width > maxWidth) last = `${last.slice(0, -2)}…`;
+    kept[maxLines - 1] = last;
+    return kept;
+  }
+  return lines;
+}
+
+/**
+ * Bocadillo de pergamino con el texto ajustado en varias líneas y el pico
+ * abajo en el centro. Devuelve la textura y su tamaño en píxeles.
+ */
+export function speechBubbleTexture(text: string): { texture: THREE.CanvasTexture; width: number; height: number } {
+  const font = `${BUBBLE_FONT}px Georgia, serif`;
+  const [, probe] = canvas(1, 1);
+  probe.font = font;
+  const lines = wrapText(probe, text, BUBBLE_MAX_TEXT_W, BUBBLE_MAX_LINES);
+  const textW = Math.max(...lines.map((l) => probe.measureText(l).width), BUBBLE_FONT);
+  const boxW = Math.ceil(textW + BUBBLE_PAD_X * 2);
+  const boxH = lines.length * BUBBLE_LINE + BUBBLE_PAD_Y * 2;
+  const m = 4; // margen para el trazo
+  const width = boxW + m * 2;
+  const height = boxH + BUBBLE_TAIL + m * 2;
+  const [c, g] = canvas(width, height);
+  // Globo con pico
+  const x0 = m;
+  const y0 = m;
+  const r = 16;
+  const cx = width / 2;
+  const bottom = y0 + boxH;
+  g.beginPath();
+  g.moveTo(x0 + r, y0);
+  g.arcTo(x0 + boxW, y0, x0 + boxW, bottom, r);
+  g.arcTo(x0 + boxW, bottom, x0, bottom, r);
+  g.lineTo(cx + 12, bottom);
+  g.lineTo(cx, bottom + BUBBLE_TAIL);
+  g.lineTo(cx - 12, bottom);
+  g.arcTo(x0, bottom, x0, y0, r);
+  g.arcTo(x0, y0, x0 + boxW, y0, r);
+  g.closePath();
+  const paper = g.createLinearGradient(0, y0, 0, bottom);
+  paper.addColorStop(0, '#f6ead0');
+  paper.addColorStop(1, '#e2cfa6');
+  g.fillStyle = paper;
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = '#4a3218';
+  g.stroke();
+  // Texto
+  g.font = font;
+  g.fillStyle = '#2a1a0c';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  lines.forEach((l, i) => g.fillText(l, cx, y0 + BUBBLE_PAD_Y + BUBBLE_LINE * (i + 0.5)));
+  return { texture: tex(c), width, height };
+}
+
+/** Tiempo en pantalla de un bocadillo: más largo cuanto más texto (ms). */
+export function speechDurationMs(text: string): number {
+  return Math.min(10000, Math.max(3500, 2500 + text.length * 60));
+}

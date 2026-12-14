@@ -29,6 +29,8 @@ import {
   flameTexture,
   glowTexture,
   skeletonTexture,
+  speechBubbleTexture,
+  speechDurationMs,
   textSprite,
 } from './sprites';
 import {
@@ -82,6 +84,21 @@ const PLAYER_LIGHT = { intensity: 6.5, range: 8.5, decay: 1.3 };
 /** Muro móvil: segundos que tarda en abrirse del todo (lo fija la regla) y fracción del recorrido que retrocede antes de hundirse. */
 const MOVING_WALL_S = MOVING_WALL_MS / 1000;
 const MOVING_WALL_BACK = 0.4;
+/**
+ * Bocadillos de chat. Sobre los demás: unidades de mundo por píxel del lienzo,
+ * altura de la base (encima del nombre) y crecimiento con la distancia para que
+ * sigan siendo legibles lejos. El propio, pegado a la cámara (en primera persona
+ * no se ve el personaje): unidades por píxel a 1 de profundidad y altura de su base.
+ */
+const BUBBLE_PX = 1 / 330;
+const BUBBLE_BASE_Y = 2.3;
+const BUBBLE_MIN_Y = 1.3;
+const BUBBLE_REF_DIST = 3.2;
+const BUBBLE_MAX_GROW = 4;
+const SELF_BUBBLE_PX = 0.0011;
+const SELF_BUBBLE_Y = -0.2;
+const BUBBLE_POP_MS = 140;
+const BUBBLE_FADE_MS = 400;
 
 const worldX = (x: number) => x * TILE;
 const worldZ = (y: number) => y * TILE;
@@ -177,6 +194,17 @@ interface EntityVisual {
   hurtUntil: number;
   stepUntil: number;
   stepCount: number;
+  bubble: SpeechBubble | null;
+}
+
+interface SpeechBubble {
+  sprite: THREE.Sprite;
+  material: THREE.SpriteMaterial;
+  t0: number;
+  until: number;
+  /** Tamaño en píxeles del lienzo. */
+  width: number;
+  height: number;
 }
 
 interface Fx {
@@ -214,6 +242,8 @@ export class DungeonRenderer {
   private readonly boltTex = glowTexture('#f2e6ff', 'rgba(140,60,255,0)');
   private readonly playerLight: THREE.PointLight;
   private myId: string | null = null;
+  /** Bocadillo del propio jugador, fijo en pantalla. */
+  private selfBubble: SpeechBubble | null = null;
 
   // Cámara interpolada
   private cam = { fromX: 0, fromZ: 0, fromYaw: 0, toX: 0, toZ: 0, toYaw: 0, t0: 0, moved: false };
@@ -884,8 +914,14 @@ export class DungeonRenderer {
 
   /** Olvida todas las entidades (al reconectar, la sala puede haberse reiniciado). */
   clearEntities(): void {
-    for (const v of this.entities.values()) this.scene.remove(v.group);
+    for (const v of this.entities.values()) this.removeEntity(v);
     this.entities.clear();
+    this.dropSelfBubble();
+  }
+
+  private removeEntity(v: EntityVisual): void {
+    this.scene.remove(v.group);
+    if (v.bubble) this.disposeBubble(v.bubble);
   }
 
   syncSnapshot(snapshot: GameSnapshot, now: number): void {
@@ -914,7 +950,7 @@ export class DungeonRenderer {
     }
     for (const [id, v] of this.entities) {
       if (!seen.has(id)) {
-        this.scene.remove(v.group);
+        this.removeEntity(v);
         this.entities.delete(id);
       }
     }
@@ -973,6 +1009,7 @@ export class DungeonRenderer {
         flashUntil: 0, lungeUntil: 0, lungeDir: new THREE.Vector3(), deathAt: null, windup: false,
         sheet, facing: e.facing,
         attackUntil: 0, castUntil: 0, blockUntil: 0, hurtUntil: 0, stepUntil: 0, stepCount: 0,
+        bubble: null,
       };
       this.entities.set(e.id, v);
     }
@@ -1008,6 +1045,9 @@ export class DungeonRenderer {
   // ======================================================================
   handleEvent(ev: GameEvent, now: number, entities: ReadonlyMap<string, Entity>): void {
     switch (ev.type) {
+      case 'CHAT':
+        this.showSpeech(ev.fromId, ev.text, now);
+        break;
       case 'DAMAGE': {
         const v = this.entities.get(ev.targetId);
         if (v) {
@@ -1055,6 +1095,98 @@ export class DungeonRenderer {
       default:
         break;
     }
+  }
+
+  // ======================================================================
+  // Bocadillos de chat
+  // ======================================================================
+  /** Muestra lo que ha dicho un jugador; un mensaje nuevo sustituye al anterior. */
+  showSpeech(entityId: string, text: string, now: number): void {
+    const bubble = this.createBubble(text, now);
+    if (entityId === this.myId) {
+      this.dropSelfBubble();
+      bubble.sprite.position.set(0, SELF_BUBBLE_Y, -1);
+      this.camera.add(bubble.sprite);
+      this.selfBubble = bubble;
+      return;
+    }
+    const v = this.entities.get(entityId);
+    if (!v) {
+      this.disposeBubble(bubble);
+      return;
+    }
+    if (v.bubble) this.disposeBubble(v.bubble);
+    v.bubble = bubble;
+    v.group.add(bubble.sprite);
+  }
+
+  private createBubble(text: string, now: number): SpeechBubble {
+    const { texture, width, height } = speechBubbleTexture(text);
+    const material = new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    });
+    const sprite = new THREE.Sprite(material);
+    sprite.center.set(0.5, 0); // anclado por el pico
+    sprite.renderOrder = 12;
+    return { sprite, material, t0: now, until: now + speechDurationMs(text), width, height };
+  }
+
+  private disposeBubble(b: SpeechBubble): void {
+    b.sprite.removeFromParent();
+    b.material.map?.dispose();
+    b.material.dispose();
+  }
+
+  private dropSelfBubble(): void {
+    if (this.selfBubble) this.disposeBubble(this.selfBubble);
+    this.selfBubble = null;
+  }
+
+  /** Aparición y fundido. Devuelve la escala de aparición, o 0 si ya ha caducado. */
+  private animateBubble(b: SpeechBubble, now: number): number {
+    if (now >= b.until) return 0;
+    const pop = clamp01((now - b.t0) / BUBBLE_POP_MS);
+    b.material.opacity = Math.min(pop, clamp01((b.until - now) / BUBBLE_FADE_MS));
+    return 0.8 + 0.2 * smooth(pop);
+  }
+
+  private updateSelfBubble(now: number): void {
+    const b = this.selfBubble;
+    if (!b) return;
+    const k = this.animateBubble(b, now);
+    if (k === 0) {
+      this.dropSelfBubble();
+      return;
+    }
+    b.sprite.scale.set(b.width * SELF_BUBBLE_PX * k, b.height * SELF_BUBBLE_PX * k, 1);
+  }
+
+  /** Sobre la cabeza, más grande con la distancia y sin salirse por arriba de la pantalla. */
+  private updateEntityBubble(v: EntityVisual, now: number): void {
+    const b = v.bubble;
+    if (!b) return;
+    const k = this.animateBubble(b, now);
+    if (k === 0) {
+      this.disposeBubble(b);
+      v.bubble = null;
+      return;
+    }
+    const cam = this.camera.position;
+    const pos = v.group.position;
+    const yaw = this.camera.rotation.y;
+    const depth = -(pos.x - cam.x) * Math.sin(yaw) - (pos.z - cam.z) * Math.cos(yaw);
+    const grow = Math.min(BUBBLE_MAX_GROW, Math.max(1, depth / BUBBLE_REF_DIST));
+    const w = b.width * BUBBLE_PX * grow;
+    const h = b.height * BUBBLE_PX * grow;
+    b.sprite.scale.set(w * k, h * k, 1);
+    // Borde superior de la vista a esa profundidad (la cámara no cabecea).
+    const top = cam.y + Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * Math.max(depth, 0.1) * 0.97;
+    b.sprite.position.y = Math.max(BUBBLE_MIN_Y, Math.min(BUBBLE_BASE_Y, top - h));
   }
 
   private spawnFloatingText(text: string, color: string, at: THREE.Vector3, now: number): void {
@@ -1203,7 +1335,11 @@ export class DungeonRenderer {
     }
 
     // Entidades
-    for (const v of this.entities.values()) this.updateEntityVisual(v, now);
+    for (const v of this.entities.values()) {
+      this.updateEntityVisual(v, now);
+      this.updateEntityBubble(v, now);
+    }
+    this.updateSelfBubble(now);
 
     // Efectos
     this.fx = this.fx.filter((f) => {

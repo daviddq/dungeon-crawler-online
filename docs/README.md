@@ -45,6 +45,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0010-moving-walls]] | Moving walls as a third door kind, hidden in the minimap and HUD |
 | [[0011-procedural-audio]] | All sound synthesised with Web Audio, no sound files |
 | [[0012-join-notifications-telegram]] | Telegram notice to the owner when someone joins a room |
+| [[0013-chat-speech-bubbles]] | Chat shown as speech bubbles drawn in the scene, client only |
 
 ## Game
 

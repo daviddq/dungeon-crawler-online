@@ -29,6 +29,16 @@ Three.js with `WebGLRenderer`. See [[0004-procedural-stone]] for why the stone i
 - **Items** (`buildItem`): a pile of coins, a floating potion or a floating key with a coloured glow. They bob and spin; when picked up they rise and fade out in 450 ms.
 - **Projectiles:** the `PROJECTILE` event from a ranged enemy spawns a green bolt (`spawnBolt` with the `darkBoltTex` texture) from the enemy to its target.
 
+## Chat speech bubbles
+
+Every `CHAT` event shows the text as a speech bubble ([[0013-chat-speech-bubbles]]). `DungeonRenderer.handleEvent` calls `showSpeech(fromId, text, now)`; nothing else in the client changes, so offline and online behave the same.
+
+- **Texture:** `speechBubbleTexture(text)` in `sprites.ts` draws a parchment box with a tail on a Canvas sized to the text. `wrapText` wraps at 420 px of 30 px Georgia, splits words that are too long, and cuts at 6 lines with an ellipsis (the 140-character limit fits in about 5).
+- **Other players:** the bubble is a sprite in the entity's group, anchored by its tail at `BUBBLE_BASE_Y` (2.3, above the name label). It grows with the depth from the camera (`depth / 3.2`, between 1 and `BUBBLE_MAX_GROW` = 4), so it stays readable down a corridor. When the speaker is close, it is lowered (down to 1.3) so its top stays inside the view.
+- **Own bubble:** the player is never drawn in first person, so their own bubble is a sprite attached to the camera, centred and slightly below the middle of the screen (`SELF_BUBBLE_Y`). This is how the speaker sees their own phrase, also offline, where nobody else is in the scene.
+- **Lifetime:** `speechDurationMs(text)` = 2.5 s + 60 ms per character, between 3.5 and 10 s. The bubble pops in over 140 ms and fades out in the last 400 ms. A new message from the same player replaces the bubble; it also goes away with the entity, and on reconnection (`clearEntities`).
+- Bubbles ignore depth, fog and tone mapping (`depthTest: false`, `toneMapped: false`), like the name labels, so they also show through walls.
+
 ## Procedural stone
 
 `stone.ts` → `generateStone(options)` builds a **height map** of irregular blocks:

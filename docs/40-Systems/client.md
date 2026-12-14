@@ -23,7 +23,7 @@ Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vit
 | `src/hud/Hud.ts`, `Minimap.ts` | HUD and minimap with fog |
 | `src/render/DungeonRenderer.ts` | Three.js scene: map geometry, lights, mechanisms, entities, effects |
 | `src/render/stone.ts`, `stone.worker.ts`, `textures.ts` | Procedural stone and materials (see [[scene-rendering]]) |
-| `src/render/spriteSheets.ts`, `sprites.ts` | Sprite sheets and procedural fallback sprites (see [[sprites]]) |
+| `src/render/spriteSheets.ts`, `sprites.ts` | Sprite sheets and procedural fallback sprites (see [[sprites]]); `sprites.ts` also draws text labels and chat speech bubbles (see [[scene-rendering]]) |
 | `public/sprites/*.webp` | Character atlases |
 | `public/staticwebapp.config.json` | SPA fallback, cache headers and security headers for Static Web Apps |
 
