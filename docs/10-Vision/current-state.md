@@ -25,7 +25,8 @@ Last deployed commit: `9002baf` (2026-12-13), protocol v3, server and client tog
 | HUD | Minimap with fog, party panel, d-pad with key labels, 4 skills with cooldowns, log and chat, mechanisms panel | [[controls-and-hud]] |
 | Network | Protocol v3, automatic reconnection | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
-| Tests | 22 shared tests (simulation, mechanisms and lint) and 4 server tests (API, permissions, validation, rooms) | [[local-development]] |
+| Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Not configured in production yet | [[join-notifications]] |
+| Tests | 26 shared tests (simulation, mechanisms and lint) and 15 server tests (API, permissions, validation, rooms, join notifications) | [[local-development]] |
 
 ## Not built yet
 

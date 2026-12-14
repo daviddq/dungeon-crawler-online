@@ -17,10 +17,13 @@ interface Client {
   ws: WebSocket;
   playerId: string;
   accountId: string | null;
+  accountName: string | null;
 }
 
 /** Ganchos para que el RoomManager reaccione a lo que pasa en la sala. */
 export interface RoomHooks {
+  /** Un jugador acaba de entrar (`account` null si es invitado). */
+  onJoin?(room: Room, name: string, account: { id: string; username: string } | null): void;
   /** Un jugador ha llegado a la salida (`accountId` null si es invitado). */
   onCleared?(room: Room, accountId: string | null): void;
   onPlayerDeath?(room: Room): void;
@@ -36,7 +39,7 @@ export class Room {
   constructor(
     readonly id: string,
     readonly mapData: DungeonMapData,
-    private readonly maxPlayers: number,
+    readonly maxPlayers: number,
     readonly info: Omit<RoomInfo, 'account'>,
     private readonly hooks: RoomHooks = {},
   ) {
@@ -51,6 +54,13 @@ export class Room {
     return this.clients.size;
   }
 
+  /** Nombres de usuario de los jugadores con sesión que están dentro. */
+  get accountNames(): string[] {
+    const names: string[] = [];
+    for (const c of this.clients.values()) if (c.accountName) names.push(c.accountName);
+    return names;
+  }
+
   isFull(): boolean {
     return this.clients.size >= this.maxPlayers;
   }
@@ -62,11 +72,12 @@ export class Room {
       this.start();
     }
     const playerId = randomUUID();
-    this.clients.set(ws, { ws, playerId, accountId: account?.id ?? null });
+    this.clients.set(ws, { ws, playerId, accountId: account?.id ?? null, accountName: account?.username ?? null });
     this.sim.addPlayer(playerId, name, characterClass);
     const room: RoomInfo = { ...this.info, account: account?.username ?? null };
     this.send(ws, { type: 'WELCOME', playerId, roomId: this.id, room, map: this.mapData, snapshot: this.sim.snapshot() });
     console.log(`[room ${this.id}] ${name} (${characterClass}) entra · ${this.clients.size}/${this.maxPlayers}`);
+    this.hooks.onJoin?.(this, name, account);
     return playerId;
   }
 

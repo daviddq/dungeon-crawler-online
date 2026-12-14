@@ -2,9 +2,15 @@
 // publicada y una sala privada por borrador que su autor está validando.
 import { TEST_DUNGEON } from '@dungeon/shared';
 import type { Account, Repository } from './db/repository.js';
-import { Room } from './Room.js';
+import type { JoinNotice, RoomPresence } from './notify.js';
+import { Room, type RoomHooks } from './Room.js';
 
 export const MAX_ROOMS = 50;
+
+export interface RoomManagerOptions {
+  /** Alguien ha entrado en una sala pública (cripta o mazmorra publicada; nunca validaciones). */
+  onPlayerJoined?(notice: JoinNotice): void;
+}
 
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
@@ -12,8 +18,25 @@ export class RoomManager {
   constructor(
     private readonly repo: Repository,
     private readonly maxPlayers: number,
+    private readonly options: RoomManagerOptions = {},
   ) {
-    this.rooms.set('main', new Room('main', TEST_DUNGEON, maxPlayers, { dungeonId: null, validationRun: false }));
+    this.rooms.set(
+      'main',
+      new Room('main', TEST_DUNGEON, maxPlayers, { dungeonId: null, validationRun: false }, {
+        onJoin: this.joinHook(null, TEST_DUNGEON.name),
+      }),
+    );
+  }
+
+  /** Estado de una sala para los avisos, o null si ya no existe. */
+  presence(roomId: string): RoomPresence | null {
+    const room = this.rooms.get(roomId);
+    return room ? { players: room.size, maxPlayers: room.maxPlayers, accounts: room.accountNames } : null;
+  }
+
+  private joinHook(dungeonId: string | null, dungeonTitle: string): RoomHooks['onJoin'] {
+    return (room, playerName, account) =>
+      this.options.onPlayerJoined?.({ roomId: room.id, dungeonId, dungeonTitle, playerName, accountName: account?.username ?? null });
   }
 
   get playerCount(): number {
@@ -37,6 +60,7 @@ export class RoomManager {
       if (existing) return existing;
       if (this.rooms.size >= MAX_ROOMS) return { error: 'El servidor está lleno. Prueba más tarde.' };
       const room = new Room(key, rec.map, this.maxPlayers, { dungeonId: rec.id, validationRun: false }, {
+        onJoin: this.joinHook(rec.id, rec.title),
         onCleared: () => void this.repo.incrementStat(rec.id, 'clear').catch(logDbError),
         onPlayerDeath: () => void this.repo.incrementStat(rec.id, 'death').catch(logDbError),
         onEmpty: (r) => this.rooms.delete(r.id),

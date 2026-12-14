@@ -44,6 +44,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0009-torch-light-pool]] | At most 8 torch lights, assigned to the torches nearest the camera |
 | [[0010-moving-walls]] | Moving walls as a third door kind, hidden in the minimap and HUD |
 | [[0011-procedural-audio]] | All sound synthesised with Web Audio, no sound files |
+| [[0012-join-notifications-telegram]] | Telegram notice to the owner when someone joins a room |
 
 ## Game
 
@@ -53,7 +54,7 @@ This vault and the code together are the **source of truth** for the project. Th
 ## Systems
 
 - [[simulation]] · [[network-protocol]] · [[server]] · [[client]]
-- [[scene-rendering]] · [[sprites]] · [[audio]] · [[database]]
+- [[scene-rendering]] · [[sprites]] · [[audio]] · [[database]] · [[join-notifications]]
 
 ## Operations
 

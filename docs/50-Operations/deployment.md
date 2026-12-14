@@ -1,6 +1,6 @@
 ---
 tags: [operations, deployment]
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 # Deployment
@@ -18,6 +18,32 @@ The **canonical runbook** is in the `azure` repo: `~/workspace/azure/docs/20-Ser
 The `azure` repo commits that add the service (`95d1b62`) and the shared Postgres (`5f06503`, `6dd1893`) are on its `main`.
 
 The database is documented in the `azure` repo: `docs/20-Services/postgres.md`. That covers deployment, `add-database.sh`, the daily dumps in `/opt/backups/postgres` and the restore steps. On the VM, `DATABASE_URL` lives in `/opt/services/dungeon/.env`. It was written by `add-database.sh` and never leaves the VM.
+
+## Join notifications (Telegram)
+
+The server can send the owner a Telegram message when someone joins a room (see [[join-notifications]]). It is optional: without the variables, the server runs as before.
+
+**1. Secrets on the VM.** Add the values to `/opt/services/dungeon/.env` on vm-core, for example with `ssh david@vm-core` and an editor. They never go into git or into the compose file:
+
+```
+TELEGRAM_BOT_TOKEN=<token from BotFather>
+TELEGRAM_CHAT_ID=<your chat id>
+NOTIFY_IGNORE_ACCOUNTS=<your username in the game>
+```
+
+**2. Pass them to the container.** The compose file lists its environment one variable at a time, so the `.env` alone is not enough. In the `azure` repo, add these lines under `environment:` in `services/dungeon/docker-compose.yml`, then copy the file to the VM:
+
+```yaml
+      # Join notifications (optional; empty = off). Values only in .env on the VM.
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:-}"
+      NOTIFY_IGNORE_ACCOUNTS: "${NOTIFY_IGNORE_ACCOUNTS:-}"
+      CLIENT_URL: "https://dungeons.${DOMAIN}"
+```
+
+As of 2026-12-14, this compose change has **not** been made yet.
+
+**3. Check.** After `docker compose up -d --build`, `docker logs dungeon` shows `[notify] Avisos de entrada por Telegram activos (ignorando: …)`. Join as a guest from another browser, and the message should arrive about 20 s later.
 
 ## Update the server
 
@@ -54,6 +80,7 @@ Then, in the `azure` repo:
 - The server log shows `[db] Migraciones aplicadas: N` only when there are new migrations.
 - The site serves the new bundle (`assets/index-<hash>.js`) and the sprite sheets return 200.
 - Ideally, play a real game: open the site and enter the dungeon in two tabs.
+- If notifications are configured, the log shows `[notify] … activos`, and a guest join sends the Telegram message.
 
 ## Rules
 

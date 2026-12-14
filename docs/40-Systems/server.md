@@ -12,8 +12,9 @@ Node 24 with `ws`, with no framework. A single process serves the game's **WebSo
 | File | Contents |
 |---|---|
 | `index.ts` | HTTP server, WebSocket server, connection limits, async `JOIN`, heartbeat, session sweeper, clean shutdown |
-| `RoomManager.ts` | Chooses or creates the room for a `JOIN` |
-| `Room.ts` | One `DungeonSimulation` and its clients. Hooks for clears, deaths and empty rooms |
+| `RoomManager.ts` | Chooses or creates the room for a `JOIN`. Reports joins to public rooms and each room's presence |
+| `Room.ts` | One `DungeonSimulation` and its clients. Hooks for joins, clears, deaths and empty rooms |
+| `notify.ts` | Telegram notices when someone joins (see [[join-notifications]]) |
 | `api.ts` | HTTP API: accounts and dungeons. CORS and rate limits |
 | `auth.ts` | scrypt password hashes, session tokens, the token's SHA-256 |
 | `db/db.ts` | `Db` interface over `pg` (production) or PGlite (development and tests) |
@@ -34,6 +35,7 @@ Node 24 with `ws`, with no framework. A single process serves the game's **WebSo
 - **Published rooms** record `clear` and `death` stats.
 - **Validation rooms:** when the author reaches the exit, the server runs `markValidated(id, revision)` and announces the result in the log. It only succeeds if the map has not changed since the room was opened. Validation runs do not count stats.
 - `JOIN` with a valid token uses the account's username as the player name.
+- Joining the test crypt or a published room can send the owner a Telegram notice; validation runs never do (see [[join-notifications]]).
 
 ## HTTP API
 
@@ -67,6 +69,8 @@ All routes are under `/api/`. JSON in and out, with errors as `{ error, issues? 
 | `DATABASE_URL` | empty | PostgreSQL. **Required in production** |
 | `PGLITE_DIR` | `<repo>/.data/pglite` | PGlite folder when there is no `DATABASE_URL`, or `memory` |
 | `CORS_ORIGINS` | `*` | Origins allowed to call the API, separated by commas. In production: `https://dungeons.daviddiaz.es` |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Join notifications, off without both. The token is secret |
+| `NOTIFY_IGNORE_ACCOUNTS`, `CLIENT_URL`, `NOTIFY_BATCH_SECONDS`, `NOTIFY_COOLDOWN_MINUTES`, `TELEGRAM_API_URL` | see [[join-notifications]] | Tuning for join notifications |
 
 The session tokens are bearer tokens and there are no cookies, so CORS only controls which origins may call the API.
 
@@ -79,6 +83,8 @@ Returns `{ ok, players, rooms, tickRate, database }`, where `database` is `postg
 `packages/server/Dockerfile` is multi-stage on `node:24-alpine`. The build context is the repo root. It only installs and builds `shared` and `server`, runs as the `node` user, and has a `HEALTHCHECK` with `wget` against `/health`. The `node` user cannot write to `/app`, so **without `DATABASE_URL` the container fails at startup** because PGlite cannot create its folder. That is intended: production must use Postgres. See [[deployment]].
 
 ## Tests
+
+`packages/server/test/notify.test.ts` covers join notifications (see [[join-notifications]]).
 
 `packages/server/test/api.test.ts`, run with `npm test` against in-memory PGlite. It covers:
 

@@ -7,6 +7,12 @@ if (existsSync(rootEnv)) {
   process.loadEnvFile(rootEnv);
 }
 
+/** Número >= 0 de una variable de entorno, o el valor por defecto. */
+function nonNegative(value: string | undefined, fallback: number): number {
+  const n = Number(value?.trim() || NaN);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
 const defaultPgliteDir = fileURLToPath(new URL('../../../.data/pglite', import.meta.url));
 
 export const config = {
@@ -18,4 +24,16 @@ export const config = {
   /** Orígenes permitidos para la API HTTP (CORS), separados por comas; "*" = cualquiera. */
   corsOrigins: (process.env.CORS_ORIGINS ?? '*').split(',').map((s) => s.trim()).filter(Boolean),
   maxPlayersPerRoom: 4,
+  /** Avisos por Telegram cuando alguien entra en una sala. Sin token o chat, desactivados. */
+  notify: {
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN?.trim() || null,
+    telegramChatId: process.env.TELEGRAM_CHAT_ID?.trim() || null,
+    telegramApiUrl: process.env.TELEGRAM_API_URL?.trim() || 'https://api.telegram.org',
+    /** URL del cliente para el enlace "Únete". */
+    clientUrl: process.env.CLIENT_URL?.trim() || 'https://dungeons.daviddiaz.es',
+    /** Cuentas que no avisan al entrar (el dueño), separadas por comas. */
+    ignoreAccounts: (process.env.NOTIFY_IGNORE_ACCOUNTS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    batchSeconds: nonNegative(process.env.NOTIFY_BATCH_SECONDS, 20),
+    cooldownMinutes: nonNegative(process.env.NOTIFY_COOLDOWN_MINUTES, 30),
+  },
 };

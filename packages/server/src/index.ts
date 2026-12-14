@@ -8,6 +8,7 @@ import { connectPglite, connectPostgres, type Db } from './db/db.js';
 import { migrate } from './db/migrations.js';
 import { Repository } from './db/repository.js';
 import { config } from './env.js';
+import { createTelegramSender, JoinNotifier } from './notify.js';
 import type { Room } from './Room.js';
 import { RoomManager } from './RoomManager.js';
 
@@ -30,7 +31,10 @@ async function main(): Promise<void> {
   const applied = await migrate(db);
   if (applied.length > 0) console.log(`[db] Migraciones aplicadas: ${applied.join(', ')}`);
   const repo = new Repository(db);
-  const rooms = new RoomManager(repo, config.maxPlayersPerRoom);
+  const notifier = createNotifier(() => rooms);
+  const rooms = new RoomManager(repo, config.maxPlayersPerRoom, {
+    onPlayerJoined: (n) => notifier?.playerJoined(n),
+  });
   const handleApi = createApi(repo, { corsOrigins: config.corsOrigins });
 
   const http = createServer((req, res) => {
@@ -137,6 +141,7 @@ async function main(): Promise<void> {
   });
 
   const shutdown = () => {
+    notifier?.dispose();
     clearInterval(heartbeat);
     clearInterval(sweeper);
     wss.close();
@@ -146,6 +151,24 @@ async function main(): Promise<void> {
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+}
+
+/** Avisos de entrada por Telegram si están configurados; si no, null. */
+function createNotifier(rooms: () => RoomManager): JoinNotifier | null {
+  const n = config.notify;
+  if (!n.telegramBotToken || !n.telegramChatId) {
+    if (n.telegramBotToken || n.telegramChatId) console.warn('[notify] Faltan TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID: avisos desactivados.');
+    return null;
+  }
+  console.log(`[notify] Avisos de entrada por Telegram activos (ignorando: ${n.ignoreAccounts.join(', ') || 'nadie'}).`);
+  return new JoinNotifier({
+    send: createTelegramSender({ botToken: n.telegramBotToken, chatId: n.telegramChatId, apiUrl: n.telegramApiUrl }),
+    presence: (roomId) => rooms().presence(roomId),
+    clientUrl: n.clientUrl,
+    ignoreAccounts: n.ignoreAccounts,
+    batchMs: n.batchSeconds * 1000,
+    cooldownMs: n.cooldownMinutes * 60_000,
+  });
 }
 
 main().catch((err) => {
