@@ -22,6 +22,6 @@ The user liked the new start screen but found the map static. They asked for clo
 
 Build and tests pass. In the browser, with a mock API with seven dungeons: centring near the edges, the popup above and below, a dungeon without a plot, Escape, clicking empty map, 375×700 with the group options open, server down, failed entry, choosing a plot, and a real game in the crypt against a local server. In Chrome at 2560×1311 the frame rate was the same with and without the map (32 fps, the limit of that display).
 
-## Pending
+## Deployment
 
-- Not deployed and not pushed.
+Pushed and deployed on 2026-12-15 at the user's request. Client only (`c8a99fa`): server and shared have not changed since `aa0ff41`. The live site serves `main-CvXwyOy8.js`; the animated map and the popup on the published dungeon were checked in Chrome without console errors. No game was played in production.
