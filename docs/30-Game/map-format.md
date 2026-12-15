@@ -11,7 +11,7 @@ The same JSON serves the test map (`shared/src/maps/test-dungeon.json`) and the 
 {
   "version": 1,
   "name": "Cripta de Pruebas",
-  "width": 12, "height": 12,          // 3..64
+  "width": 12, "height": 12,          // 3..128 (MIN_MAP_SIZE..MAX_MAP_SIZE)
   "rows": ["############", "#..#....", ...], // '#' wall · '.' floor · 'O' pit
   "spawn": { "x": 1, "y": 1, "facing": "S" },
   "torches": [{ "x": 1, "y": 0, "face": "S" }],            // on a WALL; face = towards the floor
@@ -45,7 +45,7 @@ The same JSON serves the test map (`shared/src/maps/test-dungeon.json`) and the 
 
 `validateDungeonData(raw)` is for untrusted input, such as a map read from the database. It checks:
 
-- integer dimensions between 3 and 64;
+- integer dimensions between 3 and 128 (`MIN_MAP_SIZE`, `MAX_MAP_SIZE`; 64 until 2026-12-15, see [[0019-chunked-instanced-dungeon-geometry]]);
 - the number of rows and the length of each row;
 - that every character is known;
 - a valid `spawn`;
@@ -58,7 +58,7 @@ It also checks the type of each field: facings, enemy type (`ENEMY_TYPES`), trap
 | Errors | Warnings |
 |---|---|
 | Name shorter than 3 or longer than 48 characters | Lever or plate not linked to any door |
-| More than 64 objects of one kind | Lever, plate, item or chest that cannot be reached |
+| More than 128 objects of one kind (`MAX_OBJECTS_PER_KIND`) | Lever, plate, item or chest that cannot be reached |
 | Invalid or repeated ids (levers, plates, doors, enemies, chests and items share one namespace; `[A-Za-z0-9_-]{1,32}`) | `timer` on a `LATCH` plate |
 | Spawn or exit missing or not on floor | Empty chest |
 | Torch or lever not on a wall, or not facing floor | More locks of a colour than keys of that colour, or keys with no lock |

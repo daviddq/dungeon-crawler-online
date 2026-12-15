@@ -23,6 +23,9 @@ export const MIN_TIMER_S = 1;
 export const MAX_TIMER_S = 120;
 /** Oro máximo de un cofre o montón. */
 export const MAX_GOLD = 9999;
+/** Lado mínimo y máximo de una mazmorra (casillas). El cliente dibuja el mapa por trozos cercanos. */
+export const MIN_MAP_SIZE = 3;
+export const MAX_MAP_SIZE = 128;
 
 /** Separa una condición de puerta: "!id" = el disparador debe estar inactivo. */
 export function parseCondition(cond: string): { id: string; negated: boolean } {
@@ -48,8 +51,9 @@ export function validateDungeonData(raw: unknown): DungeonMapData {
   };
   if (typeof raw !== 'object' || raw === null) fail('map_data debe ser un objeto');
   const d = raw as Record<string, unknown>;
-  if (!isInt(d.width) || !isInt(d.height) || d.width < 3 || d.height < 3 || d.width > 64 || d.height > 64) {
-    fail('width/height inválidos (3..64)');
+  const sizeOk = (v: unknown) => isInt(v) && v >= MIN_MAP_SIZE && v <= MAX_MAP_SIZE;
+  if (!sizeOk(d.width) || !sizeOk(d.height)) {
+    fail(`width/height inválidos (${MIN_MAP_SIZE}..${MAX_MAP_SIZE})`);
   }
   const width = d.width as number;
   const height = d.height as number;

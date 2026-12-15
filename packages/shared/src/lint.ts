@@ -14,8 +14,11 @@ export interface DungeonIssue {
 }
 
 export const MAX_TITLE_LENGTH = 48;
-/** Límite de objetos por lista (evita mapas abusivos). */
-export const MAX_OBJECTS_PER_KIND = 64;
+/**
+ * Límite de objetos por lista (evita mapas abusivos). Acota también el tamaño
+ * del mapa en JSON (cuerpo HTTP de 256 KB) y de cada STATE, que lleva todas las entidades.
+ */
+export const MAX_OBJECTS_PER_KIND = 128;
 
 /**
  * Revisa un mapa ya validado en forma. Los `error` impiden guardar/jugar;
