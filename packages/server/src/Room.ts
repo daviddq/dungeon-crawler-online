@@ -11,6 +11,7 @@ import {
   type PlayerCommand,
   type RoomInfo,
   type ServerMessage,
+  type WorldPlot,
 } from '@dungeon/shared';
 
 interface Client {
@@ -62,6 +63,8 @@ export class Room {
   private readonly players = new Map<string, Client>();
   private readonly bySocket = new Map<WebSocket, Client>();
   private timer: NodeJS.Timeout | null = null;
+  /** Parcela de la mazmorra en el mundo; se refresca en cada entrada (el autor puede moverla). */
+  private plot: WorldPlot | null = null;
 
   constructor(
     readonly id: string,
@@ -72,6 +75,11 @@ export class Room {
     private readonly options: RoomOptions = {},
   ) {
     this.sim = this.createSim();
+  }
+
+  /** Parcela que se anuncia en los próximos WELCOME. */
+  setPlot(plot: WorldPlot | null): void {
+    this.plot = plot;
   }
 
   private clock(): number {
@@ -259,7 +267,7 @@ export class Room {
 
   private welcome(c: Client, resumed: boolean): void {
     if (!c.ws) return;
-    const room: RoomInfo = { ...this.info, account: c.accountName };
+    const room: RoomInfo = { ...this.info, account: c.accountName, plot: this.plot };
     this.send(c.ws, {
       type: 'WELCOME',
       playerId: c.playerId,

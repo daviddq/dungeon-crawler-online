@@ -32,12 +32,16 @@ function dungeon(id: string, title: string): DungeonRecord {
 function setup() {
   const notices: JoinNotice[] = [];
   const records = new Map([PUBLISHED, OTHER].map((id, i) => [id, dungeon(id, `Mazmorra ${i + 1}`)]));
+  // Parcelas: la publicada está en (10, 20); la otra no tiene. El bioma sale de la x.
+  const plots = new Map<string, { x: number; y: number }>([[PUBLISHED, { x: 10, y: 20 }]]);
   const repo = {
     getDungeon: async (id: string) => records.get(id) ?? null,
+    getDungeonPlot: async (id: string) => plots.get(id) ?? null,
+    getWorldBiome: async (x: number) => (x === 10 ? 'FOREST' : x === 11 ? 'SNOW' : 'MOUNTAIN'),
     incrementStat: async () => {},
   } as unknown as Repository;
   const rooms = new RoomManager(repo, 4, { onPlayerJoined: (n) => notices.push(n), reconnectGraceMs: 60_000 });
-  return { rooms, notices };
+  return { rooms, notices, plots };
 }
 
 function fakeWs() {
@@ -152,4 +156,21 @@ test('el límite de salas también cuenta las instancias', async () => {
   for (let i = 0; i < MAX_ROOMS; i++) players.push(await enter(rooms, PUBLISHED, 'new'));
   assert.deepEqual(await rooms.open(undefined, null), { error: 'El servidor está lleno. Prueba más tarde.' });
   leaveAll(players);
+});
+
+test('el WELCOME lleva la parcela y su bioma: la salida es un portal hacia allí', async () => {
+  const { rooms, plots } = setup();
+  const welcome = (sent: ServerMessage[]) => sent.filter((m) => m.type === 'WELCOME').at(-1) as Extract<ServerMessage, { type: 'WELCOME' }>;
+  const crypt = await enter(rooms);
+  assert.deepEqual(welcome(crypt.sent).room.plot, { x: 64, y: 64, biome: 'MOUNTAIN' });
+  const a = await enter(rooms, PUBLISHED);
+  assert.deepEqual(welcome(a.sent).room.plot, { x: 10, y: 20, biome: 'FOREST' });
+  const none = await enter(rooms, OTHER);
+  assert.equal(welcome(none.sent).room.plot, null);
+  // El autor mueve la mazmorra con la instancia abierta: quien entra después lo ve.
+  plots.set(PUBLISHED, { x: 11, y: 20 });
+  const b = await enter(rooms, PUBLISHED);
+  assert.equal(b.room, a.room);
+  assert.deepEqual(welcome(b.sent).room.plot, { x: 11, y: 20, biome: 'SNOW' });
+  leaveAll([crypt, a, none, b]);
 });

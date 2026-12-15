@@ -1,5 +1,6 @@
 // Protocolo cliente <-> servidor (JSON sobre WebSocket).
 import type {
+  Biome,
   CharacterClass,
   DungeonMapData,
   GameEvent,
@@ -67,6 +68,20 @@ export interface RoomInfo {
   account: string | null;
   /** Código de invitación si la instancia es privada; null si es pública. */
   party: string | null;
+  /**
+   * Parcela del mundo donde está la mazmorra, con su bioma: la salida es un
+   * portal que lleva de vuelta allí. La cripta está en el centro del mundo.
+   * null = sin parcela (borrador, mapa de prueba). Opcional: los servidores
+   * anteriores a 2026-12-15 no la envían.
+   */
+  plot?: WorldPlot | null;
+}
+
+/** Casilla del mapamundi y su bioma. */
+export interface WorldPlot {
+  x: number;
+  y: number;
+  biome: Biome;
 }
 
 export type ServerMessage =

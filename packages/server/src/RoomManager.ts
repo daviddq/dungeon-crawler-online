@@ -7,7 +7,7 @@
 //   entran los demás.
 // Los borradores tienen además una sala privada de validación por autor.
 import { randomInt } from 'node:crypto';
-import { PARTY_CODE_ALPHABET, PARTY_CODE_LENGTH, TEST_DUNGEON, type DungeonMapData } from '@dungeon/shared';
+import { OFFICIAL_CRYPT_TILE, PARTY_CODE_ALPHABET, PARTY_CODE_LENGTH, TEST_DUNGEON, type DungeonMapData, type WorldPlot } from '@dungeon/shared';
 import type { Account, DungeonRecord, Repository } from './db/repository.js';
 import type { JoinNotice, RoomPresence } from './notify.js';
 import { Room, type RoomHooks, type RoomOptions } from './Room.js';
@@ -67,6 +67,23 @@ export class RoomManager {
   }
 
   async open(dungeonId: string | undefined, account: Account | null, party?: PartyRequest): Promise<Room | { error: string }> {
+    const room = await this.openRoom(dungeonId, account, party);
+    if ('error' in room) return room;
+    // La salida lleva a la parcela de la mazmorra: se consulta en cada entrada
+    // porque el autor puede moverla mientras la instancia sigue abierta.
+    room.setPlot(await this.plotOf(room.info.dungeonId).catch(logDbErrorNull));
+    return room;
+  }
+
+  /** Parcela y bioma de una mazmorra (null = la cripta, en el centro del mundo). */
+  private async plotOf(dungeonId: string | null): Promise<WorldPlot | null> {
+    const at = dungeonId ? await this.repo.getDungeonPlot(dungeonId) : OFFICIAL_CRYPT_TILE;
+    if (!at) return null;
+    const biome = await this.repo.getWorldBiome(at.x, at.y);
+    return biome ? { x: at.x, y: at.y, biome } : null;
+  }
+
+  private async openRoom(dungeonId: string | undefined, account: Account | null, party?: PartyRequest): Promise<Room | { error: string }> {
     let rec: DungeonRecord | null = null;
     if (dungeonId) {
       rec = await this.repo.getDungeon(dungeonId);
@@ -175,4 +192,9 @@ export class RoomManager {
 
 function logDbError(err: unknown): void {
   console.warn('[db]', err instanceof Error ? err.message : err);
+}
+
+function logDbErrorNull(err: unknown): null {
+  logDbError(err);
+  return null;
 }

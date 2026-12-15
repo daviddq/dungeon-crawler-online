@@ -52,6 +52,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0017-dungeon-instances-and-party-codes]] | Each dungeon runs as instances: public matchmaking up to 4, private parties by invite code |
 | [[0018-world-map-and-plots]] | A 128×128 world generated once and stored; authors place published dungeons on plots |
 | [[0019-chunked-instanced-dungeon-geometry]] | Dungeon geometry in instanced 8×8 chunks hidden beyond the fog; dungeons up to 128×128 |
+| [[0020-exit-portal-to-the-plot]] | The exit is a portal in the plot's biome colours; clearing returns to the start screen, zoomed onto the dungeon's plot |
 
 ## Game
 

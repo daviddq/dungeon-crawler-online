@@ -291,6 +291,20 @@ export class Repository {
     return encodeWorld({ width, height, biomes: rows.map((r) => r.biome), types: rows.map((r) => r.tile_type) });
   }
 
+  /** Parcela de una mazmorra, o null si no tiene (o no existe). */
+  async getDungeonPlot(id: string): Promise<{ x: number; y: number } | null> {
+    if (!isUuid(id)) return null;
+    const rows = await this.db.query<{ x: number | null; y: number | null }>('select tile_x as x, tile_y as y from dungeons where id = $1', [id]);
+    const r = rows[0];
+    return r && r.x !== null && r.y !== null ? { x: r.x, y: r.y } : null;
+  }
+
+  /** Bioma de una casilla del mundo, o null si el mundo no está sembrado. */
+  async getWorldBiome(x: number, y: number): Promise<Biome | null> {
+    const rows = await this.db.query<{ biome: Biome }>('select biome from world_tiles where x = $1 and y = $2', [x, y]);
+    return rows[0]?.biome ?? null;
+  }
+
   /** Parcelas ocupadas por cualquier mazmorra, publicada o no. */
   async listTakenPlots(): Promise<{ x: number; y: number }[]> {
     return this.db.query<{ x: number; y: number }>('select tile_x as x, tile_y as y from dungeons where tile_x is not null');

@@ -24,12 +24,12 @@ JSON over WebSocket. Defined in `shared`, so client and server share the types. 
 
 | Message | When |
 |---|---|
-| `WELCOME` | After `JOIN`: `playerId`, `roomId`, `room` (`RoomInfo`: `dungeonId`, `validationRun`, `account`, `party`: the invite code of a private instance, or `null`), the full `map` (`DungeonMapData`), the first `snapshot`, `resumeToken` (secret; send it as `JOIN.resume` to reconnect) and `resumed` (true when it is the same player as before a drop) |
+| `WELCOME` | After `JOIN`: `playerId`, `roomId`, `room` (`RoomInfo`: `dungeonId`, `validationRun`, `account`, `party`: the invite code of a private instance, or `null`; `plot`: `{ x, y, biome }` of the dungeon's world-map plot, or `null`, see [[0020-exit-portal-to-the-plot]]), the full `map` (`DungeonMapData`), the first `snapshot`, `resumeToken` (secret; send it as `JOIN.resume` to reconnect) and `resumed` (true when it is the same player as before a drop) |
 | `STATE` | `snapshot`, only when something changed |
 | `EVENTS` | List of `GameEvent` |
 | `ERROR` | `message`: incompatible protocol, room full, dungeon missing or not published, server full. The server then closes and the client does not retry |
 
-`resume`, `resumeToken`, `resumed`, `JOIN.party` and `RoomInfo.party` were added on 2026-12-15 without a version bump: they are optional, and old clients ignore them (see [[0015-resume-after-a-drop]] and [[0017-dungeon-instances-and-party-codes]]).
+`resume`, `resumeToken`, `resumed`, `JOIN.party`, `RoomInfo.party` and `RoomInfo.plot` were added on 2026-12-15 without a version bump: they are optional, and old clients ignore them (see [[0015-resume-after-a-drop]] and [[0017-dungeon-instances-and-party-codes]]).
 
 ## Close codes
 
