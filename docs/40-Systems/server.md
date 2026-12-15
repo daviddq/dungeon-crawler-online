@@ -49,6 +49,8 @@ All routes are under `/api/`. JSON in and out, with errors as `{ error, issues? 
 | `POST /api/auth/login` | — | Same input → `{token, account}` |
 | `POST /api/auth/logout` | token | Deletes the session |
 | `GET /api/me` | token | `{account}` |
+| `POST /api/auth/password` | token | `{currentPassword, newPassword}` → `{token, account}`. Wrong current password: 403. Closes **every** session of the account, then issues a new one for the caller |
+| `DELETE /api/me` | token | `{password}` → deletes the account with its sessions, characters and dungeons (cascade). Wrong password: 403 |
 | `GET /api/dungeons` | — | Published dungeons (summaries) |
 | `GET /api/dungeons/mine` | token | The caller's dungeons, drafts included |
 | `GET /api/dungeons/:id` | — / owner | Full dungeon with `map`. Drafts are visible only to their owner (404 for anyone else) |
@@ -59,7 +61,7 @@ All routes are under `/api/`. JSON in and out, with errors as `{ error, issues? 
 - **Maps** go through `validateDungeonData`, then `normalizeDungeonData` (unknown fields are dropped), then `lintDungeon`. Any lint error gives 422 with `issues` (see [[map-format]]).
 - **Limits:**
   - body size: 256 KB;
-  - 10 sign-up or login attempts per minute per IP (the last `X-Forwarded-For` entry, which Traefik sets);
+  - 10 attempts per minute per IP (the last `X-Forwarded-For` entry, which Traefik sets) shared by sign-up, login, password change and account deletion. `ApiOptions.authAttemptsPerMinute` changes it; the tests raise it;
   - 60 writes per minute per account.
 - **Sessions** last 30 days. Expired sessions are swept every hour.
 
@@ -95,6 +97,7 @@ Returns `{ ok, players, rooms, tickRate, database }`, where `database` is `postg
 - migrations and their idempotence;
 - scrypt;
 - register, login, `/me` and logout;
+- changing the password (current password required, other sessions closed) and deleting the account (password required, dungeons deleted, the name freed);
 - dungeon CRUD and permissions;
 - validation tied to the revision, and editing unpublishing a dungeon;
 - room selection for drafts and published dungeons.

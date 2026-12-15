@@ -109,6 +109,20 @@ export class ApiClient {
     }
   }
 
+  /** Cambia la contraseña. El servidor cierra las demás sesiones y da una nueva. */
+  async changePassword(currentPassword: string, newPassword: string): Promise<Session> {
+    const r = await this.request<{ token: string; account: { username: string } }>('POST', '/api/auth/password', { currentPassword, newPassword });
+    const s = { token: r.token, username: r.account.username };
+    saveSession(s);
+    return s;
+  }
+
+  /** Borra la cuenta y todas sus mazmorras (no se puede deshacer). */
+  async deleteAccount(password: string): Promise<void> {
+    await this.request('DELETE', '/api/me', { password });
+    saveSession(null);
+  }
+
   /** Comprueba que la sesión guardada sigue viva (la borra si no). */
   async checkSession(): Promise<Session | null> {
     const s = loadSession();

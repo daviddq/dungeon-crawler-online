@@ -20,7 +20,7 @@ before(async () => {
   assert.deepEqual(await migrate(db), [1]);
   assert.deepEqual(await migrate(db), [], 'las migraciones son idempotentes');
   repo = new Repository(db);
-  const api = createApi(repo, { corsOrigins: ['*'] });
+  const api = createApi(repo, { corsOrigins: ['*'], authAttemptsPerMinute: 1000 });
   server = createServer((req, res) => void api(req, res).then((h) => h || res.writeHead(404).end()));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -63,6 +63,41 @@ test('registro, login, /me y logout', async () => {
   assert.equal((await call('GET', '/api/me', undefined, token)).body.account.username, 'Ana');
   assert.equal((await call('POST', '/api/auth/logout', {}, token)).status, 200);
   assert.equal((await call('GET', '/api/me', undefined, token)).status, 401);
+});
+
+test('cambiar la contraseña exige la actual y cierra las demás sesiones', async () => {
+  const token = await register('Eva');
+  const other = (await call('POST', '/api/auth/login', { username: 'eva', password: 'contraseña-segura' })).body.token as string;
+
+  assert.equal((await call('POST', '/api/auth/password', { currentPassword: 'contraseña-segura', newPassword: 'nueva-clave-1' })).status, 401);
+  assert.equal((await call('POST', '/api/auth/password', { currentPassword: 'mal', newPassword: 'nueva-clave-1' }, token)).status, 403);
+  assert.equal((await call('POST', '/api/auth/password', { currentPassword: 'contraseña-segura', newPassword: 'corta' }, token)).status, 400);
+
+  const changed = await call('POST', '/api/auth/password', { currentPassword: 'contraseña-segura', newPassword: 'nueva-clave-1' }, token);
+  assert.equal(changed.status, 200);
+  assert.equal(changed.body.account.username, 'Eva');
+  const fresh = changed.body.token as string;
+  assert.notEqual(fresh, token);
+  assert.equal((await call('GET', '/api/me', undefined, token)).status, 401, 'la sesión de antes se cierra');
+  assert.equal((await call('GET', '/api/me', undefined, other)).status, 401, 'y la de otros dispositivos');
+  assert.equal((await call('GET', '/api/me', undefined, fresh)).status, 200);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'eva', password: 'contraseña-segura' })).status, 401);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'eva', password: 'nueva-clave-1' })).status, 200);
+});
+
+test('borrar la cuenta exige la contraseña y se lleva sus mazmorras', async () => {
+  const token = await register('Fede');
+  const d = (await call('POST', '/api/dungeons', { map: { ...TEST_DUNGEON, name: 'Cripta de Fede' } }, token)).body.dungeon;
+  assert.equal((await call('DELETE', '/api/me', { password: 'contraseña-segura' })).status, 401);
+  assert.equal((await call('DELETE', '/api/me', { password: 'otra-cosa' }, token)).status, 403);
+  assert.equal((await call('GET', '/api/me', undefined, token)).status, 200, 'sigue viva tras el intento fallido');
+
+  assert.equal((await call('DELETE', '/api/me', { password: 'contraseña-segura' }, token)).status, 200);
+  assert.equal((await call('GET', '/api/me', undefined, token)).status, 401);
+  assert.equal((await call('POST', '/api/auth/login', { username: 'Fede', password: 'contraseña-segura' })).status, 401);
+  assert.equal(await repo.getDungeon(d.id), null);
+  // El nombre queda libre.
+  await register('fede');
 });
 
 test('mazmorras: crear, permisos, validar y despublicar al editar', async () => {

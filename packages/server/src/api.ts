@@ -88,10 +88,12 @@ function parseMap(raw: unknown): DungeonMapData {
 
 export interface ApiOptions {
   corsOrigins: string[];
+  /** Intentos de registro, login y cambios de cuenta por minuto e IP (10 por defecto). */
+  authAttemptsPerMinute?: number;
 }
 
 export function createApi(repo: Repository, opts: ApiOptions) {
-  const authLimiter = new RateLimiter(10, 60_000);
+  const authLimiter = new RateLimiter(opts.authAttemptsPerMinute ?? 10, 60_000);
   const writeLimiter = new RateLimiter(60, 60_000);
 
   const cors = (req: IncomingMessage): Record<string, string> => {
@@ -131,6 +133,19 @@ export function createApi(repo: Repository, opts: ApiOptions) {
     return { token, account };
   };
 
+  const validNewPassword = (password: string) => {
+    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+      throw new HttpError(400, `La contraseña debe tener entre ${MIN_PASSWORD_LENGTH} y ${MAX_PASSWORD_LENGTH} caracteres.`);
+    }
+  };
+
+  /** Comprueba la contraseña actual de la cuenta (403 si no coincide). */
+  const requirePassword = async (account: Account, password: unknown) => {
+    const stored = await repo.getPasswordHash(account.id);
+    const ok = typeof password === 'string' && password.length <= MAX_PASSWORD_LENGTH && stored !== null && (await verifyPassword(password, stored));
+    if (!ok) throw new HttpError(403, 'La contraseña actual no es correcta.');
+  };
+
   const credentials = (body: Record<string, unknown>) => {
     const username = typeof body.username === 'string' ? body.username.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
@@ -146,9 +161,7 @@ export function createApi(repo: Repository, opts: ApiOptions) {
         if (!authLimiter.allow(`auth:${clientIp(req)}`)) throw new HttpError(429, 'Demasiados intentos. Espera un minuto.');
         const { username, password } = credentials(await readJson(req));
         if (!USERNAME_RE.test(username)) throw new HttpError(400, 'El usuario debe tener 3-20 caracteres: letras, números, _ o -.');
-        if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
-          throw new HttpError(400, `La contraseña debe tener entre ${MIN_PASSWORD_LENGTH} y ${MAX_PASSWORD_LENGTH} caracteres.`);
-        }
+        validNewPassword(password);
         const account = await repo.createAccount(username, await hashPassword(password));
         if (!account) throw new HttpError(409, 'Ese nombre de usuario ya existe.');
         return [201, await issueSession(account)];
@@ -175,6 +188,33 @@ export function createApi(repo: Repository, opts: ApiOptions) {
       },
     ],
     ['GET', /^\/api\/me$/, async (req) => [200, { account: await requireAccount(req) }]],
+    [
+      'POST',
+      /^\/api\/auth\/password$/,
+      async (req) => {
+        const account = await requireAccount(req);
+        if (!authLimiter.allow(`auth:${clientIp(req)}`)) throw new HttpError(429, 'Demasiados intentos. Espera un minuto.');
+        const body = await readJson(req);
+        const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+        validNewPassword(newPassword);
+        await requirePassword(account, body.currentPassword);
+        await repo.updatePassword(account.id, await hashPassword(newPassword));
+        // Cierra las demás sesiones (otros dispositivos) y da una nueva a esta.
+        await repo.deleteSessionsForAccount(account.id);
+        return [200, await issueSession(account)];
+      },
+    ],
+    [
+      'DELETE',
+      /^\/api\/me$/,
+      async (req) => {
+        const account = await requireAccount(req);
+        if (!authLimiter.allow(`auth:${clientIp(req)}`)) throw new HttpError(429, 'Demasiados intentos. Espera un minuto.');
+        await requirePassword(account, (await readJson(req)).password);
+        await repo.deleteAccount(account.id);
+        return [200, { ok: true }];
+      },
+    ],
     ['GET', /^\/api\/dungeons$/, async () => [200, { dungeons: await repo.listPublishedDungeons() }]],
     [
       'GET',

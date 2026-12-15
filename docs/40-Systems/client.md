@@ -33,6 +33,7 @@ Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vit
 - **Server:** `?server=`, then `VITE_SERVER_URL`, otherwise `ws://<same host>:2567`. The HTTP API is the same host with `http(s)://`.
 - **Online menu:**
   - The account widget handles sign-in and sign-up; the session is stored in `localStorage` as `dungeon.session`.
+  - Signed in, its **Cuenta** button opens a panel to change the password (current one plus the new one twice) and to delete the account (password plus a `confirm()`). The same widget is in the editor.
   - The character name does not depend on the session: the field stays editable when signed in. The last name used is saved in `localStorage` as `dungeon.playerName`.
   - The dungeon picker lists the test crypt, the published dungeons and the player's own drafts. `?dungeon=<id>` preselects one.
   - A `401` from the API clears the stored session.

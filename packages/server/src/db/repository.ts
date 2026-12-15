@@ -86,6 +86,21 @@ export class Repository {
     return r ? { id: r.id, username: r.username, passwordHash: r.password_hash } : null;
   }
 
+  async getPasswordHash(accountId: string): Promise<string | null> {
+    const rows = await this.db.query<{ password_hash: string }>('select password_hash from accounts where id = $1', [accountId]);
+    return rows[0]?.password_hash ?? null;
+  }
+
+  async updatePassword(accountId: string, passwordHash: string): Promise<void> {
+    await this.db.query('update accounts set password_hash = $2 where id = $1', [accountId, passwordHash]);
+  }
+
+  /** Borra la cuenta y, en cascada, sus sesiones, personajes y mazmorras. */
+  async deleteAccount(accountId: string): Promise<boolean> {
+    const rows = await this.db.query<{ id: string }>('delete from accounts where id = $1 returning id', [accountId]);
+    return rows.length > 0;
+  }
+
   // ------------------------------------------------------------- sesiones
   async createSession(tokenHash: string, accountId: string, ttlMs: number): Promise<void> {
     await this.db.query(
@@ -105,6 +120,11 @@ export class Repository {
 
   async deleteSession(tokenHash: string): Promise<void> {
     await this.db.query('delete from sessions where token_hash = $1', [tokenHash]);
+  }
+
+  /** Cierra todas las sesiones de una cuenta (p. ej., tras cambiar la contraseña). */
+  async deleteSessionsForAccount(accountId: string): Promise<void> {
+    await this.db.query('delete from sessions where account_id = $1', [accountId]);
   }
 
   async deleteExpiredSessions(): Promise<void> {
