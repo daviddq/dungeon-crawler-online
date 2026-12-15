@@ -23,7 +23,7 @@ import {
 } from '@dungeon/shared';
 import type { ConnectionStatus, GameConnection, JoinRequest } from '../net/connection';
 import { DungeonRenderer } from '../render/DungeonRenderer';
-import { PORTAL_PALETTES } from '../render/sprites';
+import { PORTAL_PALETTES } from '../render/portal';
 import type { DungeonMaterials } from '../render/textures';
 import { Hud, type PartyMember } from '../hud/Hud';
 import { Minimap } from '../hud/Minimap';

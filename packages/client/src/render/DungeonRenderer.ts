@@ -31,13 +31,12 @@ import {
   glowTexture,
   type LootIcon,
   lootTagTexture,
-  PORTAL_PALETTES,
-  portalTexture,
   skeletonTexture,
   speechBubbleTexture,
   speechDurationMs,
   textSprite,
 } from './sprites';
+import { PORTAL_HOLE, PORTAL_PALETTES, PORTAL_VIEW, portalSpiralTexture, portalViewTexture } from './portal';
 import {
   CELL_FEET,
   isSheetLoaded,
@@ -104,8 +103,10 @@ const BUBBLE_REF_DIST = 3.2;
 const BUBBLE_MAX_GROW = 4;
 const SELF_BUBBLE_PX = 0.0011;
 const SELF_BUBBLE_Y = -0.2;
-/** Partículas que suben del portal de salida. */
-const PORTAL_MOTES = 14;
+/** Portal de salida: lado de la espiral, altura de su centro y chispas que absorbe. */
+const PORTAL_SIZE = 1.85;
+const PORTAL_Y = 1.2;
+const PORTAL_MOTES = 18;
 const BUBBLE_POP_MS = 140;
 const BUBBLE_FADE_MS = 400;
 /** Niebla lineal: profundidad en vista (unidades) donde empieza y donde ya lo cubre todo. */
@@ -289,8 +290,14 @@ export class DungeonRenderer {
   private exitFx: {
     ring: THREE.Mesh;
     glow: THREE.Sprite;
-    portal: { vortex: THREE.Sprite; motes: { sprite: THREE.Sprite; seed: number }[] } | null;
+    portal: {
+      group: THREE.Group;
+      view: THREE.Sprite;
+      spirals: THREE.Sprite[];
+      motes: { sprite: THREE.Sprite; seed: number }[];
+    } | null;
   } | null = null;
+  private readonly portalAim = new THREE.Vector3();
   private entities = new Map<string, EntityVisual>();
   private fx: Fx[] = [];
   private readonly skeletonTex = skeletonTexture();
@@ -698,9 +705,10 @@ export class DungeonRenderer {
   }
 
   /**
-   * Salida. Con parcela en el mundo es un portal hacia su bioma: un remolino
-   * de pie con los colores del bioma y partículas que suben (hojas, nieve,
-   * ascuas…). Sin parcela (mapa de prueba, borrador sin colocar) es la runa azul.
+   * Salida. Con parcela en el mundo es un portal: una espiral de magia que
+   * flota sobre la casilla, con los colores del bioma, y en su centro una
+   * vista del destino (prado, mina, castillo nevado, volcán, playa). Sin
+   * parcela (mapa de prueba, borrador sin colocar) es la runa azul.
    */
   private buildExit(x: number, y: number, biome: Biome | null): void {
     const pal = biome ? PORTAL_PALETTES[biome] : null;
@@ -724,24 +732,34 @@ export class DungeonRenderer {
     this.exitFx = { ring, glow, portal: null };
     if (!pal) return;
 
+    // El grupo se orienta hacia la cámara en cada fotograma: su plano XY es el del portal.
     const group = new THREE.Group();
-    group.position.set(worldX(x), 0, worldZ(y));
-    const additive = { blending: THREE.AdditiveBlending, depthWrite: false, transparent: true };
-    // Sin tone mapping: el ACES apagaría los colores del bioma.
-    const vortex = new THREE.Sprite(new THREE.SpriteMaterial({ map: portalTexture(pal), ...additive, opacity: 0.9, toneMapped: false }));
-    vortex.position.y = 1.1;
-    vortex.scale.set(1.35, 2.05, 1);
-    group.add(vortex);
+    group.position.set(worldX(x), PORTAL_Y, worldZ(y));
+    // Sin tone mapping: el ACES apagaría los colores del bioma y de la vista.
+    const additive = { blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false };
+    const view = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: portalViewTexture(biome as Biome), transparent: true, depthWrite: false, toneMapped: false }),
+    );
+    view.scale.setScalar(PORTAL_SIZE * PORTAL_VIEW);
+    view.renderOrder = 1;
+    const spirals = ([1, -1] as const).map((dir, i) => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: portalSpiralTexture(pal, dir, 7 + i), ...additive, opacity: i === 0 ? 0.95 : 0.55 }));
+      s.scale.setScalar(PORTAL_SIZE * (i === 0 ? 1 : 0.9));
+      s.renderOrder = 2 + i;
+      return s;
+    });
+    group.add(view, ...spirals);
     const moteTex = glowTexture(pal.mote, `${pal.mote}00`);
     const motes: { sprite: THREE.Sprite; seed: number }[] = [];
     for (let i = 0; i < PORTAL_MOTES; i++) {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: moteTex, ...additive, opacity: 0 }));
-      sprite.scale.setScalar(0.09);
+      sprite.scale.setScalar(0.07);
+      sprite.renderOrder = 4;
       group.add(sprite);
       motes.push({ sprite, seed: i / PORTAL_MOTES });
     }
     this.mapGroup.add(group);
-    this.exitFx.portal = { vortex, motes };
+    this.exitFx.portal = { group, view, spirals, motes };
   }
 
   private animateExit(t: number): void {
@@ -750,16 +768,25 @@ export class DungeonRenderer {
     fx.ring.rotation.y = t * 0.6;
     fx.glow.material.opacity = 0.45 + Math.sin(t * 2.4) * 0.12;
     if (!fx.portal) return;
-    const { vortex, motes } = fx.portal;
-    vortex.material.rotation = -t * 1.3;
-    vortex.material.opacity = 0.82 + Math.sin(t * 3.1) * 0.08;
-    // Cada partícula sube en espiral desde el anillo y se apaga arriba.
+    const { group, view, spirals, motes } = fx.portal;
+    // Flota: sube y baja despacio, y la vista respira un poco.
+    group.position.y = PORTAL_Y + Math.sin(t * 1.5) * 0.06;
+    this.portalAim.set(this.camera.position.x, group.position.y, this.camera.position.z);
+    group.lookAt(this.portalAim);
+    view.scale.setScalar(PORTAL_SIZE * PORTAL_VIEW * (1 + Math.sin(t * 2.2) * 0.015));
+    const [outer, inner] = spirals as [THREE.Sprite, THREE.Sprite];
+    outer.material.rotation = -t * 1.1;
+    inner.material.rotation = t * 1.7;
+    outer.material.opacity = 0.88 + Math.sin(t * 3.1) * 0.07;
+    // Chispas que la espiral absorbe: del borde exterior al hueco, girando.
+    const rOut = PORTAL_SIZE * 0.5;
+    const rIn = PORTAL_SIZE * PORTAL_HOLE;
     for (const m of motes) {
-      const phase = (t * 0.32 + m.seed) % 1;
-      const angle = m.seed * Math.PI * 2 * 3 + t * 1.4;
-      const r = 0.55 * (1 - phase * 0.55);
-      m.sprite.position.set(Math.cos(angle) * r, 0.1 + phase * 2.1, Math.sin(angle) * r);
-      m.sprite.material.opacity = Math.sin(phase * Math.PI) * 0.9;
+      const phase = (t * 0.45 + m.seed) % 1;
+      const angle = m.seed * Math.PI * 2 * 5 - t * 1.2 - phase * 2.5;
+      const r = rOut - (rOut - rIn) * phase;
+      m.sprite.position.set(Math.cos(angle) * r, Math.sin(angle) * r, 0.02);
+      m.sprite.material.opacity = Math.sin(phase * Math.PI) * 0.95;
     }
   }
 
