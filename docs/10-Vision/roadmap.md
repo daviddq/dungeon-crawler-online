@@ -17,7 +17,7 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 - [x] Deployed on 2026-12-12: shared Postgres on vm-core (`dungeon` database, daily local dumps, restore tested), then server and client ([[deployment]]).
 - [ ] Nice to have:
   - [x] account management: change password, delete account (2026-12-15);
-  - a moderation tool to unpublish a dungeon;
+  - [x] a moderation tool to unpublish a dungeon (2026-12-15, [[0016-dungeon-moderation]]);
   - [x] more enemy types in the editor (2026-12-12: giant rat, ogre, acolyte);
   - [x] door logic (ALL/ANY, negated conditions, doors that start open), timed levers and plates, coloured keys, chests and items (2026-12-12, [[0008-door-logic-keys-and-party-loot]]).
   - [x] plates only for players or enemies, rectangle painting, moving walls (2026-12-13, [[0010-moving-walls]]).

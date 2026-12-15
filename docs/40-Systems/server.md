@@ -35,6 +35,7 @@ Node 24 with `ws`, with no framework. A single process serves the game's **WebSo
 - **A dropped player is held** for `RECONNECT_GRACE_SECONDS` (60 by default) when the socket closes with any code other than 1000 or 1001. The entity stays in its tile and keeps its slot, marked `away`, and enemies ignore it. A `JOIN` with that player's `resume` token, and the same account, gets it back with `WELCOME.resumed = true`; if the old socket still looks open, it is closed with 4002. Players who do not come back in time leave the room. A clean close (1000 or 1001: leaving the page) frees the slot at once. See [[0015-resume-after-a-drop]].
 - **Idle players are kicked** after `IDLE_TIMEOUT_MINUTES` without sending any command (15 by default, in every room). The player gets a log line and an `ERROR`, so the client stops reconnecting and asks to reload. The others see "X se ha desconectado por inactividad." The heartbeat cannot catch this case: a forgotten tab still answers pings, and after a server restart it reconnects on its own. See [[0014-idle-kick]].
 - **Published rooms** record `clear` and `death` stats.
+- **Moderation:** an admin (a username in `ADMIN_ACCOUNTS`) can unpublish a dungeon with a reason. `RoomManager.closeDungeon` sends everyone in its rooms an `ERROR` and closes them with 4003, and `open` refuses it for everyone, its owner included, until an admin restores it. See [[0016-dungeon-moderation]].
 - **Validation rooms:** when the author reaches the exit, the server runs `markValidated(id, revision)` and announces the result in the log. It only succeeds if the map has not changed since the room was opened. Validation runs do not count stats.
 - `JOIN` uses the name the player typed as the character name, with or without a session. A valid token only identifies the account: validation runs, `RoomInfo.account`, stats and the ignored accounts of [[join-notifications]] depend on it, never on the character name.
 - Joining the test crypt or a published room can send the owner a Telegram notice; validation runs never do (see [[join-notifications]]).
@@ -48,12 +49,15 @@ All routes are under `/api/`. JSON in and out, with errors as `{ error, issues? 
 | `POST /api/auth/register` | — | `{username, password}` → `{token, account}`. Username 3–20 characters `[A-Za-z0-9_-]`, unique ignoring case. Password 8–128 characters |
 | `POST /api/auth/login` | — | Same input → `{token, account}` |
 | `POST /api/auth/logout` | token | Deletes the session |
-| `GET /api/me` | token | `{account}` |
+| `GET /api/me` | token | `{account, isAdmin}` |
 | `POST /api/auth/password` | token | `{currentPassword, newPassword}` → `{token, account}`. Wrong current password: 403. Closes **every** session of the account, then issues a new one for the caller |
+| `GET /api/admin/dungeons` | admin | Dungeons unpublished by moderation, newest first |
+| `POST /api/admin/dungeons/:id/unpublish` | admin | `{reason}` (1–200 characters) → unpublishes it, closes its rooms, returns `{dungeon}` |
+| `POST /api/admin/dungeons/:id/restore` | admin | Lifts the moderation, returns `{dungeon}`. It is listed again if it was still validated |
 | `DELETE /api/me` | token | `{password}` → deletes the account with its sessions, characters and dungeons (cascade). Wrong password: 403 |
 | `GET /api/dungeons` | — | Published dungeons (summaries) |
 | `GET /api/dungeons/mine` | token | The caller's dungeons, drafts included |
-| `GET /api/dungeons/:id` | — / owner | Full dungeon with `map`. Drafts are visible only to their owner (404 for anyone else) |
+| `GET /api/dungeons/:id` | — / owner | Full dungeon with `map`. Drafts and unpublished dungeons are visible only to their owner and to admins (404 for anyone else) |
 | `POST /api/dungeons` | token | `{map}` → creates a draft. Maximum 20 per account |
 | `PUT /api/dungeons/:id` | owner | `{map}` → updates it. A different map unpublishes it |
 | `DELETE /api/dungeons/:id` | owner | Deletes it |
@@ -74,6 +78,7 @@ All routes are under `/api/`. JSON in and out, with errors as `{ error, issues? 
 | `PGLITE_DIR` | `<repo>/.data/pglite` | PGlite folder when there is no `DATABASE_URL`, or `memory` |
 | `CORS_ORIGINS` | `*` | Origins allowed to call the API, separated by commas. In production: `https://dungeons.daviddiaz.es` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Join notifications, off without both. The token is secret |
+| `ADMIN_ACCOUNTS` | empty | Usernames that may moderate dungeons, separated by commas, matched without case |
 | `IDLE_TIMEOUT_MINUTES` | 15 | Minutes without commands before a player is kicked. `0` turns it off |
 | `RECONNECT_GRACE_SECONDS` | 60 | Seconds a dropped player is held for a reconnection. `0` removes it at once |
 | `NOTIFY_IGNORE_ACCOUNTS`, `CLIENT_URL`, `NOTIFY_BATCH_SECONDS`, `NOTIFY_COOLDOWN_MINUTES`, `TELEGRAM_API_URL` | see [[join-notifications]] | Tuning for join notifications |
@@ -100,4 +105,5 @@ Returns `{ ok, players, rooms, tickRate, database }`, where `database` is `postg
 - changing the password (current password required, other sessions closed) and deleting the account (password required, dungeons deleted, the name freed);
 - dungeon CRUD and permissions;
 - validation tied to the revision, and editing unpublishing a dungeon;
-- room selection for drafts and published dungeons.
+- room selection for drafts and published dungeons;
+- moderation: only admins, a reason required, rooms closed, unpublished dungeons hidden from the list and refused by `RoomManager`, then restored.

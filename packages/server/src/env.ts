@@ -24,6 +24,8 @@ export const config = {
   /** Orígenes permitidos para la API HTTP (CORS), separados por comas; "*" = cualquiera. */
   corsOrigins: (process.env.CORS_ORIGINS ?? '*').split(',').map((s) => s.trim()).filter(Boolean),
   maxPlayersPerRoom: 4,
+  /** Usuarios con permisos de moderación, separados por comas. */
+  adminAccounts: (process.env.ADMIN_ACCOUNTS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
   /** Minutos sin enviar órdenes antes de expulsar a un jugador. 0 = nunca. */
   idleTimeoutMinutes: nonNegative(process.env.IDLE_TIMEOUT_MINUTES, 15),
   /** Segundos que se guarda a un jugador cuya conexión se ha cortado. 0 = nada. */

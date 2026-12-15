@@ -39,6 +39,7 @@ JSON over WebSocket. Defined in `shared`, so client and server share the types. 
 | 4000 | server | No `JOIN` within 10 s |
 | 4001 | server | Kicked for being idle ([[0014-idle-kick]]) |
 | 4002 | server | Replaced by a newer connection that resumed the same player |
+| 4003 | server | The room was closed: its dungeon was unpublished by moderation |
 
 Any other close (a network drop, a heartbeat timeout) makes the server hold the player for a while.
 

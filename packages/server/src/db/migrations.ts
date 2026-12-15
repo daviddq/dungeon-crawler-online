@@ -108,6 +108,17 @@ create trigger dungeons_invalidate_on_edit before update on dungeons
   for each row execute function dungeons_invalidate_on_edit();
 `,
   },
+  {
+    id: 2,
+    name: 'dungeon_moderation',
+    sql: /* sql */ `
+-- Moderación: una mazmorra retirada no se lista ni se juega, aunque siga
+-- validada. Solo un administrador la retira o la restaura.
+alter table dungeons
+  add column moderated_at      timestamptz,
+  add column moderation_reason text check (moderation_reason is null or char_length(moderation_reason) <= 200);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<number[]> {

@@ -200,7 +200,14 @@ function renderIssues(): void {
 
 function renderDocStatus(): void {
   const s = $('doc-status');
-  const state = !doc.id ? 'Nueva · sin guardar' : doc.isValidated ? `Publicada · revisión ${doc.revision}` : `Borrador · revisión ${doc.revision}`;
+  const moderated = doc.id ? myDungeons.find((d) => d.id === doc.id)?.moderationReason : undefined;
+  const state = !doc.id
+    ? 'Nueva · sin guardar'
+    : moderated
+      ? `Retirada por moderación: ${moderated}`
+      : doc.isValidated
+        ? `Publicada · revisión ${doc.revision}`
+        : `Borrador · revisión ${doc.revision}`;
   s.textContent = `${state}${doc.dirty ? ' · cambios sin guardar' : ''}`;
   $<HTMLInputElement>('title-input').value = doc.map.name;
   $<HTMLInputElement>('width-input').value = String(doc.map.width);
@@ -500,8 +507,9 @@ function renderMyList(): void {
     name.className = 'truncate';
     name.textContent = d.title;
     const chip = document.createElement('span');
-    chip.className = `ml-2 shrink-0 text-[10px] ${d.isValidated ? 'text-emerald-300' : 'text-stone-400'}`;
-    chip.textContent = d.isValidated ? 'publicada' : 'borrador';
+    chip.className = `ml-2 shrink-0 text-[10px] ${d.moderatedAt ? 'text-red-300' : d.isValidated ? 'text-emerald-300' : 'text-stone-400'}`;
+    chip.textContent = d.moderatedAt ? 'retirada' : d.isValidated ? 'publicada' : 'borrador';
+    if (d.moderatedAt) b.title = `Retirada por moderación: ${d.moderationReason ?? 'sin motivo'}`;
     b.append(name, chip);
     b.addEventListener('click', () => void openDungeon(d.id));
     list.appendChild(b);

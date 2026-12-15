@@ -37,6 +37,7 @@ Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vit
   - The character name does not depend on the session: the field stays editable when signed in. The last name used is saved in `localStorage` as `dungeon.playerName`.
   - The dungeon picker lists the test crypt, the published dungeons and the player's own drafts. `?dungeon=<id>` preselects one.
   - A `401` from the API clears the stored session.
+  - `checkSession()` also stores `isAdmin` from `/api/me` in the session. An admin's picker adds a "Retiradas por moderación" group, and a button under the dungeon info unpublishes the selected published dungeon (asking the reason with `prompt()`) or restores an unpublished one. Owners see their unpublished dungeons with the reason, in the picker and in the editor's list ("retirada").
 - If the **first** connection fails, the start screen shows the error, or "¿Está el servidor arrancado?", and nothing is retried.
 - **Reconnection:** if the socket drops after entering, `OnlineConnection` retries after 0.5, 1, 2 and 4 s, then every 8 s, for up to 10 attempts (about a minute). It then sends `JOIN` again, with the `resumeToken` of the last `WELCOME` as `resume` (see [[0015-resume-after-a-drop]]).
   - The status goes `reconnecting` → `connected`. The log shows "Conexión perdida. Reconectando…" once, then "Reconectado: sigues donde estabas." when the server gave the same player back (`resumed`), or "Reconectado al servidor como un personaje nuevo." when it no longer held it.

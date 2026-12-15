@@ -20,6 +20,9 @@ export interface DungeonSummary {
   clearCount: number;
   deathCount: number;
   updatedAt: string;
+  /** Retirada por moderación (null = no). */
+  moderatedAt: string | null;
+  moderationReason: string | null;
 }
 
 export interface DungeonRecord extends DungeonSummary {
@@ -38,12 +41,14 @@ interface DungeonRow {
   clear_count: number;
   death_count: number;
   updated_at: Date | string;
+  moderated_at: Date | string | null;
+  moderation_reason: string | null;
   map_data?: DungeonMapData;
 }
 
 const SUMMARY_COLUMNS = `d.id, d.title, d.owner_id, a.username as owner_name, d.revision, d.is_validated,
   (d.map_data->>'width')::int as width, (d.map_data->>'height')::int as height,
-  d.clear_count, d.death_count, d.updated_at`;
+  d.clear_count, d.death_count, d.updated_at, d.moderated_at, d.moderation_reason`;
 
 function toSummary(r: DungeonRow): DungeonSummary {
   return {
@@ -58,6 +63,8 @@ function toSummary(r: DungeonRow): DungeonSummary {
     clearCount: r.clear_count,
     deathCount: r.death_count,
     updatedAt: new Date(r.updated_at).toISOString(),
+    moderatedAt: r.moderated_at ? new Date(r.moderated_at).toISOString() : null,
+    moderationReason: r.moderation_reason,
   };
 }
 
@@ -135,7 +142,7 @@ export class Repository {
   async listPublishedDungeons(limit = 100): Promise<DungeonSummary[]> {
     const rows = await this.db.query<DungeonRow>(
       `select ${SUMMARY_COLUMNS} from dungeons d left join accounts a on a.id = d.owner_id
-       where d.is_validated and (d.expires_at is null or d.expires_at > now())
+       where d.is_validated and d.moderated_at is null and (d.expires_at is null or d.expires_at > now())
        order by d.updated_at desc limit $1`,
       [limit],
     );
@@ -198,6 +205,28 @@ export class Repository {
     const rows = await this.db.query<{ id: string }>(
       'update dungeons set is_validated = true where id = $1 and revision = $2 and not is_validated returning id',
       [id, revision],
+    );
+    return rows.length > 0;
+  }
+
+  /** Mazmorras retiradas por moderación, las últimas primero. */
+  async listModeratedDungeons(limit = 100): Promise<DungeonSummary[]> {
+    const rows = await this.db.query<DungeonRow>(
+      `select ${SUMMARY_COLUMNS} from dungeons d left join accounts a on a.id = d.owner_id
+       where d.moderated_at is not null order by d.moderated_at desc limit $1`,
+      [limit],
+    );
+    return rows.map(toSummary);
+  }
+
+  /** Retira (`reason` texto) o restaura (`reason` null) una mazmorra. Devuelve si existe. */
+  async setModeration(id: string, reason: string | null): Promise<boolean> {
+    if (!isUuid(id)) return false;
+    const rows = await this.db.query<{ id: string }>(
+      reason === null
+        ? 'update dungeons set moderated_at = null, moderation_reason = null where id = $1 returning id'
+        : 'update dungeons set moderated_at = now(), moderation_reason = $2 where id = $1 returning id',
+      reason === null ? [id] : [id, reason],
     );
     return rows.length > 0;
   }

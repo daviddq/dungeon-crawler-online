@@ -14,13 +14,19 @@ let db: Db;
 let repo: Repository;
 let server: Server;
 let base = '';
+const moderated: string[] = [];
 
 before(async () => {
   db = await connectPglite();
-  assert.deepEqual(await migrate(db), [1]);
+  assert.deepEqual(await migrate(db), [1, 2]);
   assert.deepEqual(await migrate(db), [], 'las migraciones son idempotentes');
   repo = new Repository(db);
-  const api = createApi(repo, { corsOrigins: ['*'], authAttemptsPerMinute: 1000 });
+  const api = createApi(repo, {
+    corsOrigins: ['*'],
+    authAttemptsPerMinute: 1000,
+    adminAccounts: ['Moderadora'],
+    onDungeonModerated: (id) => moderated.push(id),
+  });
   server = createServer((req, res) => void api(req, res).then((h) => h || res.writeHead(404).end()));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -157,4 +163,51 @@ test('salas: borradores solo para su autor; publicadas para todos', async () => 
   assert.ok(!('error' in pub));
   assert.equal(pub.info.validationRun, false);
   assert.deepEqual(await rooms.open('00000000-0000-0000-0000-000000000000', null), { error: 'Esa mazmorra no existe.' });
+});
+
+test('moderación: solo un administrador retira y restaura; una retirada no se lista ni se juega', async () => {
+  const owner = await register('Gala');
+  const player = await register('Hugo');
+  const admin = await register('moderadora'); // ADMIN_ACCOUNTS no distingue mayúsculas
+  assert.equal((await call('GET', '/api/me', undefined, admin)).body.isAdmin, true);
+  assert.equal((await call('GET', '/api/me', undefined, player)).body.isAdmin, false);
+
+  const d = (await call('POST', '/api/dungeons', { map: { ...TEST_DUNGEON, name: 'Cripta de Gala' } }, owner)).body.dungeon;
+  await repo.markValidated(d.id, d.revision);
+  const listed = async () => (await call('GET', '/api/dungeons')).body.dungeons.some((x: { id: string }) => x.id === d.id);
+  assert.equal(await listed(), true);
+
+  const unpublish = (token?: string, reason: unknown = 'Contenido ofensivo') =>
+    call('POST', `/api/admin/dungeons/${d.id}/unpublish`, { reason }, token);
+  assert.equal((await unpublish()).status, 401);
+  assert.equal((await unpublish(owner)).status, 403, 'ni siquiera su autor');
+  assert.equal((await unpublish(admin, '   ')).status, 400, 'hace falta un motivo');
+  assert.equal((await unpublish(admin, 'x'.repeat(201))).status, 400);
+  assert.equal((await call('POST', '/api/admin/dungeons/00000000-0000-0000-0000-000000000000/unpublish', { reason: 'x' }, admin)).status, 404);
+
+  const res = await unpublish(admin);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.dungeon.moderationReason, 'Contenido ofensivo');
+  assert.ok(res.body.dungeon.moderatedAt);
+  assert.deepEqual(moderated, [d.id], 'avisa para cerrar sus salas');
+
+  assert.equal(await listed(), false);
+  assert.equal((await call('GET', `/api/dungeons/${d.id}`, undefined, player)).status, 404);
+  assert.equal((await call('GET', `/api/dungeons/${d.id}`, undefined, owner)).status, 200, 'su autor la sigue viendo');
+  const mine = (await call('GET', '/api/dungeons/mine', undefined, owner)).body.dungeons;
+  assert.equal(mine.find((x: { id: string }) => x.id === d.id).moderationReason, 'Contenido ofensivo');
+  assert.equal((await call('GET', '/api/admin/dungeons', undefined, player)).status, 403);
+  assert.deepEqual((await call('GET', '/api/admin/dungeons', undefined, admin)).body.dungeons.map((x: { id: string }) => x.id), [d.id]);
+
+  const rooms = new RoomManager(repo, 4);
+  const ownerAccount = (await call('GET', '/api/me', undefined, owner)).body.account;
+  assert.deepEqual(await rooms.open(d.id, null), { error: 'Esa mazmorra ha sido retirada por moderación.' });
+  assert.deepEqual(await rooms.open(d.id, ownerAccount), { error: 'Esa mazmorra ha sido retirada por moderación.' });
+
+  assert.equal((await call('POST', `/api/admin/dungeons/${d.id}/restore`, {}, player)).status, 403);
+  const restored = await call('POST', `/api/admin/dungeons/${d.id}/restore`, {}, admin);
+  assert.equal(restored.status, 200);
+  assert.equal(restored.body.dungeon.moderatedAt, null);
+  assert.equal(await listed(), true, 'vuelve publicada: seguía validada');
+  assert.ok(!('error' in (await rooms.open(d.id, null))));
 });

@@ -5,6 +5,8 @@ import { httpBaseFromWs } from './config';
 export interface Session {
   token: string;
   username: string;
+  /** Puede moderar mazmorras (lo dice el servidor en /api/me). */
+  isAdmin?: boolean;
 }
 
 export interface DungeonSummary {
@@ -19,6 +21,9 @@ export interface DungeonSummary {
   clearCount: number;
   deathCount: number;
   updatedAt: string;
+  /** Retirada por moderación: no se lista ni se juega. */
+  moderatedAt: string | null;
+  moderationReason: string | null;
 }
 
 export interface DungeonRecord extends DungeonSummary {
@@ -123,13 +128,23 @@ export class ApiClient {
     saveSession(null);
   }
 
-  /** Comprueba que la sesión guardada sigue viva (la borra si no). */
+  /** Comprueba que la sesión guardada sigue viva (la borra si no) y si es de un administrador. */
   async checkSession(): Promise<Session | null> {
     const s = loadSession();
     if (!s) return null;
     try {
-      await this.request('GET', '/api/me');
-      return loadSession();
+      const me = await this.request<{ isAdmin?: boolean }>('GET', '/api/me');
+      const current = loadSession();
+      if (current && Boolean(current.isAdmin) !== Boolean(me.isAdmin)) {
+        current.isAdmin = Boolean(me.isAdmin);
+        // Sin evento: es un dato derivado y no cambia quién ha iniciado sesión.
+        try {
+          localStorage.setItem(SESSION_KEY, JSON.stringify(current));
+        } catch {
+          /* sin almacenamiento */
+        }
+      }
+      return current;
     } catch (err) {
       if (err instanceof ApiError && err.status === 0) return s; // Servidor caído: no la tires.
       return null;
@@ -143,4 +158,11 @@ export class ApiClient {
   update = (id: string, map: DungeonMapData) =>
     this.request<{ dungeon: DungeonRecord }>('PUT', `/api/dungeons/${encodeURIComponent(id)}`, { map }).then((r) => r.dungeon);
   remove = (id: string) => this.request<{ ok: true }>('DELETE', `/api/dungeons/${encodeURIComponent(id)}`);
+
+  // Moderación (solo administradores).
+  listModerated = () => this.request<{ dungeons: DungeonSummary[] }>('GET', '/api/admin/dungeons').then((r) => r.dungeons);
+  unpublish = (id: string, reason: string) =>
+    this.request<{ dungeon: DungeonRecord }>('POST', `/api/admin/dungeons/${encodeURIComponent(id)}/unpublish`, { reason }).then((r) => r.dungeon);
+  restore = (id: string) =>
+    this.request<{ dungeon: DungeonRecord }>('POST', `/api/admin/dungeons/${encodeURIComponent(id)}/restore`, {}).then((r) => r.dungeon);
 }

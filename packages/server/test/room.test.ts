@@ -166,3 +166,19 @@ test('sin periodo de gracia, un corte saca al jugador como antes', () => {
   room.disconnect(a.socket, 1006);
   assert.equal(room.size, 0);
 });
+
+test('closeAll echa a todos con un ERROR y vacía la sala', () => {
+  let emptied = 0;
+  const room = new Room('d:x', TEST_DUNGEON, 4, info, { onEmpty: () => emptied++ }, { reconnectGraceMs: 60_000 });
+  const a = fakeWs();
+  const b = fakeWs();
+  room.join(a.socket, 'Ana', 'MAGE', null);
+  room.join(b.socket, 'Bram', 'WARRIOR', null);
+  room.disconnect(b.socket, 1006); // ausente: también sale
+  room.closeAll('Esa mazmorra ha sido retirada por moderación.');
+  assert.equal(room.size, 0);
+  assert.equal(emptied, 1);
+  assert.equal(a.ws.closed, 4003);
+  const err = a.sent.find((m) => m.type === 'ERROR');
+  assert.equal(err?.type === 'ERROR' && err.message, 'Esa mazmorra ha sido retirada por moderación.');
+});

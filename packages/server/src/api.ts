@@ -90,7 +90,13 @@ export interface ApiOptions {
   corsOrigins: string[];
   /** Intentos de registro, login y cambios de cuenta por minuto e IP (10 por defecto). */
   authAttemptsPerMinute?: number;
+  /** Usuarios administradores (moderación), sin distinguir mayúsculas. */
+  adminAccounts?: string[];
+  /** Una mazmorra se acaba de retirar: hay que cerrar sus salas. */
+  onDungeonModerated?(dungeonId: string): void;
 }
+
+export const MAX_MODERATION_REASON = 200;
 
 export function createApi(repo: Repository, opts: ApiOptions) {
   const authLimiter = new RateLimiter(opts.authAttemptsPerMinute ?? 10, 60_000);
@@ -124,6 +130,15 @@ export function createApi(repo: Repository, opts: ApiOptions) {
   const requireAccount = async (req: IncomingMessage): Promise<Account> => {
     const account = await optionalAccount(req);
     if (!account) throw new HttpError(401, 'Inicia sesión.');
+    return account;
+  };
+
+  const admins = new Set((opts.adminAccounts ?? []).map((u) => u.toLowerCase()));
+  const isAdmin = (account: Account | null) => account !== null && admins.has(account.username.toLowerCase());
+
+  const requireAdmin = async (req: IncomingMessage): Promise<Account> => {
+    const account = await requireAccount(req);
+    if (!isAdmin(account)) throw new HttpError(403, 'Solo para administradores.');
     return account;
   };
 
@@ -187,7 +202,14 @@ export function createApi(repo: Repository, opts: ApiOptions) {
         return [200, { ok: true }];
       },
     ],
-    ['GET', /^\/api\/me$/, async (req) => [200, { account: await requireAccount(req) }]],
+    [
+      'GET',
+      /^\/api\/me$/,
+      async (req) => {
+        const account = await requireAccount(req);
+        return [200, { account, isAdmin: isAdmin(account) }];
+      },
+    ],
     [
       'POST',
       /^\/api\/auth\/password$/,
@@ -230,9 +252,10 @@ export function createApi(repo: Repository, opts: ApiOptions) {
       async (req, [id]) => {
         const rec = await repo.getDungeon(id as string);
         if (!rec) throw new HttpError(404, 'Esa mazmorra no existe.');
-        if (!rec.isValidated) {
+        if (!rec.isValidated || rec.moderatedAt) {
+          // Borradores y retiradas: solo su autor (y los administradores).
           const account = await optionalAccount(req);
-          if (account?.id !== rec.ownerId) throw new HttpError(404, 'Esa mazmorra no existe.');
+          if (account?.id !== rec.ownerId && !isAdmin(account)) throw new HttpError(404, 'Esa mazmorra no existe.');
         }
         return [200, { dungeon: rec }];
       },
@@ -269,6 +292,40 @@ export function createApi(repo: Repository, opts: ApiOptions) {
         const account = await requireAccount(req);
         if (!(await repo.deleteDungeon(id as string, account.id))) throw new HttpError(404, 'Esa mazmorra no existe o no es tuya.');
         return [200, { ok: true }];
+      },
+    ],
+    [
+      'GET',
+      /^\/api\/admin\/dungeons$/,
+      async (req) => {
+        await requireAdmin(req);
+        return [200, { dungeons: await repo.listModeratedDungeons() }];
+      },
+    ],
+    [
+      'POST',
+      /^\/api\/admin\/dungeons\/([^/]+)\/unpublish$/,
+      async (req, [id]) => {
+        const admin = await requireAdmin(req);
+        const body = await readJson(req);
+        const reason = typeof body.reason === 'string' ? body.reason.replace(/[\u0000-\u001f\u007f]/g, '').trim() : '';
+        if (!reason || reason.length > MAX_MODERATION_REASON) {
+          throw new HttpError(400, `Indica el motivo (1-${MAX_MODERATION_REASON} caracteres).`);
+        }
+        if (!(await repo.setModeration(id as string, reason))) throw new HttpError(404, 'Esa mazmorra no existe.');
+        console.log(`[admin] ${admin.username} retira la mazmorra ${id}: ${reason}`);
+        opts.onDungeonModerated?.(id as string);
+        return [200, { dungeon: await repo.getDungeon(id as string) }];
+      },
+    ],
+    [
+      'POST',
+      /^\/api\/admin\/dungeons\/([^/]+)\/restore$/,
+      async (req, [id]) => {
+        const admin = await requireAdmin(req);
+        if (!(await repo.setModeration(id as string, null))) throw new HttpError(404, 'Esa mazmorra no existe.');
+        console.log(`[admin] ${admin.username} restaura la mazmorra ${id}`);
+        return [200, { dungeon: await repo.getDungeon(id as string) }];
       },
     ],
   ];

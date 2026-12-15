@@ -1,5 +1,5 @@
 import { CLASSES, hasErrors, lintDungeon, validateDungeonData, type CharacterClass, type DungeonMapData } from '@dungeon/shared';
-import { ApiClient, loadSession, type DungeonSummary } from './net/api';
+import { ApiClient, ApiError, loadSession, type DungeonSummary } from './net/api';
 import { defaultServerUrl, EDITOR_TEST_MAP_KEY } from './net/config';
 import { mountAccountWidget } from './ui/account';
 import type { GameConnection, GameMode } from './net/connection';
@@ -80,6 +80,7 @@ serverInput.value = defaultServerUrl(params);
 const api = () => new ApiClient(serverInput.value);
 let selectedDungeon = params.get('dungeon') ?? '';
 let dungeonList: DungeonSummary[] = [];
+let isAdmin = false;
 const dungeonSelect = $<HTMLSelectElement>('dungeon-select');
 
 function loadEditorTestMap(): DungeonMapData | null {
@@ -97,8 +98,33 @@ function renderDungeonInfo(): void {
   const info = $('dungeon-info');
   if (!selectedDungeon) info.textContent = 'La mazmorra oficial de pruebas: palanca, placas, un esqueleto y la salida.';
   else if (!d) info.textContent = 'Mazmorra enlazada directamente.';
+  else if (d.moderatedAt) info.textContent = `Retirada por moderación: ${d.moderationReason ?? 'sin motivo'}.`;
   else if (!d.isValidated) info.textContent = 'Borrador: entra tú solo y llega a la salida para publicarla.';
   else info.textContent = `${d.width}×${d.height} · de ${d.ownerName ?? 'oficial'} · superada ${d.clearCount} ${d.clearCount === 1 ? 'vez' : 'veces'} · ${d.deathCount} muertes`;
+}
+
+/** Botones de moderación para la mazmorra elegida (solo administradores). */
+function renderAdminActions(): void {
+  const box = $('admin-actions');
+  box.innerHTML = '';
+  const d = dungeonList.find((x) => x.id === selectedDungeon);
+  if (!isAdmin || !d || (!d.moderatedAt && !d.isValidated)) return;
+  const b = document.createElement('button');
+  b.className = 'rounded-sm border border-red-800 bg-red-950/60 px-2 py-1 text-[11px] font-bold text-red-200 hover:bg-red-900/60 disabled:opacity-50';
+  b.textContent = d.moderatedAt ? 'Restaurar (moderación)' : 'Retirar (moderación)';
+  b.addEventListener('click', () => {
+    const reason = d.moderatedAt ? null : window.prompt(`Motivo para retirar «${d.title}» (lo verá su autor):`)?.trim();
+    if (reason === undefined || reason === '') return;
+    b.disabled = true;
+    const call = reason === null ? api().restore(d.id) : api().unpublish(d.id, reason);
+    call
+      .then(() => refreshDungeons())
+      .catch((err: unknown) => {
+        b.disabled = false;
+        $('dungeon-info').textContent = err instanceof ApiError ? err.message : String(err);
+      });
+  });
+  box.appendChild(b);
 }
 
 function renderDungeonSelect(): void {
@@ -110,8 +136,9 @@ function renderDungeonSelect(): void {
     (group ?? dungeonSelect).appendChild(o);
   };
   add('', 'Cripta de Pruebas · oficial');
-  const published = dungeonList.filter((d) => d.isValidated);
-  const drafts = dungeonList.filter((d) => !d.isValidated);
+  const published = dungeonList.filter((d) => d.isValidated && !d.moderatedAt);
+  const drafts = dungeonList.filter((d) => !d.isValidated && !d.moderatedAt);
+  const removed = dungeonList.filter((d) => d.moderatedAt);
   if (published.length > 0) {
     const g = document.createElement('optgroup');
     g.label = 'Publicadas';
@@ -124,9 +151,16 @@ function renderDungeonSelect(): void {
     for (const d of drafts) add(d.id, `✎ ${d.title}`, g);
     dungeonSelect.appendChild(g);
   }
+  if (removed.length > 0) {
+    const g = document.createElement('optgroup');
+    g.label = 'Retiradas por moderación';
+    for (const d of removed) add(d.id, `⛔ ${d.title} — ${d.ownerName ?? 'oficial'}`, g);
+    dungeonSelect.appendChild(g);
+  }
   if (selectedDungeon && !dungeonList.some((d) => d.id === selectedDungeon)) add(selectedDungeon, 'Mazmorra enlazada');
   dungeonSelect.value = selectedDungeon;
   renderDungeonInfo();
+  renderAdminActions();
 }
 
 let refreshSeq = 0;
@@ -136,10 +170,16 @@ async function refreshDungeons(): Promise<void> {
   const client = api();
   try {
     const session = await client.checkSession();
-    const [published, mine] = await Promise.all([client.listPublished(), session ? client.listMine() : Promise.resolve([])]);
+    const admin = session?.isAdmin === true;
+    const [published, mine, removed] = await Promise.all([
+      client.listPublished(),
+      session ? client.listMine() : Promise.resolve([]),
+      admin ? client.listModerated() : Promise.resolve([]),
+    ]);
     if (seq !== refreshSeq) return;
+    isAdmin = admin;
     const byId = new Map<string, DungeonSummary>();
-    for (const d of [...published, ...mine]) byId.set(d.id, d);
+    for (const d of [...published, ...mine, ...removed]) byId.set(d.id, d);
     dungeonList = [...byId.values()];
   } catch {
     if (seq !== refreshSeq) return;
@@ -151,6 +191,7 @@ async function refreshDungeons(): Promise<void> {
 dungeonSelect.addEventListener('change', () => {
   selectedDungeon = dungeonSelect.value;
   renderDungeonInfo();
+  renderAdminActions();
 });
 serverInput.addEventListener('change', () => void refreshDungeons());
 window.addEventListener('dungeon:session', () => void refreshDungeons());

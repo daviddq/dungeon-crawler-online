@@ -6,6 +6,7 @@ import type { JoinNotice, RoomPresence } from './notify.js';
 import { Room, type RoomHooks, type RoomOptions } from './Room.js';
 
 export const MAX_ROOMS = 50;
+export const MODERATED_MESSAGE = 'Esa mazmorra ha sido retirada por moderación.';
 
 export interface RoomManagerOptions {
   /** Alguien ha entrado en una sala pública (cripta o mazmorra publicada; nunca validaciones). */
@@ -63,6 +64,7 @@ export class RoomManager {
     if (!dungeonId) return this.rooms.get('main') as Room;
     const rec = await this.repo.getDungeon(dungeonId);
     if (!rec) return { error: 'Esa mazmorra no existe.' };
+    if (rec.moderatedAt) return { error: MODERATED_MESSAGE };
 
     if (rec.isValidated) {
       const key = `d:${rec.id}`;
@@ -104,6 +106,12 @@ export class RoomManager {
     }, this.roomOptions);
     this.rooms.set(key, room);
     return room;
+  }
+
+  /** Echa a todos de las salas de una mazmorra (p. ej., retirada por moderación). */
+  closeDungeon(dungeonId: string, message = MODERATED_MESSAGE): void {
+    const rooms = [...this.rooms.values()].filter((r) => r.info.dungeonId === dungeonId);
+    for (const room of rooms) room.closeAll(message);
   }
 
   private get roomOptions(): RoomOptions {

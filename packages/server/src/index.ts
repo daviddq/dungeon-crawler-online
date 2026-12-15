@@ -37,7 +37,12 @@ async function main(): Promise<void> {
     idleMs: config.idleTimeoutMinutes * 60_000,
     reconnectGraceMs: config.reconnectGraceSeconds * 1000,
   });
-  const handleApi = createApi(repo, { corsOrigins: config.corsOrigins });
+  const handleApi = createApi(repo, {
+    corsOrigins: config.corsOrigins,
+    adminAccounts: config.adminAccounts,
+    onDungeonModerated: (id) => rooms.closeDungeon(id),
+  });
+  if (config.adminAccounts.length > 0) console.log(`[server] Administradores: ${config.adminAccounts.join(', ')}`);
 
   const http = createServer((req, res) => {
     if (req.url === '/health') {
