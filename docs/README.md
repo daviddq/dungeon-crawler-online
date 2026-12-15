@@ -51,6 +51,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0016-dungeon-moderation]] | Admins listed in `ADMIN_ACCOUNTS` unpublish and restore dungeons |
 | [[0017-dungeon-instances-and-party-codes]] | Each dungeon runs as instances: public matchmaking up to 4, private parties by invite code |
 | [[0018-world-map-and-plots]] | A 128×128 world generated once and stored; authors place published dungeons on plots |
+| [[0019-chunked-instanced-dungeon-geometry]] | Dungeon geometry in instanced 8×8 chunks hidden beyond the fog; dungeons up to 128×128 |
 
 ## Game
 

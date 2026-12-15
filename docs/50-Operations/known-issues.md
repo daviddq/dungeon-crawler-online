@@ -1,6 +1,6 @@
 ---
 tags: [operations, troubleshooting]
-updated: 2026-12-12
+updated: 2026-12-15
 ---
 
 # Known issues and pitfalls
@@ -28,6 +28,7 @@ Synthetic `KeyboardEvent`s on `window` do not always reach `Input`. To drive the
 ## Graphics
 
 - **Flat objects on the floor hidden by the relief:** the exit rune used to show only over the mortar joints. Fixed with `floorFlat`; any new flat floor object needs it (see [[scene-rendering]]).
+- **Distant torch flames are hidden:** flames ignore fog, so they used to show as small dots at the end of long corridors. Since chunk culling ([[0019-chunked-instanced-dungeon-geometry]]) they hide with their chunk beyond about 7.5 tiles of view depth.
 - **Diagonal shadow bands** from the displacement under grazing light (see [[0004-procedural-stone]]).
 - **Sprite art:**
   - the bottom tip of the mage's staff is cut off by a few pixels in the block frame;
@@ -68,3 +69,7 @@ The Cloudflare record has to be **DNS only**, not proxied.
 - A dropped player is held for only 60 s, and only by the server process: after a server restart, or a longer drop, reconnecting gives a fresh start (new player id, back to the spawn point, reset dungeon if the room emptied). See [[0015-resume-after-a-drop]].
 - A held player stays in its tile while away: it can still block a corridor or keep a plate pressed until it comes back or the minute runs out.
 - No persistence: a server restart loses everything.
+
+## Network
+
+- **`STATE` carries every entity:** about 380 bytes each, sent whenever a tick changes something. A 128×128 test map with 98 enemies gives about 37 KB per `STATE`, so a large map with up to 128 enemies fighting can approach 1 MB/s per client at 20 Hz. Sending only the entities near each player, or compressing the socket, would fix it.

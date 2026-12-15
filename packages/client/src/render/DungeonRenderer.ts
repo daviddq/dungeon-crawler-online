@@ -103,6 +103,16 @@ const SELF_BUBBLE_PX = 0.0011;
 const SELF_BUBBLE_Y = -0.2;
 const BUBBLE_POP_MS = 140;
 const BUBBLE_FADE_MS = 400;
+/** Niebla lineal: profundidad en vista (unidades) donde empieza y donde ya lo cubre todo. */
+const FOG_NEAR = 3;
+const FOG_FAR = 15;
+/**
+ * La geometría fija se agrupa en trozos de CHUNK_TILES×CHUNK_TILES casillas.
+ * Un trozo cuya parte más cercana queda más allá de VIEW_DEPTH (en profundidad
+ * de vista) solo se vería del color de la niebla, así que no se dibuja.
+ */
+const CHUNK_TILES = 8;
+const VIEW_DEPTH = FOG_FAR + 0.5;
 
 const worldX = (x: number) => x * TILE;
 const worldZ = (y: number) => y * TILE;
@@ -218,12 +228,42 @@ interface Fx {
   update(t: number): boolean; // false => eliminar
 }
 
+/** Trozo de mapa: muros, suelo y techo instanciados y los objetos fijos que caen en él. */
+interface Chunk {
+  group: THREE.Group;
+  box: THREE.Box3;
+  center: THREE.Vector3;
+  half: THREE.Vector3;
+}
+
+/** Caras iguales (misma geometría y material) de un trozo, una matriz por cara. */
+interface Batch {
+  geo: THREE.BufferGeometry;
+  mat: THREE.Material;
+  cast: boolean;
+  matrices: THREE.Matrix4[];
+}
+
+const tmpQuat = new THREE.Quaternion();
+const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const UNIT = new THREE.Vector3(1, 1, 1);
+/** Matriz de una cara: rotación (Y, luego X, luego Z, como Euler 'YXZ') y traslación. */
+function faceMatrix(x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): THREE.Matrix4 {
+  tmpQuat.setFromEuler(tmpEuler.set(rx, ry, rz, 'YXZ'));
+  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), tmpQuat, UNIT);
+}
+
 export class DungeonRenderer {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   private materials: DungeonMaterials;
   private mapGroup = new THREE.Group();
+  private chunks = new Map<number, Chunk>();
+  /** Geometrías compartidas por las instancias del mapa actual (se liberan al cambiar de mapa). */
+  private mapGeos: THREE.BufferGeometry[] = [];
+  /** Dirección de la mirada en XZ (la cámara nunca cabecea). */
+  private readonly viewFwd = new THREE.Vector3(0, 0, -1);
   private torches: Torch[] = [];
   private torchLights: TorchLight[] = [];
   private torchLightsAt = new THREE.Vector3(Infinity, 0, 0);
@@ -274,7 +314,7 @@ export class DungeonRenderer {
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
     this.scene.background = new THREE.Color(0x020101);
-    this.scene.fog = new THREE.Fog(0x030201, 3, 15);
+    this.scene.fog = new THREE.Fog(0x030201, FOG_NEAR, FOG_FAR);
     this.scene.add(new THREE.HemisphereLight(0x5a6478, 0x241a12, 0.8));
 
     // Linterna/aura del propio jugador: evita la oscuridad total en pasillos.
@@ -302,6 +342,9 @@ export class DungeonRenderer {
   // ======================================================================
   buildMap(map: DungeonMap): void {
     this.mapGroup.clear();
+    this.chunks.clear();
+    for (const g of this.mapGeos) g.dispose();
+    this.mapGeos = [];
     for (const tl of this.torchLights) tl.light.dispose();
     this.torchLights = [];
     this.torchLightsAt.set(Infinity, 0, 0);
@@ -317,54 +360,60 @@ export class DungeonRenderer {
     const hi = mats.quality === 'high';
     // Subdivisión para el desplazamiento real (displacementMap).
     const seg = hi ? { wallX: 32, wallY: 36, floor: 20, ceil: 8 } : { wallX: 1, wallY: 1, floor: 1, ceil: 1 };
-    const walls: THREE.BufferGeometry[][] = mats.walls.map(() => []);
-    const floors: THREE.BufferGeometry[][] = mats.floors.map(() => []);
-    const flatFloors: THREE.BufferGeometry[] = [];
-    const ceilings: THREE.BufferGeometry[] = [];
-    const pitBottoms: THREE.BufferGeometry[] = [];
     const variant = (n: number, ...k: number[]) => {
       let h = 2166136261;
       for (const v of k) h = Math.imul(h ^ (v + 0x9e3779b9), 16777619);
       return ((h >>> 0) % n + n) % n;
     };
+    // Todas las caras de un tipo comparten una geometría; cada una es una
+    // instancia con su matriz. Así un mapa grande no multiplica la memoria.
+    const shared = (g: THREE.BufferGeometry) => (this.mapGeos.push(g), g);
+    const wallGeo = shared(new THREE.PlaneGeometry(TILE, WALL_H, seg.wallX, seg.wallY));
+    const floorGeo = shared(new THREE.PlaneGeometry(TILE, TILE, seg.floor, seg.floor));
+    const flatGeo = shared(new THREE.PlaneGeometry(TILE, TILE));
+    const ceilGeo = shared(new THREE.PlaneGeometry(TILE, TILE, seg.ceil, seg.ceil));
+    const pitWallGeo = shared(new THREE.PlaneGeometry(TILE, PIT_DEPTH));
+    const batches = new Map<Chunk, Map<string, Batch>>();
+    const add = (x: number, y: number, key: string, geo: THREE.BufferGeometry, mat: THREE.Material, cast: boolean, m: THREE.Matrix4) => {
+      const chunk = this.chunkAt(x, y);
+      let list = batches.get(chunk);
+      if (!list) batches.set(chunk, (list = new Map()));
+      let b = list.get(key);
+      if (!b) list.set(key, (b = { geo, mat, cast, matrices: [] }));
+      b.matrices.push(m);
+    };
 
     for (const row of map.tiles) {
       for (const tile of row) {
         if (tile.type === 'WALL') continue;
-        const cx = worldX(tile.x);
-        const cz = worldZ(tile.y);
-        ceilings.push(new THREE.PlaneGeometry(TILE, TILE, seg.ceil, seg.ceil).rotateX(Math.PI / 2).translate(cx, WALL_H, cz));
+        const { x, y } = tile;
+        const cx = worldX(x);
+        const cz = worldZ(y);
+        add(x, y, 'ceil', ceilGeo, mats.ceiling, false, faceMatrix(cx, WALL_H, cz, 0, Math.PI / 2));
         if (tile.type === 'FLOOR') {
           const flat = !!(tile.floor?.isExit || tile.floor?.plateId || tile.floor?.trapType === 'SPIKES' || tile.floor?.chestId || tile.floor?.itemId);
-          const fv = variant(floors.length, tile.x, tile.y);
-          (flat ? flatFloors : (floors[fv] as THREE.BufferGeometry[])).push(
-            new THREE.PlaneGeometry(TILE, TILE, seg.floor, seg.floor)
-              // Rotación aleatoria de 90° para romper la repetición.
-              .rotateZ((variant(4, tile.y, tile.x, 7) * Math.PI) / 2)
-              .rotateX(-Math.PI / 2)
-              .translate(cx, 0, cz),
-          );
+          // Rotación aleatoria de 90° para romper la repetición.
+          const m = faceMatrix(cx, 0, cz, 0, -Math.PI / 2, (variant(4, y, x, 7) * Math.PI) / 2);
+          if (flat) add(x, y, 'flat', flatGeo, mats.floorFlat, false, m);
+          else {
+            const fv = variant(mats.floors.length, x, y);
+            add(x, y, `f${fv}`, floorGeo, mats.floors[fv] as THREE.Material, false, m);
+          }
         } else {
           // Foso: pozo con paredes que caen hacia la oscuridad.
           for (const d of DIRECTIONS) {
             const v = DIR_VECTORS[d];
-            (walls[0] as THREE.BufferGeometry[]).push(
-              new THREE.PlaneGeometry(TILE, PIT_DEPTH)
-                .rotateY(normalYaw(opposite(d)))
-                .translate(cx + (v.dx * TILE) / 2, -PIT_DEPTH / 2, cz + (v.dy * TILE) / 2),
-            );
+            const m = faceMatrix(cx + (v.dx * TILE) / 2, -PIT_DEPTH / 2, cz + (v.dy * TILE) / 2, normalYaw(opposite(d)));
+            add(x, y, 'pitWall', pitWallGeo, mats.walls[0] as THREE.Material, true, m);
           }
-          pitBottoms.push(new THREE.PlaneGeometry(TILE, TILE).rotateX(-Math.PI / 2).translate(cx, -PIT_DEPTH, cz));
+          add(x, y, 'pit', flatGeo, mats.pitBottom, false, faceMatrix(cx, -PIT_DEPTH, cz, 0, -Math.PI / 2));
         }
         for (const d of DIRECTIONS) {
           const v = DIR_VECTORS[d];
-          if (!isWall(map, tile.x + v.dx, tile.y + v.dy)) continue;
-          const wv = variant(walls.length, tile.x, tile.y, dirIndex(d));
-          (walls[wv] as THREE.BufferGeometry[]).push(
-            new THREE.PlaneGeometry(TILE, WALL_H, seg.wallX, seg.wallY)
-              .rotateY(normalYaw(opposite(d)))
-              .translate(cx + (v.dx * TILE) / 2, WALL_H / 2, cz + (v.dy * TILE) / 2),
-          );
+          if (!isWall(map, x + v.dx, y + v.dy)) continue;
+          const wv = variant(mats.walls.length, x, y, dirIndex(d));
+          const m = faceMatrix(cx + (v.dx * TILE) / 2, WALL_H / 2, cz + (v.dy * TILE) / 2, normalYaw(opposite(d)));
+          add(x, y, `w${wv}`, wallGeo, mats.walls[wv] as THREE.Material, true, m);
         }
         if (tile.door?.kind === 'WALL') this.buildMovingWall(tile.x, tile.y, tile.door.id, tile.door.isOpen, tile.door.slide ?? 'N', seg);
         else if (tile.door) this.buildDoor(map, tile.x, tile.y, tile.door.id, tile.door.kind, tile.door.isOpen, tile.door.key);
@@ -378,18 +427,17 @@ export class DungeonRenderer {
       }
     }
 
-    const addMerged = (geos: THREE.BufferGeometry[], mat: THREE.Material, cast: boolean) => {
-      if (geos.length === 0) return;
-      const mesh = new THREE.Mesh(mergeGeometries(geos), mat);
-      mesh.castShadow = cast;
-      mesh.receiveShadow = true;
-      this.mapGroup.add(mesh);
-    };
-    walls.forEach((g, i) => addMerged(g, mats.walls[i] as THREE.Material, true));
-    floors.forEach((g, i) => addMerged(g, mats.floors[i] as THREE.Material, false));
-    addMerged(flatFloors, mats.floorFlat, false);
-    addMerged(ceilings, mats.ceiling, false);
-    addMerged(pitBottoms, this.materials.pitBottom, false);
+    for (const [chunk, list] of batches) {
+      for (const b of list.values()) {
+        const mesh = new THREE.InstancedMesh(b.geo, b.mat, b.matrices.length);
+        b.matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+        // Sin esto el recorte por frustum usaría la esfera de la geometría base (una sola cara).
+        mesh.computeBoundingSphere();
+        mesh.castShadow = b.cast;
+        mesh.receiveShadow = true;
+        chunk.group.add(mesh);
+      }
+    }
 
     // Elementos de pared: antorchas y palancas.
     for (const row of map.tiles) {
@@ -402,9 +450,64 @@ export class DungeonRenderer {
         if (tile.wall.leverId && tile.wall.leverFace) this.buildLever(tile.x, tile.y, tile.wall.leverFace, tile.wall.leverId);
       }
     }
+    // Los objetos fijos (antorchas, puertas, palancas, cofres…) van al trozo de
+    // su casilla, para ocultarse con él. Las luces se quedan fuera: cambiar el
+    // número de luces visibles obligaría a recompilar los shaders.
+    const chunkGroups = new Set([...this.chunks.values()].map((c) => c.group));
+    for (const obj of [...this.mapGroup.children]) {
+      if (obj instanceof THREE.Light || chunkGroups.has(obj as THREE.Group)) continue;
+      this.chunkAt(Math.round(obj.position.x / TILE), Math.round(obj.position.z / TILE)).group.add(obj);
+    }
     for (let i = 0; i < Math.min(MAX_TORCH_LIGHTS, this.torches.length); i++) {
       this.torchLights.push({ light: this.torchLight(), torch: null, next: null, fade: 0 });
     }
+  }
+
+  /** Trozo que contiene la casilla (x, y); lo crea si no existe. */
+  private chunkAt(x: number, y: number): Chunk {
+    const cx = Math.floor(x / CHUNK_TILES);
+    const cy = Math.floor(y / CHUNK_TILES);
+    const key = cy * 4096 + cx;
+    let chunk = this.chunks.get(key);
+    if (!chunk) {
+      // Caja de las casillas del trozo, con margen para lo que sobresale (muros
+      // móviles que retroceden, objetos en las caras de los muros) y el foso.
+      const m = 1;
+      const box = new THREE.Box3(
+        new THREE.Vector3((cx * CHUNK_TILES - 0.5) * TILE - m, -PIT_DEPTH, (cy * CHUNK_TILES - 0.5) * TILE - m),
+        new THREE.Vector3(((cx + 1) * CHUNK_TILES - 0.5) * TILE + m, WALL_H + m, ((cy + 1) * CHUNK_TILES - 0.5) * TILE + m),
+      );
+      chunk = { group: new THREE.Group(), box, center: box.getCenter(new THREE.Vector3()), half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5) };
+      this.chunks.set(key, chunk);
+      this.mapGroup.add(chunk.group);
+    }
+    return chunk;
+  }
+
+  /**
+   * Oculta los trozos que quedan enteros más allá de la niebla. Los que están
+   * detrás de la cámara siguen visibles (Three los descarta por frustum en la
+   * pasada principal) porque pueden hacer sombra a una antorcha cercana. Y si
+   * una antorcha recalcula su mapa de sombras en este fotograma, todo lo que
+   * alcanza su luz se dibuja en esa pasada, aunque esté lejos.
+   */
+  private updateChunks(): void {
+    const cam = this.camera.position;
+    const f = this.viewFwd;
+    const relit: THREE.PointLight[] = [];
+    for (const tl of this.torchLights) if (tl.torch && tl.light.shadow.needsUpdate) relit.push(tl.light);
+    for (const c of this.chunks.values()) {
+      const near =
+        (c.center.x - cam.x) * f.x + (c.center.y - cam.y) * f.y + (c.center.z - cam.z) * f.z -
+        (Math.abs(f.x) * c.half.x + Math.abs(f.y) * c.half.y + Math.abs(f.z) * c.half.z);
+      c.group.visible = near < VIEW_DEPTH || relit.some((l) => c.box.distanceToPoint(l.position) < l.distance);
+    }
+  }
+
+  /** Profundidad de vista de un punto (distancia a lo largo de la mirada). */
+  private viewDepth(p: THREE.Vector3): number {
+    const cam = this.camera.position;
+    return (p.x - cam.x) * this.viewFwd.x + (p.z - cam.z) * this.viewFwd.z;
   }
 
   private torchLight(): THREE.PointLight {
@@ -1374,6 +1477,7 @@ export class DungeonRenderer {
     }
     this.camera.position.set(px, py, pz);
     this.camera.rotation.set(0, c.yaw, 0);
+    this.viewFwd.set(fwdX, 0, fwdZ);
 
     // Antorchas: parpadeo
     const t = now / 1000;
@@ -1452,6 +1556,9 @@ export class DungeonRenderer {
     for (const v of this.entities.values()) {
       this.updateEntityVisual(v, now);
       this.updateEntityBubble(v, now);
+      // La barra de vida ignora la niebla: más allá de ella se vería a través
+      // de los muros de los trozos ocultos.
+      if (v.hp && this.viewDepth(v.group.position) > VIEW_DEPTH) v.hp.sprite.visible = false;
     }
     this.updateSelfBubble(now);
 
@@ -1462,6 +1569,8 @@ export class DungeonRenderer {
       return alive;
     });
 
+    // Después de las antorchas y los mecanismos: ya se sabe qué sombras se recalculan.
+    this.updateChunks();
     this.renderer.render(this.scene, this.camera);
   }
 

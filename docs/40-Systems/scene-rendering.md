@@ -19,7 +19,11 @@ Three.js with `WebGLRenderer`. See [[0004-procedural-stone]] for why the stone i
 | `MOVE_LERP_MS` | 150 |
 
 - Grid x maps to world +X and grid y to world +Z. Camera yaw is `-dirIndex × π/2`.
-- Walls are generated **only for faces that touch a floor tile** and merged into one mesh per material, so draw calls stay low (about 25).
+- Walls are generated **only for faces that touch a floor tile**.
+- **Chunks and instancing** ([[0019-chunked-instanced-dungeon-geometry]]): the static geometry is split into chunks of `CHUNK_TILES` = 8×8 tiles. Each chunk is a group with one `InstancedMesh` per geometry and material (wall and floor variants, flat floor, ceiling, pit walls, pit bottom). All faces of a kind share one `PlaneGeometry` and each face is an instance with its own matrix (`faceMatrix`), so memory does not grow with the map. The shared geometries are disposed when another map is built.
+- **Fixed objects go into their tile's chunk:** after building, every child of `mapGroup` that is not a light is moved into the chunk of the tile under its position (`chunkAt`). **Lights stay direct children of `mapGroup`**: hiding one would change the light count and recompile the shaders.
+- **Culling** (`updateChunks`, every frame just before rendering): a chunk whose nearest point lies beyond `VIEW_DEPTH` (`FOG_FAR` + 0.5 = 15.5 units of view depth) is hidden, since the fog would paint it in its own colour anyway. Chunks behind the camera stay visible (Three's frustum culling skips them in the main pass) because they can still cast shadows from a nearby torch. When a torch light recomputes its shadow map in a frame, every chunk within that light's range is shown for that frame.
+- Health bars ignore fog, so an entity's bar hides beyond `VIEW_DEPTH`; otherwise it would show through the hidden walls. **A new material with `fog: false` outside the chunks needs the same treatment.**
 - Pits are shafts with walls going down to a black bottom.
 - Doors, portcullises, levers, plates, spikes and the exit rune are separate meshes with their own animation.
 - **Moving walls** (`buildMovingWall`): a box the size of the tile with the wall material and the same subdivision as the walls. It slides back 0.4 tiles in the map's `slide` direction and then sinks below the floor at constant speed, in the same `MOVING_WALL_MS` (2.6 s) during which the rules keep the tile blocked, with a slight camera rumble within 4 tiles.
@@ -65,7 +69,7 @@ Four maps come out of it: **color** (with cavity occlusion), **normal**, **rough
 | Subdivision | Walls 32×36 · floor 20×20 · ceiling 8×8 | 1×1 |
 
 - Variants are assigned per tile with a deterministic hash. Each floor slab is also rotated a random multiple of 90°.
-- **`floorFlat`:** floor without displacement for the tiles holding the exit, plates, spikes, chests or items, because the relief would hide them. **New flat objects on the floor must be added to that condition** in `buildMap`.
+- **`floorFlat`:** floor without displacement for the tiles holding the exit, plates, spikes, chests or items, because the relief would hide them. A flat slab is a single quad, without the floor's subdivision. **New flat objects on the floor must be added to that condition** in `buildMap`.
 - The door is still a Canvas texture with a `bumpMap`.
 - Quality is chosen on the start screen, saved under `dungeon.quality`, and can be forced with `?quality=`.
 
@@ -78,18 +82,24 @@ Four maps come out of it: **color** (with cavity occlusion), **normal**, **rough
 | Ambient fill | `HemisphereLight(0x5a6478, 0x241a12, 0.8)`, cool |
 | Exit | `PointLight(0x55ccff, 2.5, 5, 2)` |
 
-- `ACESFilmicToneMapping`, exposure 0.95, fog `Fog(0x030201, 3, 15)`, pixel ratio capped at 1.5, `PCFShadowMap` (`PCFSoftShadowMap` is deprecated in this version of Three).
-- **Static shadows:** torches use `shadow.autoUpdate = false`. `markShadowsNear(pos)` only asks for a new shadow map from the torches within range of a door, lever, plate or spike trap **while it moves**.
+- `ACESFilmicToneMapping`, exposure 0.95, fog `Fog(0x030201, FOG_NEAR = 3, FOG_FAR = 15)` (the culling distance follows `FOG_FAR`), pixel ratio capped at 1.5, `PCFShadowMap` (`PCFSoftShadowMap` is deprecated in this version of Three).
+- **Static shadows:** torches use `shadow.autoUpdate = false`. `markShadowsNear(pos)` only asks for a new shadow map from the torches within range of a door, lever, plate or spike trap **while it moves**. `updateChunks` runs after it, so the chunks that light reaches are drawn into the new shadow map even if they are beyond the fog.
 - **Torch light pool:** each torch is only a visual. `assignTorchLights()` runs when the camera has moved half a unit; a light whose torch drops out of the nearest 8 fades out, moves, recomputes its shadow map once and fades in. The light count is fixed per map, so reassigning never recompiles shaders. Without the pool, more than about 13 torches overflowed the 16 texture units of the stone shader and the walls disappeared.
 
 ## Measured performance
 
-Measured on an RTX 4090, high quality, about 613,000 triangles:
+Measured on an RTX 4090 with the browser pane's canvas at 1126×1249, GPU time per `render` from `EXT_disjoint_timer_query_webgl2` and triangles from `renderer.info` (which include shadow passes). The test maps were generated rooms and corridors (1293 floor tiles and 45 torches at 64×64; 5307 and 92 at 128×128), measured at 8 poses including the longest straight views.
 
-- ~3.3 ms per frame with static shadows;
-- ~8 ms when all 7 torches recompute their shadows at once.
+| Map, quality | Before chunks (2026-12-15) | With chunks |
+|---|---|---|
+| 64×64, high | 3.61 M triangles at every pose, GPU 5.8–6.4 ms, up to 10.8 ms while shadows update | 0.22–0.48 M, GPU 1.3–1.8 ms, up to 9.9 ms |
+| 128×128, high | (not allowed; about 14 M estimated) | 0.13–0.38 M, GPU 0.9–2.2 ms, up to 6.3 ms; geometry built in 17 ms |
+| 64×64, low | 7.6 k, GPU 0.4–1.35 ms | (not measured) |
+| 128×128, low | (not allowed) | 0.3–0.8 k, GPU 0.45–2.1 ms |
 
-It has not been measured on modest hardware; low quality is meant for it.
+Older figure, the 12×12 test crypt before chunks: about 613,000 triangles, ~3.3 ms per frame with static shadows and ~8 ms when all 7 torches recompute their shadows at once.
+
+It has not been measured on modest hardware; low quality is meant for it. `requestAnimationFrame` in the desktop app's browser pane is throttled to about 32 fps, so frame times measured there say nothing; use GPU timer queries.
 
 ## Known visual artefacts
 
