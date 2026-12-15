@@ -8,7 +8,7 @@ Work sessions with Claude Code, newest first. Each note records what was asked, 
 
 | Date | Session | Result | Commits |
 |---|---|---|---|
-| 2026-12-15 | [[2026-12-15-resume-accounts-moderation-instances]] | Resume after a drop, password change and account deletion, dungeon moderation, instances with party codes (not deployed) | `4d97f81`, `c9a603e`, `9b338c3`, `4015743` |
+| 2026-12-15 | [[2026-12-15-resume-accounts-moderation-instances]] | Resume after a drop, password change and account deletion, dungeon moderation, instances with party codes; deployed | `4d97f81`, `c9a603e`, `9b338c3`, `4015743` |
 | 2026-12-14 | [[2026-12-14-editor-chest-front]] | Editor: the cursor and the selection no longer hide a chest's front dot | `058ea7e` |
 | 2026-12-14 | [[2026-12-14-idle-kick]] | Players idle for 15 minutes are kicked; a forgotten tab no longer holds a slot; deployed | `0e4af7a` |
 | 2026-12-14 | [[2026-12-14-chat-speech-bubbles]] | Chat messages as speech bubbles over the speaker in the 3D view, own bubble on screen; deployed | `2c97cef` |

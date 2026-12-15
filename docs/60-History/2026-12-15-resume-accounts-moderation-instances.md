@@ -41,6 +41,10 @@ commits: [4d97f81, c9a603e, 9b338c3, 4015743]
 
 ## Left pending
 
-- **Not deployed.** Production needs migration 2, which applies on start. To enable moderation, it also needs `ADMIN_ACCOUNTS` in the VM `.env` and in the `azure` compose file (see [[deployment]]). Deploy client and server together.
+- Nothing for the deployment. After "Sí, haz push" and "Sí, despliega", `3cbc221` was deployed on 2026-12-15, server and client together:
+  - migration 2 applied;
+  - `ADMIN_ACCOUNTS=daviddq` set on the VM, with the compose change in `azure` commit `ac0b53d`.
+
+  Checked afterwards: `/health` with Postgres, the new client bundle, and a private party over `wss://` returning its code and resume token.
 - Password reset for a forgotten password still needs the database by hand (no e-mail on accounts).
 - Phase 4 continues with the world map, plots and the camp, which should take over forming parties from the invite code.

@@ -1,6 +1,6 @@
 ---
 tags: [operations, deployment]
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Deployment
@@ -52,7 +52,7 @@ Since 2026-12-15 the server reads two more variables. Both are optional:
 - `ADMIN_ACCOUNTS`: game usernames that may unpublish and restore dungeons (see [[0016-dungeon-moderation]]). Empty means nobody can moderate.
 - `RECONNECT_GRACE_SECONDS`: how long a dropped player is held (60 by default, see [[0015-resume-after-a-drop]]).
 
-**Not set in production yet.** To enable moderation, put `ADMIN_ACCOUNTS=<your username>` in `/opt/services/dungeon/.env` on vm-core and add `ADMIN_ACCOUNTS: "${ADMIN_ACCOUNTS:-}"` under `environment:` in the `azure` repo's `services/dungeon/docker-compose.yml`, as for the Telegram variables. The server logs `[server] Administradores: …` at startup when it is set.
+**Set in production on 2026-12-15:** `ADMIN_ACCOUNTS=daviddq` in `/opt/services/dungeon/.env` on vm-core (previous file kept as `.env.bak-20261215`), and `ADMIN_ACCOUNTS: "${ADMIN_ACCOUNTS:-}"` under `environment:` in the `azure` repo's `services/dungeon/docker-compose.yml` (`azure` commit `ac0b53d`). The server logs `[server] Administradores: …` at startup. `RECONNECT_GRACE_SECONDS` is not set, so it uses the default.
 
 The server also applies **migration 2** (`dungeon_moderation`) on its first start after this change: two nullable columns, no data changes.
 
