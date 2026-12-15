@@ -29,6 +29,7 @@ const catalog = new Catalog(new ApiClient(serverUrl), online, () => {
 const launcher = new Launcher(serverUrl, loadQuality(), (message) => {
   // También tras la bienvenida: desde el mapa se puede probar otra mazmorra.
   showMap();
+  mapScreen.reopen();
   setStatus(message, 'error');
 });
 const mapScreen = new MapScreen(catalog, (to) => void launcher.start(character, to));
@@ -37,7 +38,7 @@ const workshop = new Workshop(catalog, {
     mapScreen.select(id);
     void launcher.start(character, { dungeonId: id });
   },
-  onShow: (id) => mapScreen.select(id, true),
+  onShow: (id) => mapScreen.select(id),
   onPickPlot: (id) => mapScreen.pickPlotFor(id),
 });
 mountSettings((q) => launcher.setQuality(q));

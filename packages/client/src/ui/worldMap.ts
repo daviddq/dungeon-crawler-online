@@ -1,9 +1,13 @@
 // Mapamundi de la pantalla de inicio: terreno por biomas, la mazmorra oficial y
 // las mazmorras publicadas en sus parcelas. Se desplaza arrastrando y se acerca
-// con la rueda o con `zoomBy`. Las parcelas libres y reservadas solo se ven en
+// con la rueda o con `zoomBy`; al elegir una mazmorra la cámara vuela hasta ella.
+// Se redibuja sin parar (nubes, olas, brasas: ver mapAmbience) mientras está a la
+// vista, salvo para quien pide menos movimiento. Las parcelas libres y reservadas solo se ven en
 // modo «elegir parcela», donde un clic en una libre la propone para la mazmorra
 // del jugador: a quien viene a jugar no le dicen nada.
 import { BIOME_LABELS, worldTile, type Biome, type World } from '@dungeon/shared';
+import { MapAmbience, type View } from './mapAmbience';
+import { motionOn, onMotionChange } from './motion';
 
 export const BIOME_COLORS: Record<Biome, string> = {
   MOUNTAIN: '#6e655a',
@@ -34,14 +38,48 @@ export interface WorldMapState {
 interface Callbacks {
   /** Clic en una mazmorra ('' = la oficial). */
   onSelect(id: string): void;
+  /** Clic donde no hay nada. */
+  onEmpty(): void;
   /** Clic en una parcela libre en modo «elegir parcela». */
   onPick(x: number, y: number): void;
   /** Texto que describe lo que hay bajo el puntero (vacío = nada). */
   onHover(text: string): void;
+  /** Se ha dibujado un fotograma: lo que va anclado a una casilla se recoloca. */
+  onView(): void;
 }
 
 const MAX_SCALE = 28;
 const SEA = '#0b161d';
+/**
+ * Las nubes van despacio: entre vuelos y arrastres basta con unos 30 fotogramas
+ * por segundo. Algo menos de 33 ms para no saltarse uno de cada dos a 30 Hz.
+ */
+const AMBIENT_FRAME_MS = 25;
+
+interface Camera {
+  scale: number;
+  ox: number;
+  oy: number;
+}
+
+/** Vuelo de la cámara: del centro y zoom actuales a los de destino. */
+interface Flight {
+  from: { cx: number; cy: number; scale: number };
+  to: { cx: number; cy: number; scale: number };
+  start: number;
+  ms: number;
+  ease: (k: number) => number;
+}
+
+/** Posición en pantalla de una casilla y radio de su marcador. */
+export interface Spot {
+  x: number;
+  y: number;
+  r: number;
+}
+
+const easeInOut = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
+const easeOut = (k: number) => 1 - (1 - k) ** 3;
 
 type Hit =
   | { kind: 'official'; x: number; y: number }
@@ -62,8 +100,14 @@ export class WorldMap {
   private hover: Hit | null = null;
   private drag: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
   private frame = 0;
+  private dirty = false;
+  private lastDraw = 0;
+  private flight: Flight | null = null;
+  private readonly ambience = new MapAmbience();
+  /** Realce (0–1) de cada marcador bajo el puntero o elegido, para que crezca poco a poco. */
+  private readonly emphasis = new Map<string, number>();
   /** Casilla a enfocar en cuanto haya mundo y tamaño (p. ej., al volver por un portal). */
-  private pendingFocus: { x: number; y: number; zoom: number | null } | null = null;
+  private pendingFocus: { x: number; y: number; zoom: number | null; dy: number } | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -78,6 +122,7 @@ export class WorldMap {
       this.setHover(null);
     });
     new ResizeObserver(() => this.resize()).observe(canvas);
+    onMotionChange(() => this.redraw());
   }
 
   setWorld(world: World): void {
@@ -101,6 +146,7 @@ export class WorldMap {
     }
     g.putImageData(img, 0, 0);
     this.terrain = t;
+    this.ambience.setWorld(world);
     this.scale = 0;
     this.resize();
   }
@@ -113,10 +159,10 @@ export class WorldMap {
     this.redraw();
   }
 
-  /** Acerca la vista (`zoom` veces el encuadre completo) y la centra en una casilla. */
+  /** Acerca la vista (`zoom` veces el encuadre completo) y la centra en una casilla, sin vuelo. */
   focus(x: number, y: number, zoom = 4): void {
     if (!this.world || this.canvas.clientWidth === 0 || this.scale === 0) {
-      this.pendingFocus = { x, y, zoom };
+      this.pendingFocus = { x, y, zoom, dy: 0 };
       return;
     }
     this.pendingFocus = null;
@@ -124,23 +170,50 @@ export class WorldMap {
     this.centerOn(x, y);
   }
 
-  /** Centra la vista en una casilla sin cambiar el zoom. */
-  centerOn(x: number, y: number): void {
+  /** Centra la vista en una casilla sin cambiar el zoom. `dy` la baja esos píxeles del centro. */
+  centerOn(x: number, y: number, dy = 0): void {
     if (!this.world || this.scale === 0) {
-      this.pendingFocus = { x, y, zoom: null };
+      this.pendingFocus = { x, y, zoom: null, dy };
       return;
     }
-    const w = this.canvas.clientWidth;
-    const h = this.canvas.clientHeight;
-    this.ox = w / 2 - (x + 0.5) * this.scale;
-    this.oy = h / 2 - (y + 0.5) * this.scale;
-    this.clamp();
+    this.flight = null;
+    this.setCamera(this.centered(x + 0.5, y + 0.5 - dy / this.scale, this.scale));
     this.redraw();
+  }
+
+  /** Como `centerOn`, pero la cámara va hasta allí acelerando y frenando. */
+  flyTo(x: number, y: number, dy = 0): void {
+    if (!this.world || this.scale === 0 || !motionOn()) {
+      this.centerOn(x, y, dy);
+      return;
+    }
+    // Si un zoom con los botones está a medias, se respeta adonde iba.
+    const scale = this.flight?.to.scale ?? this.scale;
+    const from = this.center(this.camera);
+    const cy = y + 0.5 - dy / scale;
+    const px = Math.hypot(x + 0.5 - from.cx, cy - from.cy) * scale;
+    if (px < 1 && scale === this.scale) return;
+    this.fly(x + 0.5, cy, scale, Math.min(1100, 450 + px * 0.6), easeInOut);
   }
 
   /** Acerca (>1) o aleja (<1) la vista desde el centro. */
   zoomBy(factor: number): void {
-    this.zoomAt(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, factor);
+    if (!this.world || this.scale === 0) return;
+    const goal = this.flight?.to ?? this.center(this.camera);
+    const scale = this.limitScale(goal.scale * factor);
+    if (!motionOn()) {
+      this.setCamera(this.centered(goal.cx, goal.cy, scale));
+      this.redraw();
+    } else this.fly(goal.cx, goal.cy, scale, 260, easeOut);
+  }
+
+  /** Dónde está una casilla en pantalla, o dónde estará cuando acabe el vuelo (`landed`). */
+  spot(x: number, y: number, landed = false): Spot | null {
+    if (!this.world || this.scale === 0) return null;
+    const to = landed ? this.flight?.to : null;
+    const c = to ? this.centered(to.cx, to.cy, to.scale) : this.camera;
+    const official = this.official?.x === x && this.official.y === y;
+    return { x: c.ox + (x + 0.5) * c.scale, y: c.oy + (y + 0.5) * c.scale, r: markerRadius(c.scale, official) };
   }
 
   // ------------------------------------------------------------ vista
@@ -167,26 +240,62 @@ export class WorldMap {
       const at = this.official ?? { x: this.world.width / 2, y: this.world.height / 2 };
       this.centerOn(at.x, at.y);
     }
-    this.clamp();
+    this.setCamera(this.camera);
     this.redraw();
     const f = this.pendingFocus;
     if (!f || !this.world) return;
     this.pendingFocus = null;
-    if (f.zoom === null) this.centerOn(f.x, f.y);
+    if (f.zoom === null) this.centerOn(f.x, f.y, f.dy);
     else this.focus(f.x, f.y, f.zoom);
   }
 
-  /** Mantiene el mundo a la vista: sin zoom de más ni desplazarlo fuera. */
-  private clamp(): void {
+  private get camera(): Camera {
+    return { scale: this.scale, ox: this.ox, oy: this.oy };
+  }
+
+  private limitScale(scale: number): number {
+    return Math.max(this.fitScale(), Math.min(MAX_SCALE, scale));
+  }
+
+  /**
+   * Coloca la cámara dejando siempre un punto del mundo en el centro de la
+   * pantalla: así cualquier mazmorra, también las de la costa, se puede centrar.
+   */
+  private setCamera(c: Camera): void {
     if (!this.world) return;
-    const fit = this.fitScale();
-    this.scale = Math.max(fit, Math.min(MAX_SCALE, this.scale));
-    const w = this.canvas.clientWidth;
-    const h = this.canvas.clientHeight;
-    const mw = this.world.width * this.scale;
-    const mh = this.world.height * this.scale;
-    this.ox = mw <= w ? (w - mw) / 2 : Math.min(0, Math.max(w - mw, this.ox));
-    this.oy = mh <= h ? (h - mh) / 2 : Math.min(0, Math.max(h - mh, this.oy));
+    const halfW = this.canvas.clientWidth / 2;
+    const halfH = this.canvas.clientHeight / 2;
+    const { ox, oy } = c;
+    this.scale = this.limitScale(c.scale);
+    this.ox = Math.min(halfW, Math.max(halfW - this.world.width * this.scale, ox));
+    this.oy = Math.min(halfH, Math.max(halfH - this.world.height * this.scale, oy));
+  }
+
+  /** Punto del mundo (en casillas) que queda en el centro de la pantalla. */
+  private center(c: Camera): { cx: number; cy: number; scale: number } {
+    return { cx: (this.canvas.clientWidth / 2 - c.ox) / c.scale, cy: (this.canvas.clientHeight / 2 - c.oy) / c.scale, scale: c.scale };
+  }
+
+  private centered(cx: number, cy: number, scale: number): Camera {
+    return { scale, ox: this.canvas.clientWidth / 2 - cx * scale, oy: this.canvas.clientHeight / 2 - cy * scale };
+  }
+
+  private fly(cx: number, cy: number, scale: number, ms: number, ease: (k: number) => number): void {
+    this.flight = { from: this.center(this.camera), to: { cx, cy, scale }, start: performance.now(), ms, ease };
+    this.redraw();
+  }
+
+  private advanceFlight(now: number): void {
+    const f = this.flight;
+    if (!f) return;
+    const t = Math.min(1, Math.max(0, (now - f.start) / f.ms));
+    const k = f.ease(t);
+    const mix = (a: number, b: number) => a + (b - a) * k;
+    // El zoom se interpola en proporción, para que se note igual de cerca que de lejos.
+    const scale = f.from.scale * (f.to.scale / f.from.scale) ** k;
+    this.setCamera(this.centered(mix(f.from.cx, f.to.cx), mix(f.from.cy, f.to.cy), scale));
+    if (t === 1) this.flight = null;
+    this.dirty = true;
   }
 
   private local(e: MouseEvent): { x: number; y: number } {
@@ -205,16 +314,16 @@ export class WorldMap {
   /** Cambia el zoom dejando quieto el punto (px, py) de la pantalla. */
   private zoomAt(px: number, py: number, factor: number): void {
     if (!this.world || this.scale === 0) return;
-    const before = this.scale;
-    this.scale = Math.max(this.fitScale(), Math.min(MAX_SCALE, before * factor));
-    this.ox = px - ((px - this.ox) * this.scale) / before;
-    this.oy = py - ((py - this.oy) * this.scale) / before;
-    this.clamp();
+    this.flight = null;
+    const scale = this.limitScale(this.scale * factor);
+    const k = scale / this.scale;
+    this.setCamera({ scale, ox: px - (px - this.ox) * k, oy: py - (py - this.oy) * k });
     this.redraw();
   }
 
   private onDown(e: PointerEvent): void {
     if (e.button !== 0) return;
+    this.flight = null; // quien agarra el mapa manda
     const p = this.local(e);
     this.drag = { x: p.x, y: p.y, ox: this.ox, oy: this.oy, moved: false };
     this.canvas.setPointerCapture(e.pointerId);
@@ -227,9 +336,7 @@ export class WorldMap {
       const dy = p.y - this.drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
       if (this.drag.moved) {
-        this.ox = this.drag.ox + dx;
-        this.oy = this.drag.oy + dy;
-        this.clamp();
+        this.setCamera({ scale: this.scale, ox: this.drag.ox + dx, oy: this.drag.oy + dy });
         this.canvas.style.cursor = 'grabbing';
         this.redraw();
         return;
@@ -245,7 +352,10 @@ export class WorldMap {
     if (!d || d.moved) return;
     const p = this.local(e);
     const hit = this.hitTest(p.x, p.y);
-    if (!hit) return;
+    if (!hit) {
+      if (!this.state.picking) this.cb.onEmpty();
+      return;
+    }
     if (hit.kind === 'official' && !this.state.picking) this.cb.onSelect('');
     else if (hit.kind === 'dungeon' && !this.state.picking) this.cb.onSelect(hit.d.id);
     else if (hit.kind === 'plot' && this.state.picking && !hit.taken) this.cb.onPick(hit.x, hit.y);
@@ -302,14 +412,37 @@ export class WorldMap {
 
   // ------------------------------------------------------------ dibujo
   private redraw(): void {
-    if (this.frame) return;
-    this.frame = requestAnimationFrame(() => {
-      this.frame = 0;
-      this.draw();
-    });
+    this.dirty = true;
+    if (!this.frame) this.frame = requestAnimationFrame(this.tick);
   }
 
-  private draw(): void {
+  private readonly tick = (now: number): void => {
+    this.frame = 0;
+    // Oculto (en la bienvenida o jugando) no gasta nada; al volver, `resize` lo reanuda.
+    if (this.canvas.clientWidth === 0) return;
+    this.advanceFlight(now);
+    if (this.dirty || now - this.lastDraw >= AMBIENT_FRAME_MS) {
+      this.easeEmphasis(now - this.lastDraw);
+      this.lastDraw = now;
+      this.dirty = false;
+      this.draw(motionOn() ? now / 1000 : 0);
+      this.cb.onView();
+    }
+    if (motionOn() && !this.frame) this.frame = requestAnimationFrame(this.tick);
+  };
+
+  /** Acerca el realce de cada marcador a su valor: 1 bajo el puntero o elegido, 0 si no. */
+  private easeEmphasis(ms: number): void {
+    const hover = this.hover?.kind === 'dungeon' ? this.hover.d.id : this.hover?.kind === 'official' ? '' : null;
+    const k = motionOn() ? 1 - Math.exp(-ms / 70) : 1;
+    for (const id of ['', ...this.state.dungeons.map((d) => d.id)]) {
+      const goal = id === hover || id === this.state.selected ? 1 : 0;
+      const at = this.emphasis.get(id) ?? 0;
+      this.emphasis.set(id, at + (goal - at) * k);
+    }
+  }
+
+  private draw(t: number): void {
     const g = this.canvas.getContext('2d');
     if (!g) return;
     const dpr = window.devicePixelRatio || 1;
@@ -320,6 +453,10 @@ export class WorldMap {
     const s = this.scale;
     g.imageSmoothingEnabled = false;
     g.drawImage(this.terrain, this.ox, this.oy, this.world.width * s, this.world.height * s);
+    const view: View = { scale: s, ox: this.ox, oy: this.oy, width: this.canvas.clientWidth, height: this.canvas.clientHeight };
+    this.ambience.drawGround(g, view, t);
+    // Al elegir parcela mandan las parcelas.
+    this.ambience.drawSky(g, view, t, this.state.picking ? 0.35 : 1);
     const cx = (x: number) => this.ox + (x + 0.5) * s;
     const cy = (y: number) => this.oy + (y + 0.5) * s;
     const isHover = (x: number, y: number) => {
@@ -351,23 +488,25 @@ export class WorldMap {
     }
 
     // Mazmorras publicadas
-    const dr = Math.max(5, s * 0.5);
+    const dr = markerRadius(s, false);
     for (const d of this.state.dungeons) {
-      const sel = this.state.selected === d.id;
+      const k = this.emphasis.get(d.id) ?? 0;
+      const rr = dr * (1 + 0.3 * k);
+      this.beacon(g, cx(d.x), cy(d.y), rr, d.id, t, d.x * 0.37 + d.y * 0.61);
       g.beginPath();
-      g.arc(cx(d.x), cy(d.y), dr, 0, Math.PI * 2);
+      g.arc(cx(d.x), cy(d.y), rr, 0, Math.PI * 2);
       g.fillStyle = isHover(d.x, d.y) ? '#ffb070' : '#d0642c';
       g.fill();
       g.lineWidth = 1.5;
       g.strokeStyle = '#1a0c05';
       g.stroke();
-      if (sel) ring(g, cx(d.x), cy(d.y), dr + 3);
     }
 
     // Mazmorra oficial: rombo dorado
     if (this.official) {
       const o = this.official;
-      const or = Math.max(6, s * 0.8);
+      const or = markerRadius(s, true) * (1 + 0.3 * (this.emphasis.get('') ?? 0));
+      this.beacon(g, cx(o.x), cy(o.y), or, '', t, 0);
       g.beginPath();
       g.moveTo(cx(o.x), cy(o.y) - or);
       g.lineTo(cx(o.x) + or, cy(o.y));
@@ -379,7 +518,6 @@ export class WorldMap {
       g.lineWidth = 1.5;
       g.strokeStyle = '#2a1a05';
       g.stroke();
-      if (this.state.selected === '') ring(g, cx(o.x), cy(o.y), or + 3);
     }
 
     // Nombres cuando hay sitio
@@ -398,15 +536,30 @@ export class WorldMap {
       if (this.official) label('Cripta de Pruebas', this.official.x, this.official.y);
     }
   }
+
+  /** Anillo del marcador: gira en el elegido; sin ninguno elegido, late para invitar a pulsar. */
+  private beacon(g: CanvasRenderingContext2D, x: number, y: number, r: number, id: string, t: number, phase: number): void {
+    g.lineWidth = 2;
+    g.strokeStyle = '#fff6d0';
+    if (this.state.selected === id) {
+      g.beginPath();
+      g.arc(x, y, r + 4, 0, Math.PI * 2);
+      g.setLineDash([7, 4]);
+      g.lineDashOffset = -t * 14;
+      g.stroke();
+      g.setLineDash([]);
+    } else if (this.state.selected === null && !this.state.picking && motionOn()) {
+      const k = (t * 0.45 + phase) % 1;
+      g.beginPath();
+      g.arc(x, y, r + easeOut(k) * 16, 0, Math.PI * 2);
+      g.globalAlpha = (1 - k) * 0.7;
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+  }
 }
 
-function ring(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
-  g.beginPath();
-  g.arc(x, y, r, 0, Math.PI * 2);
-  g.lineWidth = 2;
-  g.strokeStyle = '#fff6d0';
-  g.stroke();
-}
+const markerRadius = (scale: number, official: boolean) => (official ? Math.max(6, scale * 0.8) : Math.max(5, scale * 0.5));
 
 function hexRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);

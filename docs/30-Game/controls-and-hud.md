@@ -36,7 +36,7 @@ On 2026-12-11 the user asked to swap the turn and strafe keys and to make it con
 
 ## Start screen
 
-The design is in [[0021-the-map-is-the-menu]].
+The design is in [[0021-the-map-is-the-menu]] and [[0022-living-map-and-dungeon-popup]].
 
 - **First visit** (no saved name): a welcome panel with name, class and **Jugar**, which goes straight into the crypt or the linked dungeon. "Ya tengo cuenta" opens the sign-in form.
 - **Afterwards, the [[world-map]]** fills the screen:
@@ -44,9 +44,10 @@ The design is in [[0021-the-map-is-the-menu]].
 | Where | What |
 |---|---|
 | Top left | The character. Click to change name and class |
-| Top right | **Crear** (editor, account, own dungeons and plots; online only) and **⚙** (graphics and key scheme) |
-| Bottom right | Card of the selected dungeon: **Entrar**, and "Jugar con amigos" to create a private group or use a code. With an invite link, "Unirme al grupo" |
+| Top right | **Crear** (editor, account, own dungeons and plots; online only) and **⚙** (graphics, menu animations and key scheme) |
+| On the clicked dungeon | A popup pointing at it: **Entrar**, and "Jugar con amigos" to create a private group or use a code. With an invite link, "Unirme al grupo" |
 | Bottom left | "Ver como lista" and the zoom buttons |
+| Bottom centre | The hint "Pulsa una mazmorra para entrar" while no popup is open, and the notice when the server does not answer |
 
 The name is the character's, not the account's. Name and class are remembered (`dungeon.playerName`, `dungeon.playerClass`); without a name a random one is suggested. Textures are generated while the menu shows; "Tallando la piedra… n/6" only appears if the player enters before they are ready.
 

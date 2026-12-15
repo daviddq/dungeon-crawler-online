@@ -1,12 +1,18 @@
-// Ajustes (⚙): gráficos y teclas. Nada de esto hace falta para empezar a jugar.
+// Ajustes (⚙): gráficos, animaciones y teclas. Nada de esto hace falta para empezar a jugar.
 import { controlsSummary, KEY_SCHEMES, loadKeyScheme, saveKeyScheme, type KeyScheme } from '../game/controls';
 import type { Quality } from '../render/textures';
+import { motionOn, setMotion } from '../ui/motion';
 import { $, el, picker, wireDialog } from './dom';
 import { loadQuality, saveQuality } from './prefs';
 
 const QUALITIES: Record<Quality, { label: string; description: string }> = {
   high: { label: 'Alta', description: 'piedra con relieve real' },
   low: { label: 'Baja', description: 'para equipos modestos' },
+};
+
+const MOTION = {
+  on: { label: 'Sí', description: 'nubes, vuelos y transiciones' },
+  off: { label: 'No', description: 'mapa y menús quietos' },
 };
 
 const option = (o: { label: string; description: string }) => [
@@ -29,6 +35,15 @@ export function mountSettings(onQuality: (q: Quality) => void): void {
         quality = q;
         saveQuality(q);
         onQuality(q);
+        render();
+      },
+    );
+    picker(
+      $('motion-picker'),
+      (['on', 'off'] as const).map((value) => ({ value, content: option(MOTION[value]) })),
+      motionOn() ? 'on' : 'off',
+      (v) => {
+        setMotion(v === 'on');
         render();
       },
     );

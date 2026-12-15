@@ -13,14 +13,16 @@ Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vit
 |---|---|
 | `index.html` | The HUD and start screen markup (Tailwind). Loads `style.css` with a `<link>` to avoid an unstyled flash |
 | `src/main.ts` | Start screen wiring: welcome or map, character, session. Creates the modules below |
-| `src/start/` | The start screen, one concern per file ([[0021-the-map-is-the-menu]]): `prefs.ts` (URL parameters and saved choices), `character.ts` (name and class form), `catalog.ts` (world and dungeons from the API), `mapScreen.ts` (map, card, group, list, choosing a plot, moderation), `workshop.ts` ("Crear"), `settings.ts` (⚙), `launch.ts` (textures, connection and `Game`), `dom.ts` (helpers) |
+| `src/start/` | The start screen, one concern per file ([[0021-the-map-is-the-menu]]): `prefs.ts` (URL parameters and saved choices), `character.ts` (name and class form), `catalog.ts` (world and dungeons from the API), `mapScreen.ts` (map, dungeon popup, group, list, choosing a plot, moderation), `workshop.ts` ("Crear"), `settings.ts` (⚙), `launch.ts` (textures, connection and `Game`), `dom.ts` (helpers) |
 | `src/game/Game.ts` | Orchestrator: connects the `GameConnection`, the input, the renderer and the HUD. Turns events into log lines and effects |
 | `src/game/Input.ts` | Keyboard and clicks, a queue of up to 3 commands, repeat while held |
 | `src/game/controls.ts` | Key schemes (see [[controls-and-hud]]) |
 | `src/game/MockParty.ts` | 3 simulated allies for the party panel in offline mode |
 | `src/net/` | `GameConnection` and its `OfflineConnection` and `OnlineConnection` implementations. `api.ts` is the HTTP API client and stored session; `config.ts` holds the server URL and editor keys |
 | `src/ui/account.ts` | Sign-in widget, shared with the editor |
-| `src/ui/worldMap.ts` | The world map canvas: terrain drawn once at 1 px per tile and scaled, markers, drag and wheel zoom, hit testing, plot picking (see [[world-map]]) |
+| `src/ui/worldMap.ts` | The world map canvas: terrain drawn once at 1 px per tile and scaled, markers, camera (drag, zoom, eased flights), hit testing, plot picking (see [[world-map]]) |
+| `src/ui/mapAmbience.ts` | Clouds, waves, embers, snow glints and birds, as functions of time |
+| `src/ui/motion.ts` | Whether menus are animated: the choice in ⚙, or the system's. CSS reads it from `data-motion` on `<html>` |
 | `src/editor/` | The dungeon editor (see [[dungeon-editor]]) |
 | `src/hud/Hud.ts`, `Minimap.ts` | HUD and minimap with fog |
 | `src/render/DungeonRenderer.ts` | Three.js scene: map geometry, lights, mechanisms, entities, effects |
@@ -41,7 +43,7 @@ Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vit
   - **Group:** **Entrar** sends no `party`, "Crear un grupo privado" sends `party: "new"`, and a code is checked by `normalizePartyCode` before connecting. `?party=<code>` is what invite links use; it only applies to the dungeon of the link.
   - In a private instance the HUD shows "👥 Grupo <code> · copiar enlace" under the minimap; a click copies the invite link (the current URL with `mode=online`, `dungeon` and `party`, without `name`, `class` and `autostart`). The welcome log explains it. After a private `WELCOME`, `OnlineConnection` keeps the code as its `party`, so a reconnection that cannot resume returns to the same group instead of opening another.
   - `checkSession()` also stores `isAdmin` from `/api/me` in the session. For an admin, the card has a button to unpublish the selected dungeon (asking the reason with `prompt()`) or restore it, and the list adds "Retiradas por moderación". Owners see their unpublished dungeons with the reason in "Crear" and in the editor's list ("retirada").
-- If the **first** connection fails, nothing is retried: the map shows the error under the card, and `Game.dispose()` releases the connection and the keyboard so the menu can be typed in. While connecting, the start screen is `inert`.
+- If the **first** connection fails, nothing is retried: the map shows the error in the dungeon's popup, and `Game.dispose()` releases the connection and the keyboard so the menu can be typed in. While connecting, the start screen is `inert`.
 - **Reconnection:** if the socket drops after entering, `OnlineConnection` retries after 0.5, 1, 2 and 4 s, then every 8 s, for up to 10 attempts (about a minute). It then sends `JOIN` again, with the `resumeToken` of the last `WELCOME` as `resume` (see [[0015-resume-after-a-drop]]).
   - The status goes `reconnecting` → `connected`. The log shows "Conexión perdida. Reconectando…" once, then "Reconectado: sigues donde estabas." when the server gave the same player back (`resumed`), or "Reconectado al servidor como un personaje nuevo." when it no longer held it.
   - On a second `WELCOME`, `Game` rebuilds the map and clears the entity sprites. A new player also resets the "cleared" flag; a resumed one keeps it.

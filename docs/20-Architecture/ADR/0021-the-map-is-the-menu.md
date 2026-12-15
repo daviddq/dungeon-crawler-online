@@ -21,6 +21,8 @@ The start screen had grown to nine blocks in one column: name, class, mode and s
 - **Mode and server URL left the interface.** They are still set with `?mode=`, `?server=` and the `VITE_*` variables.
 - **If the first attempt to enter fails**, the player lands on the map with the reason, so a newcomer with an expired invite is not stuck.
 
+> The card became a popup on the clicked dungeon in [[0022-living-map-and-dungeon-popup]].
+
 ## Consequences
 
 - `main.ts` only wires modules; each concern has its own file in `src/start/` (see [[client]]).

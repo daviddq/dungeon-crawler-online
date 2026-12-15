@@ -35,7 +35,7 @@
 /* Pantalla de inicio */
 @layer components {
   .cta {
-    @apply w-full rounded-sm border border-amber-600 bg-gradient-to-b from-amber-700 to-amber-900 px-3 py-2.5 text-center font-bold tracking-widest text-amber-50 shadow-lg hover:from-amber-600 hover:to-amber-800;
+    @apply relative w-full overflow-hidden transition active:scale-[0.98] rounded-sm border border-amber-600 bg-gradient-to-b from-amber-700 to-amber-900 px-3 py-2.5 text-center font-bold tracking-widest text-amber-50 shadow-lg hover:from-amber-600 hover:to-amber-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300/70;
   }
   .link-btn {
     @apply block w-full text-center text-xs text-amber-400 hover:text-amber-200;
@@ -44,7 +44,7 @@
     @apply rounded-sm border border-amber-800 bg-amber-950/60 px-2 py-1.5 text-xs font-bold text-amber-100 hover:bg-amber-900/60 disabled:opacity-50;
   }
   .map-btn {
-    @apply flex h-9 items-center justify-center rounded-md border border-amber-900/70 bg-stone-950/85 text-sm font-bold text-amber-100 hover:border-amber-500;
+    @apply flex h-9 items-center justify-center rounded-md border border-amber-900/70 bg-stone-950/85 text-sm font-bold text-amber-100 transition hover:border-amber-500 hover:text-amber-300 active:scale-95;
   }
   .field {
     @apply w-full rounded-sm border border-amber-900/60 bg-black/60 px-3 py-2 text-stone-100 outline-none focus:border-amber-500;
@@ -61,6 +61,165 @@
   .dialog {
     @apply m-auto max-h-[90vh] w-[30rem] max-w-[92vw] overflow-y-auto bg-stone-950 text-stone-200 backdrop:bg-black/70;
   }
+}
+
+/* Pantalla de inicio: movimiento. `data-motion` lo pone ui/motion.ts: lo elegido en ⚙ o lo que pida el sistema. */
+:root[data-motion='on'] {
+  /* Cada pieza entra desde su borde. Con `display: none` la animación vuelve a empezar al mostrarla. */
+  .enter-left,
+  .enter-right,
+  .enter-top,
+  .enter-bottom {
+    animation: enter 450ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--wait, 100ms) backwards;
+  }
+  .enter-left {
+    --from: -24px, 0;
+  }
+  .enter-right {
+    --from: 24px, 0;
+  }
+  .enter-top {
+    --from: 0, -20px;
+  }
+  .enter-bottom {
+    --from: 0, 20px;
+  }
+
+  .press {
+    transition:
+      border-color 150ms,
+      scale 150ms;
+  }
+  .press:active {
+    scale: 0.97;
+  }
+
+  /* Reflejo que cruza el botón principal al pasar por encima. */
+  .cta::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgba(255, 235, 190, 0.35) 50%, transparent 65%);
+    transform: translateX(-110%);
+  }
+  .cta:hover::after,
+  .cta:focus-visible::after {
+    transform: translateX(110%);
+    transition: transform 600ms ease-out;
+  }
+
+  .gear,
+  .hammer {
+    display: inline-block;
+    transition: transform 400ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .map-btn:hover > .gear {
+    transform: rotate(90deg);
+  }
+  .hammer {
+    transform-origin: 20% 90%;
+  }
+  .map-btn:hover > .hammer {
+    animation: hammer 500ms ease-in-out;
+  }
+
+  /* Los diálogos aparecen y se van con un fundido (también su fondo). */
+  .dialog,
+  .dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity 180ms ease-out,
+      transform 220ms cubic-bezier(0.2, 0.8, 0.3, 1),
+      overlay 220ms allow-discrete,
+      display 220ms allow-discrete;
+  }
+  .dialog {
+    transform: translateY(14px) scale(0.97);
+  }
+  .dialog[open],
+  .dialog[open]::backdrop {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    .dialog[open],
+    .dialog[open]::backdrop {
+      opacity: 0;
+    }
+    .dialog[open] {
+      transform: translateY(14px) scale(0.97);
+    }
+  }
+
+  /* La bienvenida está a la luz de una vela. */
+  #welcome::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(214, 120, 40, 0.22) 0%, transparent 60%);
+    animation: candle 3.7s ease-in-out infinite;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translate(var(--from));
+  }
+}
+
+@keyframes hammer {
+  25%,
+  75% {
+    transform: rotate(-28deg);
+  }
+  50% {
+    transform: rotate(12deg);
+  }
+}
+
+@keyframes candle {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  27% {
+    opacity: 0.6;
+  }
+  52% {
+    opacity: 1;
+  }
+  61% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 0.95;
+  }
+}
+
+/* Pico del globo: medio cuadrado girado que asoma por el lado de la mazmorra. */
+.beak {
+  position: absolute;
+  left: calc(var(--beak, 50%) - 9px);
+  width: 18px;
+  height: 18px;
+  rotate: 45deg;
+  background: #0f0b08;
+  border: 1px solid color-mix(in oklab, var(--color-amber-900) 70%, transparent);
+}
+#dungeon-card[data-side='above'] .beak {
+  bottom: -8px;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+#dungeon-card[data-side='below'] .beak {
+  top: -8px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+#dungeon-card[data-side='none'] .beak {
+  display: none;
 }
 
 .log::-webkit-scrollbar {
