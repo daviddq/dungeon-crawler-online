@@ -8,7 +8,7 @@ Work sessions with Claude Code, newest first. Each note records what was asked, 
 
 | Date | Session | Result | Commits |
 |---|---|---|---|
-| 2026-12-15 | [[2026-12-15-exit-portal]] | Dungeon exits are portals in the plot's biome colours, back to the plot on the world map (not deployed) | `c85e4fd`, `81177e9` |
+| 2026-12-15 | [[2026-12-15-exit-portal]] | Dungeon exits are floating portals with a view of the plot's biome, back to the plot on the world map (not deployed) | `c85e4fd`, `81177e9`, `f164f39` |
 | 2026-12-15 | [[2026-12-15-larger-dungeons]] | Dungeons up to 128×128: instanced 8×8 chunks hidden beyond the fog, editor and minimap for large maps (not deployed) | `075d78b`, `9e5da2b`, `fe90488` |
 | 2026-12-15 | [[2026-12-15-world-map-and-plots]] | Phase 4 starts: generated 128×128 world, map on the start screen, authors place dungeons on plots (not deployed) | `ff9ab78`, `d60b438`, `2e521e6` |
 | 2026-12-15 | [[2026-12-15-chest-lid-and-loot-feedback]] | Chest lid visible when open; coins and loot tags rise from an opened chest; client deployed | `ee09b49` |

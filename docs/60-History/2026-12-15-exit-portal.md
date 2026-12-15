@@ -1,7 +1,7 @@
 ---
 tags: [history, session]
 date: 2026-12-15
-commits: c85e4fd, 81177e9
+commits: c85e4fd, 81177e9, f164f39
 ---
 
 # 2026-12-15 · Exit portal back to the plot
@@ -17,6 +17,7 @@ After the larger-dungeons work (and a question about portal culling), the user a
 - **Crossing:** on the first clear, the victory panel names the biome and plot. 3.5 s later the screen fades to the biome colours, the connection closes (code 1000) and the start screen loads with `?plot=x,y`, the dungeon still selected. `WorldMap.focus` zooms to 4× the full view on the plot once the world has loaded.
 - **Offline:** the crypt's biome comes from `generateWorld()` (Bosque at 64,64, the same as the seeded server). Editor test maps have no plot.
 - [[0020-exit-portal-to-the-plot]] records the decision.
+- **Second pass, after the user's feedback:** the user had pictured a floating spiral of magic with a view of the destination in its centre (a meadow, a castle, a mine, a beach…), not just a coloured swirl. The portal moved to `render/portal.ts`: five scenes painted in canvas (meadow, dwarven mine, castle in the snow, erupting volcano, beach with a palm tree), a hollow spiral in two layers turning opposite ways, sparks drawn in from the rim, a slow bob, and a group that turns to face the camera. Checked in the browser for all five biomes by rebuilding the crypt with each one from the console; the first volcano was too dark and the window too small, both fixed.
 
 ## Checks
 
