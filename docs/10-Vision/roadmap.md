@@ -50,4 +50,5 @@ Small tasks found along the way that belong to no phase:
 - [x] Reconnect automatically when the WebSocket drops (2026-12-12).
 - [x] Reconnection without losing your place (2026-12-15, [[0015-resume-after-a-drop]]): a resume token rather than the account, so guests get it too.
 - [ ] Add tests for rendering. The server has had tests since phase 3.
-- [ ] Larger dungeons. The rules accept up to 64×64 and the editor stops at 40×40. Beyond that the renderer needs the map split into chunks drawn only near the player: today each material is one merged mesh for the whole map, and at high quality a 64×64 dungeon already reaches millions of triangles. `MAX_OBJECTS_PER_KIND` (64) would also need raising.
+- [x] Larger dungeons (2026-12-15, [[0019-chunked-instanced-dungeon-geometry]]): rules and editor accept up to 128×128, the renderer draws instanced 8×8 chunks and hides those beyond the fog, `MAX_OBJECTS_PER_KIND` is 128.
+- [ ] Send each player only the entities near them in `STATE` (see [[known-issues]]): with large maps and many enemies the snapshot grows to tens of KB.
