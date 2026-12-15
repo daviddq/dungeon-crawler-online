@@ -8,7 +8,7 @@ Work sessions with Claude Code, newest first. Each note records what was asked, 
 
 | Date | Session | Result | Commits |
 |---|---|---|---|
-| 2026-12-15 | [[2026-12-15-start-screen-map-menu]] | The world map becomes the start screen; a first visit only chooses the character (not deployed) | `0662c80`, `c66905d`, `c67aa4d` |
+| 2026-12-15 | [[2026-12-15-start-screen-map-menu]] | The world map becomes the start screen; a first visit only chooses the character; client deployed | `0662c80`, `c66905d`, `c67aa4d` |
 | 2026-12-15 | [[2026-12-15-exit-portal]] | Dungeon exits are floating portals with a Gemini-painted view of the plot's biome, back to the plot on the world map; deployed with the world map and larger dungeons | `c85e4fd`, `81177e9`, `f164f39`, `7004b6f` |
 | 2026-12-15 | [[2026-12-15-larger-dungeons]] | Dungeons up to 128×128: instanced 8×8 chunks hidden beyond the fog, editor and minimap for large maps (not deployed) | `075d78b`, `9e5da2b`, `fe90488` |
 | 2026-12-15 | [[2026-12-15-world-map-and-plots]] | Phase 4 starts: generated 128×128 world, map on the start screen, authors place dungeons on plots (not deployed) | `ff9ab78`, `d60b438`, `2e521e6` |

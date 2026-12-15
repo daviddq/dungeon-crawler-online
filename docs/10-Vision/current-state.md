@@ -7,9 +7,7 @@ updated: 2026-12-15
 
 **Phase 3, the dungeon editor, is live, and phase 4 has started** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, rectangle painting in the editor, moving walls, brighter surroundings, a pool of torch lights, synthesised sound, Telegram join notifications, character names chosen while signed in, chat speech bubbles and an idle kick. Since 2026-12-15 it also has resuming after a drop, password change and account deletion, dungeon moderation, dungeon instances with party codes, a chest lid that shows when open and loot feedback from chests, the world map with plots (phase 4), dungeons up to 128×128 and the exit portal back to the plot. Last deployed on 2026-12-15.
 
-Not deployed yet: the new start screen, where the map is the menu ([[0021-the-map-is-the-menu]]).
-
-Last deployed commit: client and server `aa0ff41` (2026-12-15, world map, larger dungeons and exit portal), protocol v3, database at migration 2, world seeded.
+Last deployed commits: client `05f0dd6` (2026-12-15, the map is the start screen, [[0021-the-map-is-the-menu]]); server `aa0ff41` (2026-12-15, world map, larger dungeons and exit portal), protocol v3, database at migration 2, world seeded.
 
 ## What works
 

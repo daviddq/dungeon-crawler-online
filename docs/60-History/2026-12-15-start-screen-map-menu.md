@@ -36,8 +36,11 @@ In the browser, against an in-memory server on another port:
 
 `npm run build` passes; `npm test`: 39 shared, 36 server.
 
+## Deployment
+
+Pushed and deployed on 2026-12-15 at the user's request. Client only (`05f0dd6`): neither `packages/server` nor `packages/shared` changed since `aa0ff41`. The live site serves `main-Bp4t2jzr.js`; the welcome and the map, with the published dungeon on its plot, were checked in Chrome without console errors. No game was played in production.
+
 ## Pending
 
-- Not deployed and not pushed.
 - "Cripta de Pruebas" reads as unfinished to a newcomer. Renaming it was suggested, not decided.
 - Deep links that skip the menu when the character is already set (see [[roadmap]]).
