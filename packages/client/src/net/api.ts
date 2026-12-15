@@ -84,7 +84,7 @@ export class ApiClient {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     } catch {
-      throw new ApiError(0, `No se pudo contactar con el servidor (${this.base}).`);
+      throw new ApiError(0, 'No se pudo contactar con el servidor.');
     }
     const data = (await res.json().catch(() => ({}))) as { error?: string; issues?: DungeonIssue[] } & T;
     if (!res.ok) {

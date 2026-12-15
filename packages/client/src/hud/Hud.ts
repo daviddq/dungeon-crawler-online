@@ -77,7 +77,7 @@ export class Hud {
   private skillButtons = new Map<SkillId, { root: HTMLElement; cd: HTMLElement; text: HTMLElement }>();
   private lastPuzzleHtml = '';
 
-  constructor(private readonly cb: HudCallbacks) {
+  constructor(private readonly cb: HudCallbacks, signal: AbortSignal) {
     this.chatInput.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') {
@@ -88,7 +88,7 @@ export class Hud {
       } else if (e.key === 'Escape') {
         this.chatInput.blur();
       }
-    });
+    }, { signal });
   }
 
   show(mode: GameMode, dungeonName: string, cls: CharacterClass, scheme: KeyScheme): void {

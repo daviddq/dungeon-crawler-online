@@ -53,6 +53,7 @@ export class Game {
   private reconnectNoticeShown = false;
   private room: RoomInfo | null = null;
   private running = false;
+  private readonly listeners = new AbortController();
   private readonly sfx = new Sfx();
   /** Última casilla conocida de cada entidad, para las pisadas de los demás. */
   private lastCells = new Map<string, string>();
@@ -71,7 +72,7 @@ export class Game {
       onCommand: (cmd) => (cmd.type === 'MOVE' || cmd.type === 'TURN' ? this.input.queue(cmd) : this.sendAction(cmd)),
       onChat: (text) => this.connection.send({ type: 'CHAT', text }),
       onToggleKeyScheme: () => this.setKeyScheme(this.keyScheme === 'TURN_AD' ? 'TURN_QE' : 'TURN_AD'),
-    });
+    }, this.listeners.signal);
     this.input = new Input(
       {
         isTyping: () => this.hud.isTyping(),
@@ -82,8 +83,15 @@ export class Game {
       },
       canvas,
       keyScheme,
+      this.listeners.signal,
     );
     this.mockParty = connection.mode === 'offline' ? new MockParty() : null;
+  }
+
+  /** No se pudo entrar: suelta la conexión y el teclado, que vuelve a ser del menú. */
+  dispose(): void {
+    this.listeners.abort();
+    this.connection.dispose();
   }
 
   start(): void {
@@ -296,7 +304,7 @@ export class Game {
       requestAnimationFrame(() => (veil.style.opacity = '1'));
       window.setTimeout(() => {
         this.connection.dispose();
-        window.location.assign(portalReturnUrl(plot));
+        window.location.assign(portalReturnUrl(plot, this.room?.dungeonId ?? null));
       }, PORTAL_FADE_MS);
     }, PORTAL_DELAY_MS);
   }
@@ -499,9 +507,11 @@ export class Game {
 }
 
 /** Pantalla de inicio tras cruzar el portal: misma mazmorra elegida y el mapa centrado en su parcela. */
-function portalReturnUrl(plot: WorldPlot): string {
+function portalReturnUrl(plot: WorldPlot, dungeonId: string | null): string {
   const url = new URL(window.location.href);
   for (const key of ['autostart', 'testmap', 'party']) url.searchParams.delete(key);
+  if (dungeonId) url.searchParams.set('dungeon', dungeonId);
+  else url.searchParams.delete('dungeon');
   url.searchParams.set('plot', `${plot.x},${plot.y}`);
   return url.toString();
 }

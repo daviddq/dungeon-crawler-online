@@ -36,18 +36,19 @@ export class Input {
   private nextAt = 0;
   private moveKeys: Record<string, PlayerCommand>;
 
-  constructor(private readonly cb: InputCallbacks, canvas: HTMLCanvasElement, scheme: KeyScheme) {
+  /** `signal`: al abortarlo deja de escuchar (la partida no llegó a empezar). */
+  constructor(private readonly cb: InputCallbacks, canvas: HTMLCanvasElement, scheme: KeyScheme, signal: AbortSignal) {
     this.moveKeys = movementBindings(scheme);
-    window.addEventListener('keydown', (e) => this.onKeyDown(e));
+    window.addEventListener('keydown', (e) => this.onKeyDown(e), { signal });
     window.addEventListener('keyup', (e) => {
       this.held = this.held.filter((k) => k !== e.code);
-    });
+    }, { signal });
     window.addEventListener('blur', () => {
       this.held = [];
-    });
+    }, { signal });
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button === 0) this.cb.sendAction({ type: 'INTERACT' });
-    });
+    }, { signal });
   }
 
   setScheme(scheme: KeyScheme): void {

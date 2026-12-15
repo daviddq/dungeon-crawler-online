@@ -122,7 +122,7 @@ export class OnlineConnection implements GameConnection {
     });
     ws.addEventListener('error', () => {
       // En los reintentos el error siempre va seguido de `close`, que decide.
-      if (!this.everWelcomed) handlers.onStatus('error', `No se pudo conectar a ${this.url}`);
+      if (!this.everWelcomed) handlers.onStatus('error', 'No se pudo conectar con el servidor. Prueba otra vez en un momento.');
     });
   }
 
