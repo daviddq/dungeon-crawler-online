@@ -26,8 +26,16 @@ After the larger-dungeons work (and a question about portal culling), the user a
 - Browser, in-memory server on another port: the online crypt reports `FOREST` at (64,64); a 5×3 test dungeon's validation run has `plot: null`, keeps the rune and stays; once placed on a volcano plot (93,77) it shows an orange portal with embers, and crossing opens the start screen zoomed onto that plot with the dungeon selected.
 - `npm run build` passes; `npm test`: 39 shared, 36 server.
 
+## Deployment
+
+At the user's request, everything pending went out together on 2026-12-15: the world map and plots, dungeons up to 128×128 and the exit portal (`aa0ff41`, pushed to `origin/main`).
+
+- Database dump first, with `backup.sh` on vm-core (`dungeon-2026-12-15.dump`). Production had 1 published dungeon and an empty `world_tiles`.
+- Server: `git archive` to vm-core and `docker compose up -d --build`. The log shows `[db] Mundo sembrado`; `world_tiles` has 16,384 rows and "Primera pruebas" sits on plot (60, 61). No migrations, no new variables, protocol still v3.
+- Client: production build and `deploy-static.sh dungeons`. The live site serves `main-JwjzPpFY.js`, the five `portals/*.webp` (200, `image/webp`) and the sprite sheets, and the start screen shows the world map.
+- `/health` returns `ok: true` with `"database":"postgres"`. No game was played in production.
+
 ## Pending
 
-- Not deployed, like the world map: server and client must go together.
 - When the camp exists, the portal should lead there instead of the start screen.
 - Offline mode has no world map, so its portal only returns to the start screen.

@@ -5,9 +5,9 @@ updated: 2026-12-15
 
 # Current state
 
-**Phase 3, the dungeon editor, is live, and phase 4 has started** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, rectangle painting in the editor, moving walls, brighter surroundings, a pool of torch lights, synthesised sound, Telegram join notifications, character names chosen while signed in, chat speech bubbles and an idle kick. Since 2026-12-15 it also has resuming after a drop, password change and account deletion, dungeon moderation, dungeon instances with party codes, a chest lid that shows when open and loot feedback from chests. Last deployed on 2026-12-15. **Not deployed yet:** the world map with plots (phase 4), dungeons up to 128×128 and the exit portal back to the plot.
+**Phase 3, the dungeon editor, is live, and phase 4 has started** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, rectangle painting in the editor, moving walls, brighter surroundings, a pool of torch lights, synthesised sound, Telegram join notifications, character names chosen while signed in, chat speech bubbles and an idle kick. Since 2026-12-15 it also has resuming after a drop, password change and account deletion, dungeon moderation, dungeon instances with party codes, a chest lid that shows when open and loot feedback from chests, the world map with plots (phase 4), dungeons up to 128×128 and the exit portal back to the plot. Last deployed on 2026-12-15.
 
-Last deployed commit: client `9d7fc7a` (2026-12-15, chest lid and loot feedback); server `3cbc221` (2026-12-15), protocol v3, database at migration 2.
+Last deployed commit: client and server `aa0ff41` (2026-12-15, world map, larger dungeons and exit portal), protocol v3, database at migration 2, world seeded.
 
 ## What works
 
@@ -15,7 +15,7 @@ Last deployed commit: client `9d7fc7a` (2026-12-15, chest lid and loot feedback)
 |---|---|---|
 | Rules | Grid movement, collision, combat with GCD and cooldowns, AI with telegraphed attacks (melee and ranged), levers and plates (with timers), doors (manual, linked with ALL/ANY logic and negated conditions, or key-locked), chests, loose items, shared party loot, spike trap, exit | [[simulation]], [[mechanisms]] |
 | Modes | Offline (simulation in the browser) and online (authoritative server, up to 4 players per instance) | [[0002-shared-simulation]] |
-| Maps | The "Cripta de Pruebas" test map (12×12), plus any published community dungeon, up to 128×128 (not deployed yet: production still allows 64×64 and the editor 40×40) | [[test-crypt]], [[0019-chunked-instanced-dungeon-geometry]] |
+| Maps | The "Cripta de Pruebas" test map (12×12), plus any published community dungeon, up to 128×128 | [[test-crypt]], [[0019-chunked-instanced-dungeon-geometry]] |
 | Accounts | Username and password, session tokens. Optional for playing, required for creating dungeons. Password change and account deletion from the account widget | [[server]] |
 | Moderation | Admins (`ADMIN_ACCOUNTS`) unpublish a dungeon with a reason, which closes its rooms, and restore it, from the start screen | [[0016-dungeon-moderation]] |
 | Dungeon editor | Paint tiles, place objects (4 enemy types, chests, items), link triggers (active or inactive), inspector for door logic, keys, timers and chest contents, live lint, test offline, save drafts, publish by clearing the dungeon online | [[dungeon-editor]] |
@@ -27,12 +27,12 @@ Last deployed commit: client `9d7fc7a` (2026-12-15, chest lid and loot feedback)
 | Network | Protocol v3, automatic reconnection that gets the same player back after a drop of up to a minute | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
 | Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Live in production with `@the_dungeon_crawler_bot` | [[join-notifications]] |
-| World map | A generated 128×128 world with five biomes and 255 plots, on the start screen in online mode. Authors place their published dungeons on free plots. A dungeon's exit is a floating portal showing its plot's biome (meadow, mine, snowy castle, volcano, beach) that leads back to the map, zoomed onto the plot. Not deployed yet | [[world-map]], [[0018-world-map-and-plots]], [[0020-exit-portal-to-the-plot]] |
+| World map | A generated 128×128 world with five biomes and 255 plots, on the start screen in online mode. Authors place their published dungeons on free plots. A dungeon's exit is a floating portal showing its plot's biome (meadow, mine, snowy castle, volcano, beach) that leads back to the map, zoomed onto the plot | [[world-map]], [[0018-world-map-and-plots]], [[0020-exit-portal-to-the-plot]] |
 | Tests | 39 shared tests (simulation, mechanisms, lint, map size limits and world generation) and 36 server tests (API, account management, moderation, permissions, validation, instances and parties, world and plots, the plot sent for the exit portal, join notifications, idle kick, resuming after a drop) | [[local-development]] |
 
 ## Not built yet
 
-- **Plot rent and camps:** the rest of phase 4. The world map and plots exist (not deployed); plots never expire yet.
+- **Plot rent and camps:** the rest of phase 4. The world map and plots are live; plots never expire yet.
 - **Progression:** phase 5. The `characters` table exists but nothing uses it.
 - **Password reset:** accounts have no e-mail, so a forgotten password still has to be reset by hand in the database. Changing the password and deleting the account work since 2026-12-15.
 - **Client-side prediction.** Audio exists since 2026-12-14 ([[audio]]), but without occlusion or a volume slider.
