@@ -1,7 +1,7 @@
 ---
 tags: [history, session]
 date: 2026-12-15
-commits: c85e4fd, 81177e9, f164f39
+commits: c85e4fd, 81177e9, f164f39, 7004b6f
 ---
 
 # 2026-12-15 · Exit portal back to the plot
@@ -18,6 +18,7 @@ After the larger-dungeons work (and a question about portal culling), the user a
 - **Offline:** the crypt's biome comes from `generateWorld()` (Bosque at 64,64, the same as the seeded server). Editor test maps have no plot.
 - [[0020-exit-portal-to-the-plot]] records the decision.
 - **Second pass, after the user's feedback:** the user had pictured a floating spiral of magic with a view of the destination in its centre (a meadow, a castle, a mine, a beach…), not just a coloured swirl. The portal moved to `render/portal.ts`: five scenes painted in canvas (meadow, dwarven mine, castle in the snow, erupting volcano, beach with a palm tree), a hollow spiral in two layers turning opposite ways, sparks drawn in from the rim, a slow bob, and a group that turns to face the camera. Checked in the browser for all five biomes by rebuilding the crypt with each one from the console; the first volcano was too dark and the window too small, both fixed.
+- **Third pass:** at the user's request, the views were generated with Gemini in their Brave (one chat, five square illustrations in the same style; prompts in [[generating-sprites]]). They are 512×512 WebP in `public/portals/` (33–58 KB each), built by `tools/portals/build_portals.py`, and `portalViewTexture` swaps them in when loaded, keeping the canvas scene as a fallback. `staticwebapp.config.json` excludes `/portals/*` from the navigation fallback and caches it for a day, like `/sprites/*`.
 
 ## Checks
 
