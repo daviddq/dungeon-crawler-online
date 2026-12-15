@@ -1,6 +1,7 @@
 // Portal de salida: una espiral de magia que flota sobre la casilla y, en su
 // centro, una vista del lugar al que lleva (prado, mina, castillo nevado,
-// volcán, playa), pintada a mano en canvas según el bioma de la parcela.
+// volcán, playa) según el bioma de la parcela: una ilustración de
+// public/portals/, con una versión pintada en canvas de reserva.
 import * as THREE from 'three';
 import type { Biome } from '@dungeon/shared';
 
@@ -583,17 +584,64 @@ const SCENES: Record<Biome, (g: Ctx) => void> = {
   COAST: beach,
 };
 
-/** Vista del destino (256x256), recortada en un círculo de borde difuminado. */
-export function portalViewTexture(biome: Biome): THREE.CanvasTexture {
-  const [c, g] = canvas();
-  SCENES[biome](g);
-  const mask = g.createRadialGradient(C, C, 0, C, C, C);
+/** Lado de la textura de la vista: las ilustraciones se ven hasta unos 250 px en pantalla. */
+const VIEW_SIZE = 512;
+
+/** Ilustraciones de cada destino (tools/portals/build_portals.py), ya decodificadas. */
+const viewImages = new Map<Biome, Promise<HTMLImageElement>>();
+
+function loadViewImage(biome: Biome): Promise<HTMLImageElement> {
+  let p = viewImages.get(biome);
+  if (!p) {
+    p = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`portal ${biome}`));
+      img.src = `${import.meta.env.BASE_URL}portals/${biome.toLowerCase()}.webp`;
+    });
+    viewImages.set(biome, p);
+  }
+  return p;
+}
+
+/** Recorta lo pintado en un círculo de borde difuminado. */
+function circleMask(g: Ctx): void {
+  const h = VIEW_SIZE / 2;
+  const mask = g.createRadialGradient(h, h, 0, h, h, h);
   mask.addColorStop(0, 'rgba(0,0,0,1)');
   mask.addColorStop(0.82, 'rgba(0,0,0,1)');
   mask.addColorStop(1, 'rgba(0,0,0,0)');
   g.globalCompositeOperation = 'destination-in';
   g.fillStyle = mask;
-  g.fillRect(0, 0, SIZE, SIZE);
+  g.fillRect(0, 0, VIEW_SIZE, VIEW_SIZE);
   g.globalCompositeOperation = 'source-over';
-  return tex(c);
+}
+
+/**
+ * Vista del destino, recortada en un círculo. Es la ilustración del bioma
+ * (generada con Gemini); mientras carga, o si no carga, se ve la versión
+ * pintada en canvas.
+ */
+export function portalViewTexture(biome: Biome): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = VIEW_SIZE;
+  c.height = VIEW_SIZE;
+  const g = c.getContext('2d') as Ctx;
+  g.save();
+  g.scale(VIEW_SIZE / SIZE, VIEW_SIZE / SIZE);
+  SCENES[biome](g);
+  g.restore();
+  circleMask(g);
+  const t = tex(c);
+  loadViewImage(biome)
+    .then((img) => {
+      g.clearRect(0, 0, VIEW_SIZE, VIEW_SIZE);
+      g.drawImage(img, 0, 0, VIEW_SIZE, VIEW_SIZE);
+      circleMask(g);
+      t.needsUpdate = true;
+    })
+    .catch(() => {
+      /* sin ilustración: queda la vista pintada */
+    });
+  return t;
 }
