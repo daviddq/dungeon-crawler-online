@@ -24,4 +24,4 @@ The chest opening animation looked wrong: the lid did not show properly. Opening
 
 ## Left pending
 
-- Not deployed.
+- Nothing. The client was deployed the same day from `9d7fc7a`; the server did not change, so it still runs `3cbc221`.

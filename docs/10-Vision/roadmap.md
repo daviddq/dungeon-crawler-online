@@ -48,4 +48,4 @@ Small tasks found along the way that belong to no phase:
 - [x] Decide what happens to `supabase/`: delete it when the new persistence lands ([[0007-persistence-on-vm-core]]).
 - [x] Reconnect automatically when the WebSocket drops (2026-12-12).
 - [x] Reconnection without losing your place (2026-12-15, [[0015-resume-after-a-drop]]): a resume token rather than the account, so guests get it too.
-- [ ] Add tests: rendering and the server have none.
+- [ ] Add tests for rendering. The server has had tests since phase 3.
