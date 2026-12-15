@@ -8,6 +8,7 @@ Work sessions with Claude Code, newest first. Each note records what was asked, 
 
 | Date | Session | Result | Commits |
 |---|---|---|---|
+| 2026-12-15 | [[2026-12-15-world-map-and-plots]] | Phase 4 starts: generated 128×128 world, map on the start screen, authors place dungeons on plots (not deployed) | `ff9ab78`, `d60b438`, `2e521e6` |
 | 2026-12-15 | [[2026-12-15-chest-lid-and-loot-feedback]] | Chest lid visible when open; coins and loot tags rise from an opened chest; client deployed | `ee09b49` |
 | 2026-12-15 | [[2026-12-15-resume-accounts-moderation-instances]] | Resume after a drop, password change and account deletion, dungeon moderation, instances with party codes; deployed | `4d97f81`, `c9a603e`, `9b338c3`, `4015743` |
 | 2026-12-14 | [[2026-12-14-editor-chest-front]] | Editor: the cursor and the selection no longer hide a chest's front dot | `058ea7e` |
