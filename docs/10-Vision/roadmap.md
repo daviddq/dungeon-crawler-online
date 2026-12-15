@@ -26,6 +26,7 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 
 - [x] 2D world map by biome on top of `world_tiles`: a generated 128×128 world, seeded once, shown on the start screen (2026-12-15, [[0018-world-map-and-plots]], [[world-map]]).
 - [x] Placing published dungeons on plots: the author picks a free plot, can move or leave it (2026-12-15).
+- [x] Dungeon exits are portals in the plot's biome colours, back to the plot on the map (2026-12-15, [[0020-exit-portal-to-the-plot]]). When the camp exists, the portal should lead there.
 - [ ] Not deployed yet: server and client must go together (new API routes; the first start seeds the world and places the dungeons already published).
 - Plot rent and upkeep (`expires_at`), with a timer in the server that releases expired plots.
 - Camp or pre-dungeon hub: recruiting lobby and `min_players` before the instance is created.

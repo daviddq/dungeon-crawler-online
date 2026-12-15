@@ -1,6 +1,6 @@
 // Sprites 2D dibujados proceduralmente en canvas (billboards).
 import * as THREE from 'three';
-import type { CharacterClass } from '@dungeon/shared';
+import type { Biome, CharacterClass } from '@dungeon/shared';
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -174,6 +174,76 @@ export function glowTexture(inner = '#fff6d0', outer = 'rgba(255,120,20,0)'): TH
   grd.addColorStop(1, outer);
   g.fillStyle = grd;
   g.fillRect(0, 0, 128, 128);
+  return tex(c);
+}
+
+/** Colores del portal de salida según el bioma al que lleva. */
+export interface PortalPalette {
+  /** Centro del remolino (casi blanco). */
+  core: string;
+  /** Borde del remolino, el anillo del suelo y la luz. */
+  edge: string;
+  /** Partículas que suben del portal (hojas, nieve, ascuas, espuma, polvo). */
+  mote: string;
+}
+
+export const PORTAL_PALETTES: Record<Biome, PortalPalette> = {
+  MOUNTAIN: { core: '#f3eee4', edge: '#9aa3b4', mote: '#d8cdb8' },
+  FOREST: { core: '#e9ffd6', edge: '#4fae45', mote: '#9be070' },
+  SNOW: { core: '#ffffff', edge: '#8fd0ff', mote: '#ffffff' },
+  VOLCANIC: { core: '#fff1b8', edge: '#ff5a1f', mote: '#ffb347' },
+  COAST: { core: '#effcff', edge: '#2fa6cf', mote: '#bff3ff' },
+};
+
+/**
+ * Remolino del portal (256x256): un óvalo con borde brillante, el interior del
+ * color del bioma y cuatro brazos en espiral que se aclaran hacia el centro.
+ * Se dibuja con mezcla aditiva y se gira en escena.
+ */
+export function portalTexture(p: PortalPalette): THREE.CanvasTexture {
+  const [c, g] = canvas(256, 256);
+  const C = 128;
+  // Interior: del centro claro al color del bioma, y un halo que se apaga fuera del borde.
+  const fill = g.createRadialGradient(C, C, 0, C, C, 128);
+  fill.addColorStop(0, p.core);
+  fill.addColorStop(0.3, `${p.edge}cc`);
+  fill.addColorStop(0.72, `${p.edge}66`);
+  fill.addColorStop(0.86, `${p.edge}33`);
+  fill.addColorStop(1, `${p.edge}00`);
+  g.fillStyle = fill;
+  g.fillRect(0, 0, 256, 256);
+  // Brazos en espiral, trazos continuos que se afinan hacia fuera.
+  g.lineCap = 'round';
+  for (let arm = 0; arm < 4; arm++) {
+    let prev: [number, number] | null = null;
+    for (let i = 0; i <= 60; i++) {
+      const t = i / 60;
+      const a = arm * (Math.PI / 2) + t * Math.PI * 1.9;
+      const r = 6 + t * 98;
+      const pt: [number, number] = [C + Math.cos(a) * r, C + Math.sin(a) * r];
+      if (prev) {
+        g.strokeStyle = t < 0.45 ? p.core : p.edge;
+        g.globalAlpha = 0.9 * (1 - t * 0.7);
+        g.lineWidth = 9 - t * 6;
+        g.beginPath();
+        g.moveTo(prev[0], prev[1]);
+        g.lineTo(pt[0], pt[1]);
+        g.stroke();
+      }
+      prev = pt;
+    }
+  }
+  // Borde del portal.
+  g.globalAlpha = 1;
+  for (const [w, color, alpha] of [[14, p.edge, 0.55], [6, p.core, 0.9]] as const) {
+    g.globalAlpha = alpha;
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    g.beginPath();
+    g.arc(C, C, 108, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
   return tex(c);
 }
 

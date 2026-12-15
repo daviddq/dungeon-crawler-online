@@ -25,7 +25,7 @@ Three.js with `WebGLRenderer`. See [[0004-procedural-stone]] for why the stone i
 - **Culling** (`updateChunks`, every frame just before rendering): a chunk whose nearest point lies beyond `VIEW_DEPTH` (`FOG_FAR` + 0.5 = 15.5 units of view depth) is hidden, since the fog would paint it in its own colour anyway. Chunks behind the camera stay visible (Three's frustum culling skips them in the main pass) because they can still cast shadows from a nearby torch. When a torch light recomputes its shadow map in a frame, every chunk within that light's range is shown for that frame.
 - Health bars ignore fog, so an entity's bar hides beyond `VIEW_DEPTH`; otherwise it would show through the hidden walls. **A new material with `fog: false` outside the chunks needs the same treatment.**
 - Pits are shafts with walls going down to a black bottom.
-- Doors, portcullises, levers, plates, spikes and the exit rune are separate meshes with their own animation.
+- Doors, portcullises, levers, plates, spikes and the exit are separate meshes with their own animation. With a plot, the exit is a portal: a standing swirl sprite (`portalTexture`, not tone mapped so the biome colour stays vivid) and 14 rising motes, in the colours of `PORTAL_PALETTES[biome]` ([[0020-exit-portal-to-the-plot]]).
 - **Moving walls** (`buildMovingWall`): a box the size of the tile with the wall material and the same subdivision as the walls. It slides back 0.4 tiles in the map's `slide` direction and then sinks below the floor at constant speed, in the same `MOVING_WALL_MS` (2.6 s) during which the rules keep the tile blocked, with a slight camera rumble within 4 tiles.
 - **Filtered plates** carry a glowing mark on top (`plateMarkTexture`, a Canvas texture): blue footprints for `PLAYERS`, red claw marks for `ENEMIES`. The mark moves with the plate.
 - **Key locks** (`buildLock`): a lock plate on both faces of a door, or a padlock hanging from a portcullis, in the key's colour (`KEY_COLOR_DEFS`). It disappears when the door id enters the snapshot's `used` list.
@@ -80,7 +80,7 @@ Four maps come out of it: **color** (with cavity occlusion), **normal**, **rough
 | Torches (7 in the test map) | Pool of at most 8 `PointLight(0xffad6b, 9, 11, 1.7)`, with shadows (1024², bias −0.004) and flicker, assigned to the torches nearest the camera ([[0009-torch-light-pool]]) |
 | Player light (follows the camera) | `PointLight(0xffd2a8, 6.5, 8.5, 1.3)` (`PLAYER_LIGHT`), no shadows. Its range of 8.5 units limits what you see without torches to about 4 tiles |
 | Ambient fill | `HemisphereLight(0x5a6478, 0x241a12, 0.8)`, cool |
-| Exit | `PointLight(0x55ccff, 2.5, 5, 2)` |
+| Exit | `PointLight(0x55ccff, 2.5, 5, 2)`; as a portal, `PointLight(<biome edge colour>, 3.2, 6, 2)` |
 
 - `ACESFilmicToneMapping`, exposure 0.95, fog `Fog(0x030201, FOG_NEAR = 3, FOG_FAR = 15)` (the culling distance follows `FOG_FAR`), pixel ratio capped at 1.5, `PCFShadowMap` (`PCFSoftShadowMap` is deprecated in this version of Three).
 - **Static shadows:** torches use `shadow.autoUpdate = false`. `markShadowsNear(pos)` only asks for a new shadow map from the torches within range of a door, lever, plate or spike trap **while it moves**. `updateChunks` runs after it, so the chunks that light reaches are drawn into the new shadow map even if they are beyond the fog.

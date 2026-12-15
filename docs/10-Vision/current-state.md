@@ -5,7 +5,7 @@ updated: 2026-12-15
 
 # Current state
 
-**Phase 3, the dungeon editor, is live, and phase 4 has started** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, rectangle painting in the editor, moving walls, brighter surroundings, a pool of torch lights, synthesised sound, Telegram join notifications, character names chosen while signed in, chat speech bubbles and an idle kick. Since 2026-12-15 it also has resuming after a drop, password change and account deletion, dungeon moderation, dungeon instances with party codes, a chest lid that shows when open and loot feedback from chests. Last deployed on 2026-12-15. **Not deployed yet:** the world map with plots (phase 4) and dungeons up to 128×128.
+**Phase 3, the dungeon editor, is live, and phase 4 has started** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, rectangle painting in the editor, moving walls, brighter surroundings, a pool of torch lights, synthesised sound, Telegram join notifications, character names chosen while signed in, chat speech bubbles and an idle kick. Since 2026-12-15 it also has resuming after a drop, password change and account deletion, dungeon moderation, dungeon instances with party codes, a chest lid that shows when open and loot feedback from chests. Last deployed on 2026-12-15. **Not deployed yet:** the world map with plots (phase 4), dungeons up to 128×128 and the exit portal back to the plot.
 
 Last deployed commit: client `9d7fc7a` (2026-12-15, chest lid and loot feedback); server `3cbc221` (2026-12-15), protocol v3, database at migration 2.
 
@@ -27,8 +27,8 @@ Last deployed commit: client `9d7fc7a` (2026-12-15, chest lid and loot feedback)
 | Network | Protocol v3, automatic reconnection that gets the same player back after a drop of up to a minute | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
 | Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Live in production with `@the_dungeon_crawler_bot` | [[join-notifications]] |
-| World map | A generated 128×128 world with five biomes and 255 plots, on the start screen in online mode. Authors place their published dungeons on free plots. Not deployed yet | [[world-map]], [[0018-world-map-and-plots]] |
-| Tests | 39 shared tests (simulation, mechanisms, lint, map size limits and world generation) and 35 server tests (API, account management, moderation, permissions, validation, instances and parties, world and plots, join notifications, idle kick, resuming after a drop) | [[local-development]] |
+| World map | A generated 128×128 world with five biomes and 255 plots, on the start screen in online mode. Authors place their published dungeons on free plots. A dungeon's exit is a portal in its plot's biome colours that leads back to the map, zoomed onto the plot. Not deployed yet | [[world-map]], [[0018-world-map-and-plots]], [[0020-exit-portal-to-the-plot]] |
+| Tests | 39 shared tests (simulation, mechanisms, lint, map size limits and world generation) and 36 server tests (API, account management, moderation, permissions, validation, instances and parties, world and plots, the plot sent for the exit portal, join notifications, idle kick, resuming after a drop) | [[local-development]] |
 
 ## Not built yet
 

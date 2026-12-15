@@ -12,6 +12,7 @@ import {
   KEY_COLOR_DEFS,
   opposite,
   SKILLS,
+  type Biome,
   type Chest,
   type Direction,
   type Item,
@@ -30,6 +31,8 @@ import {
   glowTexture,
   type LootIcon,
   lootTagTexture,
+  PORTAL_PALETTES,
+  portalTexture,
   skeletonTexture,
   speechBubbleTexture,
   speechDurationMs,
@@ -101,6 +104,8 @@ const BUBBLE_REF_DIST = 3.2;
 const BUBBLE_MAX_GROW = 4;
 const SELF_BUBBLE_PX = 0.0011;
 const SELF_BUBBLE_Y = -0.2;
+/** Partículas que suben del portal de salida. */
+const PORTAL_MOTES = 14;
 const BUBBLE_POP_MS = 140;
 const BUBBLE_FADE_MS = 400;
 /** Niebla lineal: profundidad en vista (unidades) donde empieza y donde ya lo cubre todo. */
@@ -281,7 +286,11 @@ export class DungeonRenderer {
   private readonly coinGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.016, 12).rotateX(Math.PI / 2);
   private readonly keyGlows = new Map<KeyColor, THREE.Texture>();
   private readonly darkBoltTex = glowTexture('#e6ffd0', 'rgba(60,220,80,0)');
-  private exitFx: { ring: THREE.Mesh; glow: THREE.Sprite } | null = null;
+  private exitFx: {
+    ring: THREE.Mesh;
+    glow: THREE.Sprite;
+    portal: { vortex: THREE.Sprite; motes: { sprite: THREE.Sprite; seed: number }[] } | null;
+  } | null = null;
   private entities = new Map<string, EntityVisual>();
   private fx: Fx[] = [];
   private readonly skeletonTex = skeletonTexture();
@@ -340,8 +349,10 @@ export class DungeonRenderer {
   // ======================================================================
   // Construcción del mapa
   // ======================================================================
-  buildMap(map: DungeonMap): void {
+  /** `portal`: bioma al que lleva la salida (null = runa sin portal). */
+  buildMap(map: DungeonMap, portal: Biome | null = null): void {
     this.mapGroup.clear();
+    this.exitFx = null;
     this.chunks.clear();
     for (const g of this.mapGeos) g.dispose();
     this.mapGeos = [];
@@ -419,7 +430,7 @@ export class DungeonRenderer {
         else if (tile.door) this.buildDoor(map, tile.x, tile.y, tile.door.id, tile.door.kind, tile.door.isOpen, tile.door.key);
         if (tile.floor?.plateId) this.buildPlate(tile.x, tile.y, tile.floor.plateId, tile.floor.plateBy);
         if (tile.floor?.trapType === 'SPIKES') this.buildSpikes(tile.x, tile.y);
-        if (tile.floor?.isExit) this.buildExit(tile.x, tile.y);
+        if (tile.floor?.isExit) this.buildExit(tile.x, tile.y, portal);
         const chest = tile.floor?.chestId ? map.chests.get(tile.floor.chestId) : undefined;
         if (chest) this.buildChest(chest);
         const item = tile.floor?.itemId ? map.items.get(tile.floor.itemId) : undefined;
@@ -686,24 +697,70 @@ export class DungeonRenderer {
     this.spikes.set(`${x},${y}`, { group, until: 0, y: -0.42 });
   }
 
-  private buildExit(x: number, y: number): void {
+  /**
+   * Salida. Con parcela en el mundo es un portal hacia su bioma: un remolino
+   * de pie con los colores del bioma y partículas que suben (hojas, nieve,
+   * ascuas…). Sin parcela (mapa de prueba, borrador sin colocar) es la runa azul.
+   */
+  private buildExit(x: number, y: number, biome: Biome | null): void {
+    const pal = biome ? PORTAL_PALETTES[biome] : null;
+    const edge = pal?.edge ?? '#66e0ff';
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.42, 0.62, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: edge, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
     );
     ring.position.set(worldX(x), 0.03, worldZ(y));
     const glow = new THREE.Sprite(
       new THREE.SpriteMaterial({
-        map: glowTexture('#d8fbff', 'rgba(40,180,255,0)'),
+        map: pal ? glowTexture(pal.core, `${pal.edge}00`) : glowTexture('#d8fbff', 'rgba(40,180,255,0)'),
         blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55,
       }),
     );
     glow.position.set(worldX(x), 0.5, worldZ(y));
     glow.scale.set(1.6, 1.6, 1);
-    const light = new THREE.PointLight(0x55ccff, 2.5, 5, 2);
+    const light = new THREE.PointLight(pal ? edge : 0x55ccff, pal ? 3.2 : 2.5, pal ? 6 : 5, 2);
     light.position.set(worldX(x), 0.8, worldZ(y));
     this.mapGroup.add(ring, glow, light);
-    this.exitFx = { ring, glow };
+    this.exitFx = { ring, glow, portal: null };
+    if (!pal) return;
+
+    const group = new THREE.Group();
+    group.position.set(worldX(x), 0, worldZ(y));
+    const additive = { blending: THREE.AdditiveBlending, depthWrite: false, transparent: true };
+    // Sin tone mapping: el ACES apagaría los colores del bioma.
+    const vortex = new THREE.Sprite(new THREE.SpriteMaterial({ map: portalTexture(pal), ...additive, opacity: 0.9, toneMapped: false }));
+    vortex.position.y = 1.1;
+    vortex.scale.set(1.35, 2.05, 1);
+    group.add(vortex);
+    const moteTex = glowTexture(pal.mote, `${pal.mote}00`);
+    const motes: { sprite: THREE.Sprite; seed: number }[] = [];
+    for (let i = 0; i < PORTAL_MOTES; i++) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: moteTex, ...additive, opacity: 0 }));
+      sprite.scale.setScalar(0.09);
+      group.add(sprite);
+      motes.push({ sprite, seed: i / PORTAL_MOTES });
+    }
+    this.mapGroup.add(group);
+    this.exitFx.portal = { vortex, motes };
+  }
+
+  private animateExit(t: number): void {
+    const fx = this.exitFx;
+    if (!fx) return;
+    fx.ring.rotation.y = t * 0.6;
+    fx.glow.material.opacity = 0.45 + Math.sin(t * 2.4) * 0.12;
+    if (!fx.portal) return;
+    const { vortex, motes } = fx.portal;
+    vortex.material.rotation = -t * 1.3;
+    vortex.material.opacity = 0.82 + Math.sin(t * 3.1) * 0.08;
+    // Cada partícula sube en espiral desde el anillo y se apaga arriba.
+    for (const m of motes) {
+      const phase = (t * 0.32 + m.seed) % 1;
+      const angle = m.seed * Math.PI * 2 * 3 + t * 1.4;
+      const r = 0.55 * (1 - phase * 0.55);
+      m.sprite.position.set(Math.cos(angle) * r, 0.1 + phase * 2.1, Math.sin(angle) * r);
+      m.sprite.material.opacity = Math.sin(phase * Math.PI) * 0.9;
+    }
   }
 
   /**
@@ -1547,10 +1604,7 @@ export class DungeonRenderer {
         if (k >= 1) this.items.delete(id);
       }
     }
-    if (this.exitFx) {
-      this.exitFx.ring.rotation.y = t * 0.6;
-      this.exitFx.glow.material.opacity = 0.45 + Math.sin(t * 2.4) * 0.12;
-    }
+    this.animateExit(t);
 
     // Entidades
     for (const v of this.entities.values()) {

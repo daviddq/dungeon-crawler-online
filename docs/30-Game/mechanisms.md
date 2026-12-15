@@ -76,7 +76,8 @@ The party shares one **loot** pool: gold and keys (`GameSnapshot.loot`). Anyone 
 
 - The `exit` tile emits `CLEARED` the first time each player steps on it. The client shows "¡MAZMORRA SUPERADA!" with the party's gold.
 - If the room loaded a map from the database (`DUNGEON_ID`), the server records the stat. That is the basis of the anti-troll rule in the [[roadmap]].
+- **Portal:** when the dungeon has a plot on the [[world-map]] (the crypt always does), the exit is a portal in the colours of the plot's biome. Clearing names the biome, and 3.5 s later the screen fades and the player is back on the start screen, zoomed onto the plot. Drafts, validation runs and editor test maps keep the blue rune and stay in the dungeon. See [[0020-exit-portal-to-the-plot]].
 
 ## Rendering notes
 
-The exit rune, the plates and the spike grate are flat and sit on floor **without displacement**, because the relief would hide them (see [[0004-procedural-stone]]). Nearby torch shadows are recomputed while a mechanism moves (see [[scene-rendering]]). Chests, loose items and the coloured locks are procedural 3D models (see [[scene-rendering]]).
+The exit ring, the plates and the spike grate are flat and sit on floor **without displacement**, because the relief would hide them (see [[0004-procedural-stone]]). Nearby torch shadows are recomputed while a mechanism moves (see [[scene-rendering]]). Chests, loose items and the coloured locks are procedural 3D models (see [[scene-rendering]]).

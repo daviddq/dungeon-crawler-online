@@ -337,6 +337,9 @@ async function refreshDungeons(): Promise<void> {
       if (!world) {
         world = decodeWorld(worldInfo.world);
         worldMap.setWorld(world);
+        // Al volver por el portal de salida (?plot=x,y) se enfoca la parcela de la mazmorra.
+        const back = /^(\d+),(\d+)$/.exec(params.get('plot') ?? '');
+        if (back) worldMap.focus(Number(back[1]), Number(back[2]));
       }
       takenPlots = worldInfo.taken;
     }

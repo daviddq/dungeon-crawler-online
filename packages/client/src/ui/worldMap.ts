@@ -61,6 +61,8 @@ export class WorldMap {
   private hover: Hit | null = null;
   private drag: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
   private frame = 0;
+  /** Casilla a enfocar en cuanto haya mundo y tamaño (p. ej., al volver por un portal). */
+  private pendingFocus: { x: number; y: number } | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -109,6 +111,17 @@ export class WorldMap {
     this.redraw();
   }
 
+  /** Acerca la vista (`zoom` veces el encuadre completo) y la centra en una casilla. */
+  focus(x: number, y: number, zoom = 4): void {
+    if (!this.world || this.canvas.clientWidth === 0 || this.scale === 0) {
+      this.pendingFocus = { x, y };
+      return;
+    }
+    this.pendingFocus = null;
+    this.scale = Math.min(MAX_SCALE, this.fitScale() * zoom);
+    this.centerOn(x, y);
+  }
+
   /** Centra la vista en una casilla sin cambiar el zoom. */
   centerOn(x: number, y: number): void {
     const w = this.canvas.clientWidth;
@@ -139,6 +152,7 @@ export class WorldMap {
     }
     this.clamp();
     this.redraw();
+    if (this.pendingFocus && this.world && w > 0) this.focus(this.pendingFocus.x, this.pendingFocus.y);
   }
 
   /** Mantiene el mundo a la vista: sin zoom de más ni desplazarlo fuera. */

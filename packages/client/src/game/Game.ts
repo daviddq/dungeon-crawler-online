@@ -1,5 +1,6 @@
 // Orquestador del cliente: une transporte (offline/online), renderer, HUD e input.
 import {
+  BIOME_LABELS,
   canUseSkill,
   ENEMIES,
   getTile,
@@ -18,9 +19,11 @@ import {
   type GameSnapshot,
   type PlayerCommand,
   type RoomInfo,
+  type WorldPlot,
 } from '@dungeon/shared';
 import type { ConnectionStatus, GameConnection, JoinRequest } from '../net/connection';
 import { DungeonRenderer } from '../render/DungeonRenderer';
+import { PORTAL_PALETTES } from '../render/sprites';
 import type { DungeonMaterials } from '../render/textures';
 import { Hud, type PartyMember } from '../hud/Hud';
 import { Minimap } from '../hud/Minimap';
@@ -28,6 +31,10 @@ import { Sfx } from '../audio/Sfx';
 import { Input } from './Input';
 import { MockParty } from './MockParty';
 import { controlsSummary, saveKeyScheme, type KeyScheme } from './controls';
+
+/** Tras superar la mazmorra: tiempo hasta cruzar el portal y duración del fundido. */
+const PORTAL_DELAY_MS = 3500;
+const PORTAL_FADE_MS = 700;
 
 export class Game {
   private readonly renderer: DungeonRenderer;
@@ -111,7 +118,7 @@ export class Game {
     this.room = room;
     this.map = parseDungeon(mapData);
     this.renderer.setLocalPlayer(playerId);
-    this.renderer.buildMap(this.map);
+    this.renderer.buildMap(this.map, room.plot?.biome ?? null);
     this.minimap.setMap(this.map);
     this.sfx.setMap(this.map);
     this.lastCells.clear();
@@ -168,13 +175,17 @@ export class Game {
       if (snapshot.clearedBy.includes(me.id) && !this.wasCleared) {
         this.wasCleared = true;
         const gold = snapshot.loot.gold > 0 ? ` Botín del grupo: ${snapshot.loot.gold} de oro.` : '';
+        const plot = this.room?.plot ?? null;
         this.hud.showVictory(
           (this.room?.validationRun
             ? 'Tu mazmorra queda validada y publicada.'
             : this.room?.dungeonId
               ? 'Has superado una mazmorra de la comunidad.'
-              : 'Has superado la cripta de pruebas.') + gold,
+              : 'Has superado la cripta de pruebas.') +
+            gold +
+            (plot ? ` El portal te lleva de vuelta a ${BIOME_LABELS[plot.biome]} (${plot.x}, ${plot.y})…` : ''),
         );
+        if (plot) this.crossPortal(plot);
       }
     }
   }
@@ -269,6 +280,25 @@ export class Game {
       default:
         break;
     }
+  }
+
+  /**
+   * La salida es un portal a la parcela de la mazmorra: tras la victoria, la
+   * pantalla se funde con el color del bioma, se sale de la sala (cierre
+   * limpio: el servidor no guarda al jugador) y se vuelve a la pantalla de
+   * inicio con el mapamundi centrado en la parcela.
+   */
+  private crossPortal(plot: WorldPlot): void {
+    window.setTimeout(() => {
+      const veil = document.createElement('div');
+      veil.style.cssText = `position:fixed;inset:0;z-index:100;pointer-events:none;opacity:0;transition:opacity ${PORTAL_FADE_MS}ms ease-in;background:radial-gradient(circle, ${PORTAL_PALETTES[plot.biome].core}, ${PORTAL_PALETTES[plot.biome].edge})`;
+      document.body.append(veil);
+      requestAnimationFrame(() => (veil.style.opacity = '1'));
+      window.setTimeout(() => {
+        this.connection.dispose();
+        window.location.assign(portalReturnUrl(plot));
+      }, PORTAL_FADE_MS);
+    }, PORTAL_DELAY_MS);
   }
 
   setKeyScheme(scheme: KeyScheme): void {
@@ -466,6 +496,14 @@ export class Game {
     this.renderer.render(t, dt);
     requestAnimationFrame((n) => this.frame(n));
   }
+}
+
+/** Pantalla de inicio tras cruzar el portal: misma mazmorra elegida y el mapa centrado en su parcela. */
+function portalReturnUrl(plot: WorldPlot): string {
+  const url = new URL(window.location.href);
+  for (const key of ['autostart', 'testmap', 'party']) url.searchParams.delete(key);
+  url.searchParams.set('plot', `${plot.x},${plot.y}`);
+  return url.toString();
 }
 
 /** Enlace para unirse al mismo grupo privado: la página actual con `party` y la mazmorra. */

@@ -22,6 +22,7 @@ The world is the first of the three levels in the [[vision]]: 2D world map → c
 - **Markers:** a gold diamond for the official dungeon, orange dots for published dungeons, outlined squares for free plots and dark squares for reserved ones (a dungeon that holds the plot but is not published right now). Names show once zoomed in.
 - **Hovering** shows what is under the pointer and its biome. **Clicking** a dungeon selects it in the list below.
 - The list stays for drafts, unpublished dungeons and dungeons without a plot.
+- **Back from a dungeon:** the exit portal opens the start screen with `?plot=x,y` and the dungeon still selected. `WorldMap.focus` zooms to 4× the full view, centred on that plot, as soon as the world has loaded ([[0020-exit-portal-to-the-plot]]).
 
 ## Placing a dungeon
 
