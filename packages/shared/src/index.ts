@@ -9,4 +9,5 @@ export * from './loot.js';
 export * from './ai.js';
 export * from './protocol.js';
 export * from './simulation.js';
+export * from './world.js';
 export { TEST_DUNGEON } from './maps/index.js';
