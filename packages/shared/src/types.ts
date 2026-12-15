@@ -232,6 +232,8 @@ export interface Entity {
   ai?: EnemyAI;
   /** Jugadores muertos: instante de reaparición. */
   respawnAt?: number;
+  /** Jugador sin conexión que el servidor guarda por si vuelve: los enemigos lo ignoran. */
+  away?: boolean;
 }
 
 // ----------------------------------------------------------------------------

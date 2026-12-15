@@ -81,7 +81,7 @@ export class Game {
 
   start(): void {
     this.connection.connect(this.join, {
-      onWelcome: (playerId, mapData, snapshot, room) => this.onWelcome(playerId, mapData, snapshot, room),
+      onWelcome: (playerId, mapData, snapshot, room, resumed) => this.onWelcome(playerId, mapData, snapshot, room, resumed),
       onState: (snapshot) => this.onState(snapshot),
       onEvents: (events) => events.forEach((e) => this.onEvent(e)),
       onStatus: (status, detail) => {
@@ -98,14 +98,14 @@ export class Game {
     });
   }
 
-  private onWelcome(playerId: string, mapData: DungeonMapData, snapshot: GameSnapshot, room: RoomInfo): void {
+  private onWelcome(playerId: string, mapData: DungeonMapData, snapshot: GameSnapshot, room: RoomInfo, resumed: boolean): void {
     const reconnecting = this.myId !== null;
     this.reconnectNoticeShown = false;
     if (reconnecting) {
-      // El servidor nos trata como un jugador nuevo y la sala puede haberse reiniciado.
       this.renderer.clearEntities();
       this.lastPose = '';
-      this.wasCleared = false;
+      // Sin reanudar, somos un jugador nuevo y la sala puede haberse reiniciado.
+      if (!resumed) this.wasCleared = false;
     }
     this.myId = playerId;
     this.room = room;
@@ -117,7 +117,7 @@ export class Game {
     this.lastCells.clear();
     this.hud.show(this.connection.mode, this.map.name, this.join.characterClass, this.keyScheme);
     if (reconnecting) {
-      this.hud.addLog('Reconectado al servidor.', 'success');
+      this.hud.addLog(resumed ? 'Reconectado: sigues donde estabas.' : 'Reconectado al servidor como un personaje nuevo.', 'success');
     } else {
       const isTestCrypt = room.dungeonId === null && mapData.name === 'Cripta de Pruebas';
       this.hud.addLog(`Bienvenido a ${this.map.name}. ${isTestCrypt ? 'Busca la palanca para abrir la puerta.' : 'Encuentra la salida.'}`, 'system');
@@ -438,6 +438,7 @@ export class Game {
         maxHp: e.maxHp,
         alive: e.alive,
         blocking: now < e.blockUntil,
+        away: e.away === true,
         isMe: e.id === me.id,
         simulated: false,
       }));

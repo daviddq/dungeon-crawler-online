@@ -57,7 +57,8 @@ export function updateEnemy(ctx: AIContext, enemy: Entity, now: number): void {
   const ai = enemy.ai;
   if (!enemy.alive || !ai || !enemy.enemyType) return;
   const def = ENEMIES[enemy.enemyType];
-  const players = ctx.entities.filter((e) => e.kind === 'PLAYER' && e.alive);
+  // Los jugadores ausentes (sin conexión) no se persiguen ni se atacan.
+  const players = ctx.entities.filter((e) => e.kind === 'PLAYER' && e.alive && !e.away);
 
   // 1) Preparando golpe: al terminar, golpea (esquivable).
   if (ai.state === 'WINDUP') {

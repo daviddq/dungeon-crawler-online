@@ -26,6 +26,8 @@ export const config = {
   maxPlayersPerRoom: 4,
   /** Minutos sin enviar órdenes antes de expulsar a un jugador. 0 = nunca. */
   idleTimeoutMinutes: nonNegative(process.env.IDLE_TIMEOUT_MINUTES, 15),
+  /** Segundos que se guarda a un jugador cuya conexión se ha cortado. 0 = nada. */
+  reconnectGraceSeconds: nonNegative(process.env.RECONNECT_GRACE_SECONDS, 60),
   /** Avisos por Telegram cuando alguien entra en una sala. Sin token o chat, desactivados. */
   notify: {
     telegramBotToken: process.env.TELEGRAM_BOT_TOKEN?.trim() || null,

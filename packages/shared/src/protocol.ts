@@ -33,6 +33,11 @@ export interface JoinMessage {
   token?: string;
   /** Mazmorra a jugar; sin ella, la cripta de pruebas. */
   dungeonId?: string;
+  /**
+   * Token de reanudación del WELCOME anterior: tras un corte, el servidor
+   * devuelve el mismo jugador si aún lo guarda. Si no, se entra como nuevo.
+   */
+  resume?: string;
 }
 
 export type ClientMessage = JoinMessage | PlayerCommand;
@@ -48,7 +53,18 @@ export interface RoomInfo {
 }
 
 export type ServerMessage =
-  | { type: 'WELCOME'; playerId: string; roomId: string; room: RoomInfo; map: DungeonMapData; snapshot: GameSnapshot }
+  | {
+      type: 'WELCOME';
+      playerId: string;
+      roomId: string;
+      room: RoomInfo;
+      map: DungeonMapData;
+      snapshot: GameSnapshot;
+      /** Secreto para recuperar este jugador al reconectar (`JOIN.resume`). */
+      resumeToken: string;
+      /** true si es el mismo jugador de antes del corte. */
+      resumed: boolean;
+    }
   | { type: 'STATE'; snapshot: GameSnapshot }
   | { type: 'EVENTS'; events: GameEvent[] }
   | { type: 'ERROR'; message: string };
@@ -87,6 +103,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       const join: JoinMessage = { type: 'JOIN', name, characterClass: m.characterClass, protocol: Number(m.protocol) || 0 };
       if (typeof m.token === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(m.token)) join.token = m.token;
       if (typeof m.dungeonId === 'string' && /^[0-9a-f-]{36}$/i.test(m.dungeonId)) join.dungeonId = m.dungeonId.toLowerCase();
+      if (typeof m.resume === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(m.resume)) join.resume = m.resume;
       return join;
     }
     case 'MOVE':

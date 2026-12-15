@@ -24,6 +24,7 @@ export class MockParty {
         alive: true,
         blocking: Math.sin(t * 0.8 + m.phase) > 0.93,
         isMe: false,
+        away: false,
         simulated: true,
       };
     });

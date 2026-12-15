@@ -23,16 +23,15 @@ Last deployed commit: `d88406e` (2026-12-14, client only: editor chest front fix
 | Scene | Procedural stone with real displacement, shadow-casting torches, high or low quality | [[scene-rendering]] |
 | Characters | Painted sprite sheets for the 4 enemies (skeleton, giant rat, ogre, acolyte) and all 4 classes | [[sprites]] |
 | HUD | Minimap with fog, party panel, d-pad with key labels, 4 skills with cooldowns, log and chat, mechanisms panel. Chat messages also show as speech bubbles in the scene | [[controls-and-hud]], [[scene-rendering]] |
-| Network | Protocol v3, automatic reconnection | [[network-protocol]], [[client]] |
+| Network | Protocol v3, automatic reconnection that gets the same player back after a drop of up to a minute | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
 | Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Live in production with `@the_dungeon_crawler_bot` | [[join-notifications]] |
-| Tests | 26 shared tests (simulation, mechanisms and lint) and 17 server tests (API, permissions, validation, rooms, join notifications, idle kick) | [[local-development]] |
+| Tests | 29 shared tests (simulation, mechanisms and lint) and 22 server tests (API, permissions, validation, rooms, join notifications, idle kick, resuming after a drop) | [[local-development]] |
 
 ## Not built yet
 
 - **World map, plots and camps:** phase 4. The `world_tiles` table exists but nothing uses it.
 - **Progression:** phase 5. The `characters` table exists but nothing uses it.
-- **Sessions in rooms:** after a reconnection the server treats the player as a new one.
 - **Account management:** there is no password change, password reset or account deletion. A forgotten password has to be reset by hand in the database.
 - **Client-side prediction.** Audio exists since 2026-12-14 ([[audio]]), but without occlusion or a volume slider.
 

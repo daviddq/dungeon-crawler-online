@@ -64,5 +64,6 @@ The Cloudflare record has to be **DNS only**, not proxied.
 - If the editor is used while signed out, a saved document's status can be stale (it shows a draft that was meanwhile published). Signing in refreshes it.
 
 - A single room of 4 players; when it empties, the dungeon resets.
-- Reconnecting gives the player a fresh start: new player id, back to the spawn point, and a reset dungeon if the room was empty (see [[client]]).
+- A dropped player is held for only 60 s, and only by the server process: after a server restart, or a longer drop, reconnecting gives a fresh start (new player id, back to the spawn point, reset dungeon if the room emptied). See [[0015-resume-after-a-drop]].
+- A held player stays in its tile while away: it can still block a corridor or keep a plate pressed until it comes back or the minute runs out.
 - No persistence: a server restart loses everything.

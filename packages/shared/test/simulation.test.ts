@@ -84,6 +84,42 @@ test('el enemigo telegrafía y golpea la casilla frontal; esquivar evita el dañ
   assert.equal(hpAfterDodge, p.maxHp);
 });
 
+test('un jugador ausente (sin conexión) no atrae ni recibe ataques, y al volver sí', () => {
+  const sim = newSim();
+  const p = sim.addPlayer('p1', 'Ana', 'WARRIOR');
+  p.x = 6; p.y = 5; p.facing = 'E'; // adyacente al esqueleto (7,5)
+  sim.setPlayerAway('p1', true);
+  assert.equal(p.away, true);
+  assert.ok(sim.drainEvents().some((e) => e.type === 'LOG' && e.text === 'Ana ha perdido la conexión.'));
+  let t = 0;
+  for (; t < 5000; t += 50) sim.update(t);
+  const events = sim.drainEvents();
+  assert.ok(!events.some((e) => e.type === 'WINDUP'), 'no debería atacar a un ausente');
+  assert.equal(p.hp, p.maxHp);
+  const skeleton = sim.entities.find((e) => e.kind === 'ENEMY' && e.x === 7 && e.y === 5);
+  assert.equal(skeleton?.ai?.targetId, null);
+
+  sim.setPlayerAway('p1', false);
+  assert.equal(p.away, undefined);
+  let windup = false;
+  for (const end = t + 5000; t < end && !windup; t += 50) {
+    sim.update(t);
+    windup = sim.drainEvents().some((e) => e.type === 'WINDUP');
+  }
+  assert.ok(windup, 'al volver, el esqueleto lo ataca');
+});
+
+test('un jugador que se desconecta en pleno ataque deja de ser el objetivo', () => {
+  const sim = newSim();
+  const p = sim.addPlayer('p1', 'Ana', 'WARRIOR');
+  p.x = 6; p.y = 5; p.facing = 'E';
+  let t = 0;
+  for (; t < 5000 && !sim.drainEvents().some((e) => e.type === 'WINDUP'); t += 50) sim.update(t);
+  sim.setPlayerAway('p1', true);
+  for (let i = 0; i < 40; i++) sim.update((t += 50));
+  assert.equal(p.hp, p.maxHp, 'el golpe preparado se cancela');
+});
+
 test('los enfriamientos (GCD y por habilidad) se respetan', () => {
   const sim = newSim();
   const p = sim.addPlayer('p1', 'Ana', 'WARRIOR');
@@ -99,6 +135,14 @@ test('parseClientMessage rechaza mensajes inválidos', () => {
   assert.equal(parseClientMessage('{"type":"MOVE","dir":"UP"}'), null);
   assert.equal(parseClientMessage('nope'), null);
   assert.deepEqual(parseClientMessage({ type: 'TURN', dir: 'LEFT' }), { type: 'TURN', dir: 'LEFT' });
+});
+
+test('parseClientMessage: JOIN con token de reanudación', () => {
+  const resume = 'a'.repeat(43);
+  const ok = parseClientMessage({ type: 'JOIN', name: 'Ana', characterClass: 'MAGE', protocol: 3, resume });
+  assert.equal(ok?.type === 'JOIN' && ok.resume, resume);
+  const bad = parseClientMessage({ type: 'JOIN', name: 'Ana', characterClass: 'MAGE', protocol: 3, resume: 'corto' });
+  assert.equal(bad?.type === 'JOIN' && bad.resume, undefined);
 });
 
 test('lintDungeon acepta el mapa de prueba y detecta errores', () => {

@@ -37,9 +37,11 @@ Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vit
   - The dungeon picker lists the test crypt, the published dungeons and the player's own drafts. `?dungeon=<id>` preselects one.
   - A `401` from the API clears the stored session.
 - If the **first** connection fails, the start screen shows the error, or "¿Está el servidor arrancado?", and nothing is retried.
-- **Reconnection:** if the socket drops after entering, `OnlineConnection` retries after 0.5, 1, 2 and 4 s, then every 8 s, for up to 10 attempts (about a minute). It then sends `JOIN` again.
-  - The status goes `reconnecting` → `connected`. The log shows "Conexión perdida. Reconectando…" once, then "Reconectado al servidor.".
-  - The server keeps no sessions: the player gets a new id and appears at the spawn point. If the room had emptied, the dungeon has reset too. On a second `WELCOME`, `Game` rebuilds the map and clears the entity sprites.
+- **Reconnection:** if the socket drops after entering, `OnlineConnection` retries after 0.5, 1, 2 and 4 s, then every 8 s, for up to 10 attempts (about a minute). It then sends `JOIN` again, with the `resumeToken` of the last `WELCOME` as `resume` (see [[0015-resume-after-a-drop]]).
+  - The status goes `reconnecting` → `connected`. The log shows "Conexión perdida. Reconectando…" once, then "Reconectado: sigues donde estabas." when the server gave the same player back (`resumed`), or "Reconectado al servidor como un personaje nuevo." when it no longer held it.
+  - On a second `WELCOME`, `Game` rebuilds the map and clears the entity sprites. A new player also resets the "cleared" flag; a resumed one keeps it.
+  - `dispose()` closes the socket with code 1000, so the server frees the slot at once instead of holding the player.
+  - The party panel shows "📡 sin conexión" for a player the server is holding (`Entity.away`).
   - An `ERROR` from the server (wrong protocol, room full) is not retried. When the attempts run out, the log asks the player to reload.
 
 ## Configuration

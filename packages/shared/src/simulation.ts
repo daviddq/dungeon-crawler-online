@@ -189,6 +189,28 @@ export class DungeonSimulation implements AIContext {
     this.markDirty();
   }
 
+  /**
+   * Marca a un jugador como ausente (conexión perdida) o presente. Sigue en su
+   * casilla y ocupa su plaza, pero los enemigos dejan de perseguirlo.
+   */
+  setPlayerAway(id: string, away: boolean): void {
+    const p = this.entityMap.get(id);
+    if (!p || p.kind !== 'PLAYER' || Boolean(p.away) === away) return;
+    if (away) {
+      p.away = true;
+      for (const e of this.entityMap.values()) {
+        if (e.ai?.targetId === id) {
+          e.ai.targetId = null;
+          e.ai.state = 'IDLE';
+        }
+      }
+    } else {
+      delete p.away;
+    }
+    this.emit({ type: 'LOG', tone: 'system', text: away ? `${p.name} ha perdido la conexión.` : `${p.name} ha vuelto.` });
+    this.markDirty();
+  }
+
   playerCount(): number {
     let n = 0;
     for (const e of this.entityMap.values()) if (e.kind === 'PLAYER') n++;

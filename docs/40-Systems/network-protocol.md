@@ -13,7 +13,7 @@ JSON over WebSocket. Defined in `shared`, so client and server share the types. 
 
 | Message | Fields |
 |---|---|
-| `JOIN` | `name` (≤ 20 characters), `characterClass`, `protocol`. Optional: `token` (session, see [[server]]) and `dungeonId` (UUID; without it, the test crypt) |
+| `JOIN` | `name` (≤ 20 characters), `characterClass`, `protocol`. Optional: `token` (session, see [[server]]), `dungeonId` (UUID; without it, the test crypt) and `resume` (the `resumeToken` of an earlier `WELCOME`, to get the same player back after a drop) |
 | `MOVE` | `dir`: `FORWARD`, `BACKWARD`, `STRAFE_LEFT` or `STRAFE_RIGHT` |
 | `TURN` | `dir`: `LEFT` or `RIGHT` |
 | `INTERACT` | none |
@@ -24,10 +24,23 @@ JSON over WebSocket. Defined in `shared`, so client and server share the types. 
 
 | Message | When |
 |---|---|
-| `WELCOME` | After `JOIN`: `playerId`, `roomId`, `room` (`RoomInfo`: `dungeonId`, `validationRun`, `account`), the full `map` (`DungeonMapData`) and the first `snapshot` |
+| `WELCOME` | After `JOIN`: `playerId`, `roomId`, `room` (`RoomInfo`: `dungeonId`, `validationRun`, `account`), the full `map` (`DungeonMapData`), the first `snapshot`, `resumeToken` (secret; send it as `JOIN.resume` to reconnect) and `resumed` (true when it is the same player as before a drop) |
 | `STATE` | `snapshot`, only when something changed |
 | `EVENTS` | List of `GameEvent` |
 | `ERROR` | `message`: incompatible protocol, room full, dungeon missing or not published, server full. The server then closes and the client does not retry |
+
+`resume`, `resumeToken` and `resumed` were added on 2026-12-15 without a version bump: they are optional, and old clients ignore them (see [[0015-resume-after-a-drop]]).
+
+## Close codes
+
+| Code | Who | Meaning |
+|---|---|---|
+| 1000, 1001 | client | Leaving on purpose (`dispose()`, closing or reloading the page): the server frees the slot at once |
+| 4000 | server | No `JOIN` within 10 s |
+| 4001 | server | Kicked for being idle ([[0014-idle-kick]]) |
+| 4002 | server | Replaced by a newer connection that resumed the same player |
+
+Any other close (a network drop, a heartbeat timeout) makes the server hold the player for a while.
 
 ## Validation
 

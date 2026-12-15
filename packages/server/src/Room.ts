@@ -1,6 +1,6 @@
-// Sala de mazmorra: una instancia de DungeonSimulation + sus jugadores conectados.
+// Sala de mazmorra: una instancia de DungeonSimulation + sus jugadores.
 import { performance } from 'node:perf_hooks';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
   DungeonSimulation,
@@ -14,36 +14,53 @@ import {
 } from '@dungeon/shared';
 
 interface Client {
-  ws: WebSocket;
+  /** null mientras el jugador está ausente (conexión perdida). */
+  ws: WebSocket | null;
   playerId: string;
   name: string;
   accountId: string | null;
   accountName: string | null;
+  /** Secreto para recuperar este jugador al reconectar. */
+  resumeToken: string;
   /** performance.now() de la última orden recibida (o de la entrada). */
   lastActivity: number;
+  /** Instante (reloj de la sala) en que perdió la conexión. */
+  awaySince: number | null;
 }
+
+export type Account = { id: string; username: string };
 
 export interface RoomOptions {
   /** Expulsa a quien pase este tiempo sin enviar ninguna orden. 0 = nunca. */
   idleMs?: number;
-  /** Reloj para la inactividad (por defecto performance.now; los tests lo cambian). */
+  /**
+   * Tiempo que se guarda a un jugador cuya conexión se ha cortado, por si
+   * vuelve con su token de reanudación. 0 = se va en el acto.
+   */
+  reconnectGraceMs?: number;
+  /** Reloj para la inactividad y las ausencias (por defecto performance.now; los tests lo cambian). */
   clock?: () => number;
 }
 
 /** Ganchos para que el RoomManager reaccione a lo que pasa en la sala. */
 export interface RoomHooks {
-  /** Un jugador acaba de entrar (`account` null si es invitado). */
-  onJoin?(room: Room, name: string, account: { id: string; username: string } | null): void;
+  /** Un jugador acaba de entrar (`account` null si es invitado). No salta al reanudar. */
+  onJoin?(room: Room, name: string, account: Account | null): void;
   /** Un jugador ha llegado a la salida (`accountId` null si es invitado). */
   onCleared?(room: Room, accountId: string | null): void;
   onPlayerDeath?(room: Room): void;
-  /** El último jugador se ha ido. */
+  /** El último jugador se ha ido (ni conectado ni ausente). */
   onEmpty?(room: Room): void;
 }
 
+/** Códigos de cierre de WebSocket que significan "me voy" (no un corte). */
+const INTENTIONAL_CLOSE_CODES = new Set([1000, 1001]);
+
 export class Room {
   private sim: DungeonSimulation;
-  private readonly clients = new Map<WebSocket, Client>();
+  /** Por playerId: conectados y ausentes. */
+  private readonly players = new Map<string, Client>();
+  private readonly bySocket = new Map<WebSocket, Client>();
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
@@ -65,58 +82,126 @@ export class Room {
     return new DungeonSimulation(this.mapData, { now: performance.now() });
   }
 
+  /** Plazas ocupadas: conectados más ausentes que aún pueden volver. */
   get size(): number {
-    return this.clients.size;
+    return this.players.size;
+  }
+
+  /** Jugadores con conexión. */
+  get connectedCount(): number {
+    return this.bySocket.size;
   }
 
   /** Nombres de usuario de los jugadores con sesión que están dentro. */
   get accountNames(): string[] {
     const names: string[] = [];
-    for (const c of this.clients.values()) if (c.accountName) names.push(c.accountName);
+    for (const c of this.players.values()) if (c.accountName) names.push(c.accountName);
     return names;
   }
 
   isFull(): boolean {
-    return this.clients.size >= this.maxPlayers;
+    return this.players.size >= this.maxPlayers;
   }
 
-  join(ws: WebSocket, name: string, characterClass: CharacterClass, account: { id: string; username: string } | null): string {
-    if (this.clients.size === 0) {
+  /** ¿Guarda esta sala al jugador de ese token de reanudación? */
+  hasResumeToken(token: string): boolean {
+    for (const c of this.players.values()) if (c.resumeToken === token) return true;
+    return false;
+  }
+
+  join(ws: WebSocket, name: string, characterClass: CharacterClass, account: Account | null): string {
+    if (this.players.size === 0) {
       // Sala vacía: instancia nueva (enemigos y mecanismos reiniciados).
       this.sim = this.createSim();
       this.start();
     }
-    const playerId = randomUUID();
-    this.clients.set(ws, {
+    const client: Client = {
       ws,
-      playerId,
+      playerId: randomUUID(),
       name,
       accountId: account?.id ?? null,
       accountName: account?.username ?? null,
+      resumeToken: randomBytes(24).toString('base64url'),
       lastActivity: this.clock(),
-    });
-    this.sim.addPlayer(playerId, name, characterClass);
-    const room: RoomInfo = { ...this.info, account: account?.username ?? null };
-    this.send(ws, { type: 'WELCOME', playerId, roomId: this.id, room, map: this.mapData, snapshot: this.sim.snapshot() });
-    console.log(`[room ${this.id}] ${name} (${characterClass}) entra · ${this.clients.size}/${this.maxPlayers}`);
+      awaySince: null,
+    };
+    this.players.set(client.playerId, client);
+    this.bySocket.set(ws, client);
+    this.sim.addPlayer(client.playerId, name, characterClass);
+    this.welcome(client, false);
+    console.log(`[room ${this.id}] ${name} (${characterClass}) entra · ${this.players.size}/${this.maxPlayers}`);
     this.hooks.onJoin?.(this, name, account);
-    return playerId;
+    return client.playerId;
   }
 
-  leave(ws: WebSocket): void {
-    const c = this.clients.get(ws);
+  /**
+   * Devuelve a un jugador guardado su personaje, en el mismo sitio y estado.
+   * La cuenta debe coincidir con la de la entrada original. Si la conexión
+   * antigua sigue abierta (corte que el servidor aún no ha detectado), se
+   * sustituye. Devuelve el playerId, o null si no hay nada que reanudar.
+   */
+  resume(ws: WebSocket, token: string, account: Account | null): string | null {
+    const client = [...this.players.values()].find((c) => c.resumeToken === token);
+    if (!client || client.accountId !== (account?.id ?? null)) return null;
+    const old = client.ws;
+    if (old && old !== ws) {
+      this.bySocket.delete(old);
+      old.close(4002, 'Sustituida por una conexión nueva');
+    }
+    client.ws = ws;
+    client.awaySince = null;
+    this.bySocket.set(ws, client);
+    this.sim.setPlayerAway(client.playerId, false);
+    this.welcome(client, true);
+    console.log(`[room ${this.id}] ${client.name} reanuda · ${this.connectedCount}/${this.players.size} conectados`);
+    this.flush();
+    return client.playerId;
+  }
+
+  /**
+   * La conexión de un jugador se ha cerrado. Un cierre limpio (pestaña
+   * cerrada, salir) lo saca de la sala; un corte lo deja ausente durante
+   * `reconnectGraceMs` por si vuelve.
+   */
+  disconnect(ws: WebSocket, code?: number): void {
+    const c = this.bySocket.get(ws);
     if (!c) return;
-    this.clients.delete(ws);
+    this.bySocket.delete(ws);
+    c.ws = null;
+    const graceMs = this.options.reconnectGraceMs ?? 0;
+    if (graceMs <= 0 || (code !== undefined && INTENTIONAL_CLOSE_CODES.has(code))) {
+      this.remove(c);
+      return;
+    }
+    c.awaySince = this.clock();
+    this.sim.setPlayerAway(c.playerId, true);
+    console.log(`[room ${this.id}] ${c.name} pierde la conexión (código ${code ?? '?'}); se le guarda ${Math.round(graceMs / 1000)} s`);
+    this.flush();
+  }
+
+  /** Saca a un jugador ya, conectado o no. */
+  leave(ws: WebSocket): void {
+    const c = this.bySocket.get(ws);
+    if (!c) return;
+    this.bySocket.delete(ws);
+    this.remove(c);
+  }
+
+  private remove(c: Client): void {
+    if (c.ws) this.bySocket.delete(c.ws);
+    this.players.delete(c.playerId);
     this.sim.removePlayer(c.playerId);
-    console.log(`[room ${this.id}] ${c.name} sale · ${this.clients.size}/${this.maxPlayers}`);
-    if (this.clients.size === 0) {
+    console.log(`[room ${this.id}] ${c.name} sale · ${this.players.size}/${this.maxPlayers}`);
+    if (this.players.size === 0) {
       this.stop();
       this.hooks.onEmpty?.(this);
+    } else {
+      this.flush();
     }
   }
 
   handle(ws: WebSocket, cmd: PlayerCommand): void {
-    const c = this.clients.get(ws);
+    const c = this.bySocket.get(ws);
     if (!c) return;
     c.lastActivity = this.clock();
     this.sim.handleCommand(c.playerId, cmd, performance.now());
@@ -129,6 +214,18 @@ export class Room {
     this.broadcast({ type: 'EVENTS', events: [{ type: 'LOG', text, tone }] });
   }
 
+  /** Cierra la sala para todos con un mensaje (p. ej., mazmorra retirada). */
+  closeAll(message: string): void {
+    for (const c of [...this.players.values()]) {
+      const ws = c.ws;
+      if (ws) {
+        this.send(ws, { type: 'ERROR', message });
+        ws.close(4003, 'Sala cerrada');
+      }
+      this.remove(c);
+    }
+  }
+
   /**
    * Expulsa a los jugadores inactivos. Una pestaña olvidada responde a los
    * pings del latido y, tras un reinicio, se reconecta sola: sin esto ocuparía
@@ -137,25 +234,50 @@ export class Room {
   kickIdle(now: number): void {
     const idleMs = this.options.idleMs ?? 0;
     if (idleMs <= 0) return;
-    const idle = [...this.clients.values()].filter((c) => now - c.lastActivity >= idleMs);
+    const idle = [...this.players.values()].filter((c) => c.ws && now - c.lastActivity >= idleMs);
     for (const c of idle) {
+      const ws = c.ws as WebSocket;
       const minutes = Math.round(idleMs / 60_000);
-      this.send(c.ws, {
+      this.send(ws, {
         type: 'EVENTS',
         events: [{ type: 'LOG', text: `Desconectado por inactividad (${minutes} min sin jugar). Recarga la página para volver.`, tone: 'warn' }],
       });
-      this.send(c.ws, { type: 'ERROR', message: 'Desconectado por inactividad.' });
+      this.send(ws, { type: 'ERROR', message: 'Desconectado por inactividad.' });
       console.log(`[room ${this.id}] ${c.name} expulsado por inactividad`);
-      this.leave(c.ws);
-      c.ws.close(4001, 'Inactividad');
+      this.remove(c);
+      ws.close(4001, 'Inactividad');
       this.announce(`${c.name} se ha desconectado por inactividad.`, 'system');
     }
+  }
+
+  /** Saca a los ausentes que no han vuelto a tiempo. */
+  expireAway(now: number): void {
+    const graceMs = this.options.reconnectGraceMs ?? 0;
+    const gone = [...this.players.values()].filter((c) => c.awaySince !== null && now - c.awaySince >= graceMs);
+    for (const c of gone) this.remove(c);
+  }
+
+  private welcome(c: Client, resumed: boolean): void {
+    if (!c.ws) return;
+    const room: RoomInfo = { ...this.info, account: c.accountName };
+    this.send(c.ws, {
+      type: 'WELCOME',
+      playerId: c.playerId,
+      roomId: this.id,
+      room,
+      map: this.mapData,
+      snapshot: this.sim.snapshot(),
+      resumeToken: c.resumeToken,
+      resumed,
+    });
   }
 
   private start(): void {
     if (this.timer) return;
     this.timer = setInterval(() => {
-      this.kickIdle(this.clock());
+      const now = this.clock();
+      this.kickIdle(now);
+      this.expireAway(now);
       if (!this.timer) return; // la sala se ha vaciado
       this.sim.update(performance.now());
       this.flush();
@@ -173,10 +295,7 @@ export class Room {
     if (events.length === 0) return;
     this.broadcast({ type: 'EVENTS', events });
     for (const e of events) {
-      if (e.type === 'CLEARED') {
-        const client = [...this.clients.values()].find((c) => c.playerId === e.playerId);
-        this.hooks.onCleared?.(this, client?.accountId ?? null);
-      }
+      if (e.type === 'CLEARED') this.hooks.onCleared?.(this, this.players.get(e.playerId)?.accountId ?? null);
       if (e.type === 'DEATH' && this.sim.getEntity(e.entityId)?.kind === 'PLAYER') this.hooks.onPlayerDeath?.(this);
     }
   }
@@ -187,8 +306,8 @@ export class Room {
 
   private broadcast(msg: ServerMessage): void {
     const data = JSON.stringify(msg);
-    for (const c of this.clients.values()) {
-      if (c.ws.readyState === c.ws.OPEN) c.ws.send(data);
+    for (const ws of this.bySocket.keys()) {
+      if (ws.readyState === ws.OPEN) ws.send(data);
     }
   }
 }

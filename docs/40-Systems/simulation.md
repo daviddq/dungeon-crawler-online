@@ -13,6 +13,7 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 |---|---|
 | `new DungeonSimulation(mapData, { now, rng? })` | Parses the map, places enemies and sets up triggers |
 | `addPlayer(id, name, class)` / `removePlayer(id)` | Players join and leave. Spawns at the nearest free tile to `spawn` |
+| `setPlayerAway(id, away)` | A player the server holds after a drop: it keeps its tile, enemies drop it as a target and ignore it (`Entity.away`). See [[0015-resume-after-a-drop]] |
 | `handleCommand(playerId, cmd, now)` | Applies a `PlayerCommand` at once: `MOVE`, `TURN`, `INTERACT`, `SKILL` or `CHAT` |
 | `update(now)` | One tick: respawns, AI for every enemy, doors waiting for their tile to clear |
 | `drainEvents()` | Returns and clears the pending `GameEvent`s |
@@ -48,7 +49,7 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 
 ## Tests
 
-`packages/shared/test/simulation.test.ts`, run with `npm test` (which also runs the server tests, see [[server]]). 9 tests:
+`packages/shared/test/simulation.test.ts`, run with `npm test` (which also runs the server tests, see [[server]]). 12 tests:
 
 1. The test map is 12×12 and valid.
 2. `canMoveTo` blocks walls, pits, closed doors and occupied tiles.
@@ -56,8 +57,11 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 4. The lever opens its linked door.
 5. The two `LATCH` plates open the portcullis.
 6. The enemy telegraphs and hits the tile in front; dodging avoids the damage.
-7. GCD and per-skill cooldowns are respected.
-8. `parseClientMessage` rejects invalid messages.
-9. `lintDungeon` accepts the test map and catches broken links, a misplaced exit and an unreachable exit.
+7. An away player is neither chased nor attacked, and is again once back.
+8. A player who drops during a wind-up stops being the target, and the blow is cancelled.
+9. GCD and per-skill cooldowns are respected.
+10. `parseClientMessage` rejects invalid messages.
+11. `parseClientMessage` keeps a valid `JOIN.resume` and drops a malformed one.
+12. `lintDungeon` accepts the test map and catches broken links, a misplaced exit and an unreachable exit.
 
 **Any rule change should come with a test here.** The simulation is the only part of the project that is easy to test in isolation.

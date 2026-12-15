@@ -21,7 +21,7 @@ export class OfflineConnection implements GameConnection {
     this.sim = sim;
     sim.addPlayer(this.playerId, join.name, join.characterClass);
     handlers.onStatus('connected');
-    handlers.onWelcome(this.playerId, this.mapData, sim.snapshot(), { dungeonId: null, validationRun: false, account: null });
+    handlers.onWelcome(this.playerId, this.mapData, sim.snapshot(), { dungeonId: null, validationRun: false, account: null }, false);
     this.flush();
     this.timer = window.setInterval(() => {
       sim.update(this.serverNow());

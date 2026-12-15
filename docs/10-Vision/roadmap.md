@@ -47,5 +47,5 @@ Small tasks found along the way that belong to no phase:
 - [x] `.claude/launch.json` goes into `.gitignore` (2026-12-12).
 - [x] Decide what happens to `supabase/`: delete it when the new persistence lands ([[0007-persistence-on-vm-core]]).
 - [x] Reconnect automatically when the WebSocket drops (2026-12-12).
-- [ ] Reconnection without losing your place: accounts exist now, so the server could hand a returning account its old player back.
+- [x] Reconnection without losing your place (2026-12-15, [[0015-resume-after-a-drop]]): a resume token rather than the account, so guests get it too.
 - [ ] Add tests: rendering and the server have none.

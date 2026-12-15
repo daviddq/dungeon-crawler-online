@@ -44,6 +44,8 @@ export interface PartyMember {
   maxHp: number;
   alive: boolean;
   blocking: boolean;
+  /** Sin conexión: el servidor lo guarda un rato por si vuelve. */
+  away: boolean;
   isMe: boolean;
   simulated: boolean;
 }
@@ -300,8 +302,8 @@ export class Hud {
       }
       row.hp.style.width = `${(Math.max(0, m.hp) / m.maxHp) * 100}%`;
       row.hpText.textContent = `${Math.ceil(m.hp)} / ${m.maxHp} PV · ${CLASSES[m.characterClass].label}`;
-      row.status.textContent = !m.alive ? '💀 caído' : m.blocking ? '🛡️ bloqueando' : m.simulated ? 'simulado' : m.isMe ? 'tú' : '';
-      row.root.style.opacity = m.alive ? '1' : '0.55';
+      row.status.textContent = m.away ? '📡 sin conexión' : !m.alive ? '💀 caído' : m.blocking ? '🛡️ bloqueando' : m.simulated ? 'simulado' : m.isMe ? 'tú' : '';
+      row.root.style.opacity = m.alive && !m.away ? '1' : '0.55';
     }
   }
 

@@ -10,8 +10,9 @@ const MAX_RECONNECT_ATTEMPTS = 10;
  * MODO_ONLINE: WebSocket contra el servidor autoritativo.
  *
  * Si la conexión se cae después de haber entrado en la sala, reintenta con
- * espera creciente y vuelve a enviar `JOIN`. El servidor no guarda sesiones:
- * el jugador reaparece como uno nuevo (y si la sala se vació, reiniciada).
+ * espera creciente y vuelve a enviar `JOIN` con el token de reanudación del
+ * último `WELCOME`. Si el servidor aún guarda al jugador (un minuto por
+ * defecto), lo devuelve en su sitio; si no, entra como uno nuevo.
  * Un fallo en la primera conexión o un `ERROR` del servidor no se reintentan.
  */
 export class OnlineConnection implements GameConnection {
@@ -24,6 +25,7 @@ export class OnlineConnection implements GameConnection {
   private attempts = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
+  private resumeToken: string | null = null;
 
   constructor(
     private readonly url: string,
@@ -71,6 +73,7 @@ export class OnlineConnection implements GameConnection {
         protocol: PROTOCOL_VERSION,
         ...(this.target.token ? { token: this.target.token } : {}),
         ...(this.target.dungeonId ? { dungeonId: this.target.dungeonId } : {}),
+        ...(this.resumeToken ? { resume: this.resumeToken } : {}),
       };
       ws.send(JSON.stringify(msg));
     });
@@ -85,9 +88,10 @@ export class OnlineConnection implements GameConnection {
         case 'WELCOME':
           this.everWelcomed = true;
           this.attempts = 0;
+          this.resumeToken = msg.resumeToken ?? null;
           this.syncClock(msg.snapshot);
           handlers.onStatus('connected');
-          handlers.onWelcome(msg.playerId, msg.map, msg.snapshot, msg.room);
+          handlers.onWelcome(msg.playerId, msg.map, msg.snapshot, msg.room, msg.resumed === true);
           break;
         case 'STATE':
           this.syncClock(msg.snapshot);
@@ -140,6 +144,7 @@ export class OnlineConnection implements GameConnection {
     this.retryTimer = null;
     const ws = this.ws;
     this.ws = null;
-    ws?.close();
+    // 1000 = salida voluntaria: el servidor no guarda al jugador.
+    ws?.close(1000);
   }
 }

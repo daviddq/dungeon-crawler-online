@@ -9,13 +9,15 @@ export interface JoinRequest {
 }
 
 export interface ConnectionHandlers {
-  onWelcome(playerId: string, map: DungeonMapData, snapshot: GameSnapshot, room: RoomInfo): void;
+  /** `resumed`: tras un corte, el servidor ha devuelto el mismo jugador. */
+  onWelcome(playerId: string, map: DungeonMapData, snapshot: GameSnapshot, room: RoomInfo, resumed: boolean): void;
   onState(snapshot: GameSnapshot): void;
   onEvents(events: GameEvent[]): void;
   /**
    * `reconnecting` solo llega tras haber estado conectado; `detail` es el
    * retardo en ms hasta el próximo intento. Tras reconectar se recibe un
-   * nuevo `onWelcome` (posiblemente con otro `playerId`).
+   * nuevo `onWelcome`: el mismo jugador si el servidor aún lo guardaba, o
+   * uno nuevo (con otro `playerId`) si no.
    */
   onStatus(status: ConnectionStatus, detail?: string): void;
 }

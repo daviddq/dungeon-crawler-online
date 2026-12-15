@@ -47,6 +47,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0012-join-notifications-telegram]] | Telegram notice to the owner when someone joins a room |
 | [[0013-chat-speech-bubbles]] | Chat shown as speech bubbles drawn in the scene, client only |
 | [[0014-idle-kick]] | The server kicks players who send no commands for 15 minutes |
+| [[0015-resume-after-a-drop]] | Dropped players are held for a minute and resumed with a token |
 
 ## Game
 

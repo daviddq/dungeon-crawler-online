@@ -35,6 +35,7 @@ async function main(): Promise<void> {
   const rooms = new RoomManager(repo, config.maxPlayersPerRoom, {
     onPlayerJoined: (n) => notifier?.playerJoined(n),
     idleMs: config.idleTimeoutMinutes * 60_000,
+    reconnectGraceMs: config.reconnectGraceSeconds * 1000,
   });
   const handleApi = createApi(repo, { corsOrigins: config.corsOrigins });
 
@@ -94,6 +95,16 @@ async function main(): Promise<void> {
         joining = true;
         void (async () => {
           const account = msg.token ? await repo.findSessionAccount(hashToken(msg.token)) : null;
+          if (closed) return;
+          // Tras un corte: recuperar el mismo jugador si la sala aún lo guarda.
+          if (msg.resume) {
+            const held = rooms.findResumable(msg.resume);
+            if (held && held.info.dungeonId === (msg.dungeonId ?? null) && held.resume(ws, msg.resume, account)) {
+              clearTimeout(joinTimer);
+              room = held;
+              return;
+            }
+          }
           const target = await rooms.open(msg.dungeonId, account);
           if (closed) return;
           if ('error' in target) return fail(target.error);
@@ -115,10 +126,10 @@ async function main(): Promise<void> {
       room?.handle(ws, msg);
     });
 
-    ws.on('close', () => {
+    ws.on('close', (code) => {
       closed = true;
       clearTimeout(joinTimer);
-      room?.leave(ws);
+      room?.disconnect(ws, code);
     });
     ws.on('error', (err) => console.warn('[ws] error:', err.message));
   });

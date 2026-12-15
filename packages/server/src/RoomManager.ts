@@ -12,6 +12,8 @@ export interface RoomManagerOptions {
   onPlayerJoined?(notice: JoinNotice): void;
   /** Expulsa a quien pase este tiempo sin enviar órdenes, en todas las salas. 0 = nunca. */
   idleMs?: number;
+  /** Tiempo que se guarda a un jugador desconectado por si vuelve. 0 = nada. */
+  reconnectGraceMs?: number;
 }
 
 export class RoomManager {
@@ -49,6 +51,12 @@ export class RoomManager {
 
   get roomCount(): number {
     return this.rooms.size;
+  }
+
+  /** La sala que guarda al jugador de ese token de reanudación, si alguna. */
+  findResumable(token: string): Room | null {
+    for (const room of this.rooms.values()) if (room.hasResumeToken(token)) return room;
+    return null;
   }
 
   async open(dungeonId: string | undefined, account: Account | null): Promise<Room | { error: string }> {
@@ -99,7 +107,7 @@ export class RoomManager {
   }
 
   private get roomOptions(): RoomOptions {
-    return { idleMs: this.options.idleMs ?? 0 };
+    return { idleMs: this.options.idleMs ?? 0, reconnectGraceMs: this.options.reconnectGraceMs ?? 0 };
   }
 }
 
