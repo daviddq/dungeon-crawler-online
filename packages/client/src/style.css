@@ -32,6 +32,37 @@
   }
 }
 
+/* Pantalla de inicio */
+@layer components {
+  .cta {
+    @apply w-full rounded-sm border border-amber-600 bg-gradient-to-b from-amber-700 to-amber-900 px-3 py-2.5 text-center font-bold tracking-widest text-amber-50 shadow-lg hover:from-amber-600 hover:to-amber-800;
+  }
+  .link-btn {
+    @apply block w-full text-center text-xs text-amber-400 hover:text-amber-200;
+  }
+  .small-btn {
+    @apply rounded-sm border border-amber-800 bg-amber-950/60 px-2 py-1.5 text-xs font-bold text-amber-100 hover:bg-amber-900/60 disabled:opacity-50;
+  }
+  .map-btn {
+    @apply flex h-9 items-center justify-center rounded-md border border-amber-900/70 bg-stone-950/85 text-sm font-bold text-amber-100 hover:border-amber-500;
+  }
+  .field {
+    @apply w-full rounded-sm border border-amber-900/60 bg-black/60 px-3 py-2 text-stone-100 outline-none focus:border-amber-500;
+  }
+  .section-label {
+    @apply mb-1 block text-xs uppercase tracking-widest text-amber-200/80;
+  }
+  .start-status {
+    @apply mt-2 text-center text-sm text-stone-300 empty:hidden;
+  }
+  .start-status[data-tone='error'] {
+    @apply text-red-300;
+  }
+  .dialog {
+    @apply m-auto max-h-[90vh] w-[30rem] max-w-[92vw] overflow-y-auto bg-stone-950 text-stone-200 backdrop:bg-black/70;
+  }
+}
+
 .log::-webkit-scrollbar {
   width: 6px;
 }

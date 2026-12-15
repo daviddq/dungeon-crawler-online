@@ -31,8 +31,8 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 - Plot rent and upkeep (`expires_at`), with a timer in the server that releases expired plots.
 - Camp or pre-dungeon hub: recruiting lobby and `min_players` before the instance is created.
 - [x] One instance per party (2026-12-15, [[0017-dungeon-instances-and-party-codes]]): public instances that fill up to 4, private ones by invite code. The camp should later replace the code as the way to form a party.
-- Simpler start screen: today one screen (`index.html` and `main.ts`, about 500 lines) holds the character, account, world map, dungeon choice, party, server and quality. Split it into separate concerns: who you play (name, class, look), where you go (map or dungeon list), with whom (party), and settings apart.
-- Deep links: a link to a dungeon that opens it ready to play, and a link to an instance already running that joins its party. `?dungeon`, `?party` and `?plot` already exist but only prefill the form: the link should skip the menu when the character is already set, and the game should offer a "copy link" button. An instance that has ended or is full needs a clear message.
+- [x] Simpler start screen (2026-12-15, [[0021-the-map-is-the-menu]]): the map is the menu, a first visit only chooses the character, and authoring and settings are apart.
+- Deep links: a link to a dungeon that opens it ready to play, and a link to an instance already running that joins its party. `?dungeon`, `?party` and `?plot` already exist but only select the dungeon on the map: the link should skip the menu when the character is already set, and the game should offer a "copy link" button. An instance that has ended or is full needs a clear message.
 
 ## Phase 5: Progression and content
 

@@ -27,7 +27,7 @@ On 2026-12-11 the user asked to swap the turn and strafe keys and to make it con
 | `TURN_QE` "Q/E giran" (classic) | Q / E | A / D |
 
 - The ←/→ arrows **always turn**.
-- The scheme is chosen on the start screen or with the ⚙ button under the d-pad, and saved in `localStorage` under `dungeon.keyScheme`.
+- The scheme is chosen in ⚙ on the start screen or with the ⚙ button under the d-pad, and saved in `localStorage` under `dungeon.keyScheme`.
 - All the logic is in `controls.ts`: `keysFor`, `movementBindings` and `keyLabel`. The HUD and the start-screen help are generated from it, so changing a key only means editing that file.
 
 ### Input
@@ -36,17 +36,27 @@ On 2026-12-11 the user asked to swap the turn and strafe keys and to make it con
 
 ## Start screen
 
-It has name, class, mode (Offline or Online, with the server URL), controls and graphics. Online, it also has the account, the [[world-map]] with the dungeon list under it, and the party picker (High or Low quality, see [[scene-rendering]]). Meanwhile the textures are generated and "Tallando la piedra… n/6" is shown.
+The design is in [[0021-the-map-is-the-menu]].
 
-The name is the character's, not the account's: it can be changed while signed in. The menu remembers the last one used (`dungeon.playerName`); without one it picks a random name.
+- **First visit** (no saved name): a welcome panel with name, class and **Jugar**, which goes straight into the crypt or the linked dungeon. "Ya tengo cuenta" opens the sign-in form.
+- **Afterwards, the [[world-map]]** fills the screen:
+
+| Where | What |
+|---|---|
+| Top left | The character. Click to change name and class |
+| Top right | **Crear** (editor, account, own dungeons and plots; online only) and **⚙** (graphics and key scheme) |
+| Bottom right | Card of the selected dungeon: **Entrar**, and "Jugar con amigos" to create a private group or use a code. With an invite link, "Unirme al grupo" |
+| Bottom left | "Ver como lista" and the zoom buttons |
+
+The name is the character's, not the account's. Name and class are remembered (`dungeon.playerName`, `dungeon.playerClass`); without a name a random one is suggested. Textures are generated while the menu shows; "Tallando la piedra… n/6" only appears if the player enters before they are ready.
 
 ### URL parameters
 
 | Parameter | Effect |
 |---|---|
-| `?mode=online\|offline` | Forces the mode |
+| `?mode=online\|offline` | Forces the mode. There is no control for it on screen |
 | `?server=wss://…` | Server URL |
-| `?name=Ana` | Name (overrides the remembered one) |
+| `?name=Ana` | Name (overrides the remembered one, and skips the welcome) |
 | `?class=mage` | Class: `warrior`, `mage`, `ranger` or `cleric` |
 | `?quality=low\|high` | Graphics quality |
 | `?autostart` | Skips the menu |

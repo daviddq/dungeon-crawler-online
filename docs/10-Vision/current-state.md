@@ -7,6 +7,8 @@ updated: 2026-12-15
 
 **Phase 3, the dungeon editor, is live, and phase 4 has started** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, rectangle painting in the editor, moving walls, brighter surroundings, a pool of torch lights, synthesised sound, Telegram join notifications, character names chosen while signed in, chat speech bubbles and an idle kick. Since 2026-12-15 it also has resuming after a drop, password change and account deletion, dungeon moderation, dungeon instances with party codes, a chest lid that shows when open and loot feedback from chests, the world map with plots (phase 4), dungeons up to 128×128 and the exit portal back to the plot. Last deployed on 2026-12-15.
 
+Not deployed yet: the new start screen, where the map is the menu ([[0021-the-map-is-the-menu]]).
+
 Last deployed commit: client and server `aa0ff41` (2026-12-15, world map, larger dungeons and exit portal), protocol v3, database at migration 2, world seeded.
 
 ## What works
@@ -14,6 +16,7 @@ Last deployed commit: client and server `aa0ff41` (2026-12-15, world map, larger
 | Area | What exists | Note |
 |---|---|---|
 | Rules | Grid movement, collision, combat with GCD and cooldowns, AI with telegraphed attacks (melee and ranged), levers and plates (with timers), doors (manual, linked with ALL/ANY logic and negated conditions, or key-locked), chests, loose items, shared party loot, spike trap, exit | [[simulation]], [[mechanisms]] |
+| Start screen | A first visit asks only for name and class and enters the crypt. Afterwards the world map is the menu, with a card to enter the selected dungeon; authoring is behind "Crear" and settings behind ⚙ | [[controls-and-hud]], [[0021-the-map-is-the-menu]] |
 | Modes | Offline (simulation in the browser) and online (authoritative server, up to 4 players per instance) | [[0002-shared-simulation]] |
 | Maps | The "Cripta de Pruebas" test map (12×12), plus any published community dungeon, up to 128×128 | [[test-crypt]], [[0019-chunked-instanced-dungeon-geometry]] |
 | Accounts | Username and password, session tokens. Optional for playing, required for creating dungeons. Password change and account deletion from the account widget | [[server]] |

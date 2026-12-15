@@ -690,7 +690,8 @@ $('delete-btn').addEventListener('click', () => {
 });
 
 // --- Arranque ------------------------------------------------------------------------
-$<HTMLAnchorElement>('back-link').href = params.has('server') ? `index.html?server=${encodeURIComponent(serverUrl)}` : 'index.html';
+// El editor trabaja contra el servidor: se vuelve al mapa en modo online.
+$<HTMLAnchorElement>('back-link').href = gameUrl({ mode: 'online' });
 mountAccountWidget($('account-box'), () => api);
 window.addEventListener('dungeon:session', () => void refreshMyDungeons());
 renderTools();

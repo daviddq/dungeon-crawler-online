@@ -71,7 +71,7 @@ Four maps come out of it: **color** (with cavity occlusion), **normal**, **rough
 - Variants are assigned per tile with a deterministic hash. Each floor slab is also rotated a random multiple of 90°.
 - **`floorFlat`:** floor without displacement for the tiles holding the exit, plates, spikes, chests or items, because the relief would hide them. A flat slab is a single quad, without the floor's subdivision. **New flat objects on the floor must be added to that condition** in `buildMap`.
 - The door is still a Canvas texture with a `bumpMap`.
-- Quality is chosen on the start screen, saved under `dungeon.quality`, and can be forced with `?quality=`.
+- Quality is chosen in ⚙ on the start screen, saved under `dungeon.quality`, and can be forced with `?quality=`.
 
 ## Lighting
 
