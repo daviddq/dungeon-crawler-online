@@ -12,13 +12,14 @@ Vite 8 with TypeScript, Three.js 0.187 and Tailwind 4 (through `@tailwindcss/vit
 | Path | Contents |
 |---|---|
 | `index.html` | The HUD and start screen markup (Tailwind). Loads `style.css` with a `<link>` to avoid an unstyled flash |
-| `src/main.ts` | Start screen: class, mode, account, dungeon, key scheme and quality pickers. Kicks off texture generation and creates `Game`. With `?testmap`, plays the editor's map offline |
+| `src/main.ts` | Start screen: class, mode, account, world map and dungeon, key scheme and quality pickers. Places the player's published dungeons on plots. Kicks off texture generation and creates `Game`. With `?testmap`, plays the editor's map offline |
 | `src/game/Game.ts` | Orchestrator: connects the `GameConnection`, the input, the renderer and the HUD. Turns events into log lines and effects |
 | `src/game/Input.ts` | Keyboard and clicks, a queue of up to 3 commands, repeat while held |
 | `src/game/controls.ts` | Key schemes (see [[controls-and-hud]]) |
 | `src/game/MockParty.ts` | 3 simulated allies for the party panel in offline mode |
 | `src/net/` | `GameConnection` and its `OfflineConnection` and `OnlineConnection` implementations. `api.ts` is the HTTP API client and stored session; `config.ts` holds the server URL and editor keys |
 | `src/ui/account.ts` | Sign-in widget, shared with the editor |
+| `src/ui/worldMap.ts` | The world map canvas: terrain drawn once at 1 px per tile and scaled, markers, drag and wheel zoom, hit testing, plot picking (see [[world-map]]) |
 | `src/editor/` | The dungeon editor (see [[dungeon-editor]]) |
 | `src/hud/Hud.ts`, `Minimap.ts` | HUD and minimap with fog |
 | `src/render/DungeonRenderer.ts` | Three.js scene: map geometry, lights, mechanisms, entities, effects |

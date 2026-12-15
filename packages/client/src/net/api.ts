@@ -1,5 +1,5 @@
 // Cliente de la API HTTP del servidor (cuentas y mazmorras) + sesión local.
-import type { DungeonIssue, DungeonMapData } from '@dungeon/shared';
+import type { DungeonIssue, DungeonMapData, WorldData } from '@dungeon/shared';
 import { httpBaseFromWs } from './config';
 
 export interface Session {
@@ -24,6 +24,9 @@ export interface DungeonSummary {
   /** Retirada por moderación: no se lista ni se juega. */
   moderatedAt: string | null;
   moderationReason: string | null;
+  /** Parcela del mundo que ocupa (null = sin parcela). */
+  tileX: number | null;
+  tileY: number | null;
 }
 
 export interface DungeonRecord extends DungeonSummary {
@@ -158,6 +161,13 @@ export class ApiClient {
   update = (id: string, map: DungeonMapData) =>
     this.request<{ dungeon: DungeonRecord }>('PUT', `/api/dungeons/${encodeURIComponent(id)}`, { map }).then((r) => r.dungeon);
   remove = (id: string) => this.request<{ ok: true }>('DELETE', `/api/dungeons/${encodeURIComponent(id)}`);
+
+  // Mundo y parcelas.
+  getWorld = () => this.request<{ world: WorldData; taken: { x: number; y: number }[] }>('GET', '/api/world');
+  setPlot = (id: string, x: number, y: number) =>
+    this.request<{ dungeon: DungeonRecord }>('PUT', `/api/dungeons/${encodeURIComponent(id)}/plot`, { x, y }).then((r) => r.dungeon);
+  clearPlot = (id: string) =>
+    this.request<{ dungeon: DungeonRecord }>('DELETE', `/api/dungeons/${encodeURIComponent(id)}/plot`, {}).then((r) => r.dungeon);
 
   // Moderación (solo administradores).
   listModerated = () => this.request<{ dungeons: DungeonSummary[] }>('GET', '/api/admin/dungeons').then((r) => r.dungeons);

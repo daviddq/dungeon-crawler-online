@@ -50,11 +50,12 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0015-resume-after-a-drop]] | Dropped players are held for a minute and resumed with a token |
 | [[0016-dungeon-moderation]] | Admins listed in `ADMIN_ACCOUNTS` unpublish and restore dungeons |
 | [[0017-dungeon-instances-and-party-codes]] | Each dungeon runs as instances: public matchmaking up to 4, private parties by invite code |
+| [[0018-world-map-and-plots]] | A 128×128 world generated once and stored; authors place published dungeons on plots |
 
 ## Game
 
 - [[movement]] · [[combat]] · [[enemies-and-ai]] · [[mechanisms]]
-- [[map-format]] · [[test-crypt]] · [[controls-and-hud]] · [[dungeon-editor]]
+- [[map-format]] · [[test-crypt]] · [[controls-and-hud]] · [[dungeon-editor]] · [[world-map]]
 
 ## Systems
 

@@ -98,7 +98,7 @@
     <div id="start-screen" class="fixed inset-0 flex overflow-y-auto bg-[radial-gradient(ellipse_at_center,#2a1a0e_0%,#000_70%)] p-4">
       <div class="panel m-auto w-[30rem] max-w-[92vw] p-6">
         <h1 class="text-center text-3xl font-bold tracking-[0.2em] text-amber-300">DUNGEON CRAWLER</h1>
-        <p class="mb-5 mt-1 text-center text-xs uppercase tracking-[0.35em] text-stone-400">prototipo · fase 3</p>
+        <p class="mb-5 mt-1 text-center text-xs uppercase tracking-[0.35em] text-stone-400">prototipo · fase 4</p>
 
         <label class="mb-1 block text-xs uppercase tracking-widest text-amber-200/80" for="player-name">Nombre</label>
         <input id="player-name" maxlength="20" class="mb-4 w-full rounded-sm border border-amber-900/60 bg-black/60 px-3 py-2 text-stone-100 outline-none focus:border-amber-500" />
@@ -118,8 +118,14 @@
             <span>Mazmorra</span>
             <a id="editor-link" href="editor.html" class="normal-case tracking-normal text-amber-400 hover:text-amber-200">Editor de mazmorras →</a>
           </div>
+          <div id="world-box" class="mb-2 hidden">
+            <canvas id="world-map" class="block h-80 w-full touch-none rounded-sm border border-amber-900/60" style="cursor: grab"></canvas>
+            <div id="world-hover" class="mt-1 min-h-4 truncate text-[11px] text-stone-400"></div>
+            <div id="world-legend" class="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-stone-500"></div>
+          </div>
           <select id="dungeon-select" class="mb-1 w-full rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1.5 text-sm text-stone-100 outline-none focus:border-amber-500"></select>
           <div id="dungeon-info" class="mb-1 min-h-4 text-[11px] text-stone-500"></div>
+          <div id="plot-actions" class="mb-1 flex gap-2"></div>
           <div id="admin-actions" class="mb-3 flex gap-2"></div>
 
           <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Grupo</div>

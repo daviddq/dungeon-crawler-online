@@ -24,8 +24,9 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 
 ## Phase 4: World map and camps
 
-- 2D world map by biome on top of `world_tiles`, with window queries (see [[database]]). The world needs seeding: the old 32×32 Supabase seed is in git history.
-- Placing published dungeons on plots (`dungeons.tile_x`/`tile_y`, nullable today).
+- [x] 2D world map by biome on top of `world_tiles`: a generated 128×128 world, seeded once, shown on the start screen (2026-12-15, [[0018-world-map-and-plots]], [[world-map]]).
+- [x] Placing published dungeons on plots: the author picks a free plot, can move or leave it (2026-12-15).
+- [ ] Not deployed yet: server and client must go together (new API routes; the first start seeds the world and places the dungeons already published).
 - Plot rent and upkeep (`expires_at`), with a timer in the server that releases expired plots.
 - Camp or pre-dungeon hub: recruiting lobby and `min_players` before the instance is created.
 - [x] One instance per party (2026-12-15, [[0017-dungeon-instances-and-party-codes]]): public instances that fill up to 4, private ones by invite code. The camp should later replace the code as the way to form a party.
@@ -49,3 +50,4 @@ Small tasks found along the way that belong to no phase:
 - [x] Reconnect automatically when the WebSocket drops (2026-12-12).
 - [x] Reconnection without losing your place (2026-12-15, [[0015-resume-after-a-drop]]): a resume token rather than the account, so guests get it too.
 - [ ] Add tests for rendering. The server has had tests since phase 3.
+- [ ] Larger dungeons. The rules accept up to 64×64 and the editor stops at 40×40. Beyond that the renderer needs the map split into chunks drawn only near the player: today each material is one merged mesh for the whole map, and at high quality a 64×64 dungeon already reaches millions of triangles. `MAX_OBJECTS_PER_KIND` (64) would also need raising.

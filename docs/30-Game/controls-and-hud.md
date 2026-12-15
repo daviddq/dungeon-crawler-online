@@ -36,7 +36,7 @@ On 2026-12-11 the user asked to swap the turn and strafe keys and to make it con
 
 ## Start screen
 
-It has name, class, mode (Offline or Online, with the server URL), controls and graphics (High or Low quality, see [[scene-rendering]]). Meanwhile the textures are generated and "Tallando la piedra… n/6" is shown.
+It has name, class, mode (Offline or Online, with the server URL), controls and graphics. Online, it also has the account, the [[world-map]] with the dungeon list under it, and the party picker (High or Low quality, see [[scene-rendering]]). Meanwhile the textures are generated and "Tallando la piedra… n/6" is shown.
 
 The name is the character's, not the account's: it can be changed while signed in. The menu remembers the last one used (`dungeon.playerName`); without one it picks a random name.
 

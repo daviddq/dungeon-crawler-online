@@ -65,7 +65,7 @@ The issues panel runs `lintDungeon` on every change (see [[map-format]]). **Erro
 1. **Probar offline:** the map is put in `localStorage` (`dungeon.editor.testMap`) and the game opens with `?mode=offline&testmap=1&autostart`. No account or server is needed.
 2. **Guardar:** requires an account, and stores the dungeon as a **draft** (`POST`/`PUT /api/dungeons`).
 3. **Validar online:** opens the game with `?mode=online&dungeon=<id>`. The server puts the author in a private one-player room. **Reaching the exit publishes the dungeon**, if the map has not changed since the room opened.
-4. Published dungeons appear in the start screen menu for everyone, guests included.
+4. Published dungeons appear in the start screen list for everyone, guests included. Their author then places them on a plot of the [[world-map]] from the start screen.
 5. **Saving a changed map unpublishes it.** The editor asks first if the dungeon was published.
 
 ## Local state

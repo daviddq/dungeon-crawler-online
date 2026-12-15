@@ -1,7 +1,20 @@
-import { CLASSES, hasErrors, lintDungeon, normalizePartyCode, validateDungeonData, type CharacterClass, type DungeonMapData } from '@dungeon/shared';
+import {
+  BIOME_LABELS,
+  BIOMES,
+  CLASSES,
+  decodeWorld,
+  hasErrors,
+  lintDungeon,
+  normalizePartyCode,
+  validateDungeonData,
+  type CharacterClass,
+  type DungeonMapData,
+  type World,
+} from '@dungeon/shared';
 import { ApiClient, ApiError, loadSession, type DungeonSummary } from './net/api';
 import { defaultServerUrl, EDITOR_TEST_MAP_KEY } from './net/config';
 import { mountAccountWidget } from './ui/account';
+import { BIOME_COLORS, WorldMap } from './ui/worldMap';
 import type { GameConnection, GameMode } from './net/connection';
 import { OfflineConnection } from './net/offline';
 import { OnlineConnection } from './net/online';
@@ -81,6 +94,96 @@ const api = () => new ApiClient(serverInput.value);
 let selectedDungeon = params.get('dungeon') ?? '';
 let dungeonList: DungeonSummary[] = [];
 let isAdmin = false;
+/** Mazmorras del jugador con sesión iniciada. */
+let myDungeons = new Set<string>();
+
+// --- Mapamundi ------------------------------------------------------------------
+let world: World | null = null;
+let takenPlots: { x: number; y: number }[] = [];
+/** Eligiendo parcela para la mazmorra seleccionada (propia y publicada). */
+let picking = false;
+const WORLD_HINT = 'Arrastra para moverte y usa la rueda para acercarte. Pulsa una mazmorra para elegirla.';
+const worldMap = new WorldMap($<HTMLCanvasElement>('world-map'), {
+  onSelect: (id) => {
+    selectedDungeon = id;
+    renderDungeonSelect();
+  },
+  onPick: (x, y) => void placeOnPlot(x, y),
+  onHover: (text) => {
+    $('world-hover').textContent = text || (picking ? 'Pulsa una parcela libre (verde) para llevar allí tu mazmorra.' : WORLD_HINT);
+  },
+});
+$('world-hover').textContent = WORLD_HINT;
+$('world-legend').innerHTML = BIOMES.map(
+  (b) => `<span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-[1px]" style="background:${BIOME_COLORS[b]}"></span>${BIOME_LABELS[b]}</span>`,
+).join('');
+
+function renderWorldMap(): void {
+  const dungeons = dungeonList
+    .filter((d) => d.isValidated && !d.moderatedAt && d.tileX !== null && d.tileY !== null)
+    .map((d) => ({ id: d.id, title: d.title, ownerName: d.ownerName, x: d.tileX as number, y: d.tileY as number }));
+  const onMap = selectedDungeon === '' || dungeons.some((d) => d.id === selectedDungeon);
+  worldMap.setState({ dungeons, taken: takenPlots, selected: onMap ? selectedDungeon : null, picking });
+  $('world-hover').textContent = picking ? 'Pulsa una parcela libre (verde) para llevar allí tu mazmorra.' : WORLD_HINT;
+}
+
+/** Elegir, cambiar o dejar la parcela de una mazmorra propia ya publicada. */
+function renderPlotActions(): void {
+  const box = $('plot-actions');
+  box.innerHTML = '';
+  const d = dungeonList.find((x) => x.id === selectedDungeon);
+  if (!world || !d || !myDungeons.has(d.id) || !d.isValidated || d.moderatedAt) {
+    picking = false;
+    return;
+  }
+  const button = (label: string, onClick: () => void) => {
+    const b = document.createElement('button');
+    b.className = 'rounded-sm border border-amber-800 bg-amber-950/60 px-2 py-1 text-[11px] font-bold text-amber-100 hover:bg-amber-900/60 disabled:opacity-50';
+    b.textContent = label;
+    b.addEventListener('click', onClick);
+    box.appendChild(b);
+    return b;
+  };
+  if (picking) {
+    button('Cancelar', () => {
+      picking = false;
+      renderDungeonSelect();
+    });
+    return;
+  }
+  button(d.tileX === null ? 'Elegir parcela en el mapa' : 'Cambiar de parcela', () => {
+    picking = true;
+    renderDungeonSelect();
+  });
+  if (d.tileX !== null) {
+    const leave = button('Dejar la parcela', () => {
+      if (!window.confirm(`¿Dejar la parcela de «${d.title}»? Desaparecerá del mapa hasta que elijas otra.`)) return;
+      leave.disabled = true;
+      api()
+        .clearPlot(d.id)
+        .then(() => refreshDungeons())
+        .catch((err: unknown) => {
+          leave.disabled = false;
+          $('dungeon-info').textContent = err instanceof ApiError ? err.message : String(err);
+        });
+    });
+  }
+}
+
+async function placeOnPlot(x: number, y: number): Promise<void> {
+  const d = dungeonList.find((x) => x.id === selectedDungeon);
+  if (!d) return;
+  if (!window.confirm(`¿Llevar «${d.title}» a la parcela (${x}, ${y})?`)) return;
+  try {
+    await api().setPlot(d.id, x, y);
+    picking = false;
+    await refreshDungeons();
+    worldMap.centerOn(x, y);
+  } catch (err) {
+    $('dungeon-info').textContent = err instanceof ApiError ? err.message : String(err);
+    await refreshDungeons();
+  }
+}
 
 // --- Grupo: público, privado nuevo o unirse con código (?party=CÓDIGO) --------
 type PartyChoice = 'public' | 'new' | 'join';
@@ -144,7 +247,10 @@ function renderDungeonInfo(): void {
   else if (!d) info.textContent = 'Mazmorra enlazada directamente.';
   else if (d.moderatedAt) info.textContent = `Retirada por moderación: ${d.moderationReason ?? 'sin motivo'}.`;
   else if (!d.isValidated) info.textContent = 'Borrador: entra tú solo y llega a la salida para publicarla.';
-  else info.textContent = `${d.width}×${d.height} · de ${d.ownerName ?? 'oficial'} · superada ${d.clearCount} ${d.clearCount === 1 ? 'vez' : 'veces'} · ${d.deathCount} muertes`;
+  else {
+    const where = d.tileX === null ? (myDungeons.has(d.id) ? ' · sin parcela: elige una para que aparezca en el mapa' : ' · sin parcela') : '';
+    info.textContent = `${d.width}×${d.height} · de ${d.ownerName ?? 'oficial'} · superada ${d.clearCount} ${d.clearCount === 1 ? 'vez' : 'veces'} · ${d.deathCount} muertes${where}`;
+  }
 }
 
 /** Botones de moderación para la mazmorra elegida (solo administradores). */
@@ -205,7 +311,9 @@ function renderDungeonSelect(): void {
   dungeonSelect.value = selectedDungeon;
   renderDungeonInfo();
   renderAdminActions();
+  renderPlotActions();
   renderPartyPicker();
+  renderWorldMap();
 }
 
 let refreshSeq = 0;
@@ -216,28 +324,40 @@ async function refreshDungeons(): Promise<void> {
   try {
     const session = await client.checkSession();
     const admin = session?.isAdmin === true;
-    const [published, mine, removed] = await Promise.all([
+    const [published, mine, removed, worldInfo] = await Promise.all([
       client.listPublished(),
       session ? client.listMine() : Promise.resolve([]),
       admin ? client.listModerated() : Promise.resolve([]),
+      client.getWorld().catch(() => null),
     ]);
     if (seq !== refreshSeq) return;
     isAdmin = admin;
+    myDungeons = new Set(mine.map((d) => d.id));
+    if (worldInfo) {
+      if (!world) {
+        world = decodeWorld(worldInfo.world);
+        worldMap.setWorld(world);
+      }
+      takenPlots = worldInfo.taken;
+    }
+    $('world-box').classList.toggle('hidden', !world);
     const byId = new Map<string, DungeonSummary>();
     for (const d of [...published, ...mine, ...removed]) byId.set(d.id, d);
     dungeonList = [...byId.values()];
   } catch {
     if (seq !== refreshSeq) return;
     dungeonList = [];
+    myDungeons = new Set();
   }
   renderDungeonSelect();
 }
 
 dungeonSelect.addEventListener('change', () => {
   selectedDungeon = dungeonSelect.value;
-  renderDungeonInfo();
-  renderAdminActions();
-  renderPartyPicker();
+  picking = false;
+  renderDungeonSelect();
+  const d = dungeonList.find((x) => x.id === selectedDungeon);
+  if (d?.tileX != null && d.tileY != null) worldMap.centerOn(d.tileX, d.tileY);
 });
 serverInput.addEventListener('change', () => void refreshDungeons());
 window.addEventListener('dungeon:session', () => void refreshDungeons());
