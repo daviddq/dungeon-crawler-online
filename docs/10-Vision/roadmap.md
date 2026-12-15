@@ -28,7 +28,7 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 - Placing published dungeons on plots (`dungeons.tile_x`/`tile_y`, nullable today).
 - Plot rent and upkeep (`expires_at`), with a timer in the server that releases expired plots.
 - Camp or pre-dungeon hub: recruiting lobby and `min_players` before the instance is created.
-- `RoomManager` today has one shared room per published dungeon. Phase 4 needs one instance per party.
+- [x] One instance per party (2026-12-15, [[0017-dungeon-instances-and-party-codes]]): public instances that fill up to 4, private ones by invite code. The camp should later replace the code as the way to form a party.
 
 ## Phase 5: Progression and content
 

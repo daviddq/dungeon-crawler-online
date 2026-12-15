@@ -24,21 +24,27 @@ Node 24 with `ws`, with no framework. A single process serves the game's **WebSo
 
 ## Rooms
 
+Each playable dungeon (the test crypt and every published dungeon) runs as **instances**, each with its own simulation. See [[0017-dungeon-instances-and-party-codes]].
+
 | Room | Key | Who | Players |
 |---|---|---|---|
-| Test crypt | `main` | Everyone | 4 |
-| Published dungeon | `d:<id>` | Everyone, guests included | 4 |
+| Public instance | `crypt#<n>` or `d:<id>#<n>` | Anyone who joins without a party, guests included | 4 |
+| Private instance | same keys, with an invite code in `RoomInfo.party` | Whoever has the code | 4 |
 | Validation run | `v:<id>:<account>` | Only the dungeon's author, signed in | 1 |
 
-- A room creates a **new simulation** when its first player joins, and stops its 20 Hz timer when the last one leaves. Dungeon rooms are deleted when they empty; `main` stays.
-- There are at most 50 rooms (`MAX_ROOMS`).
+- **Public matchmaking:** a `JOIN` without `party` goes to the public instance of that dungeon that has room and the most players, so players still meet. When all are full, a new instance opens.
+- **Private parties:** `party: "new"` opens a private instance with a 6-character invite code (alphabet without 0/O and 1/I, `PARTY_CODE_ALPHABET` in `shared`). `party: "<code>"` joins it. Errors: the code no longer exists, belongs to another dungeon, or the party is full. Drafts ignore `party`: validation runs are always alone.
+- `RoomManager.instancesOf(dungeonId)` lists a dungeon's instances (tests and moderation).
+
+- A room creates a **new simulation** when its first player joins, and stops its 20 Hz timer when the last one leaves. Every room is deleted when it empties, and a private one frees its code.
+- There are at most 50 rooms (`MAX_ROOMS`), instances and validation runs together.
 - **A dropped player is held** for `RECONNECT_GRACE_SECONDS` (60 by default) when the socket closes with any code other than 1000 or 1001. The entity stays in its tile and keeps its slot, marked `away`, and enemies ignore it. A `JOIN` with that player's `resume` token, and the same account, gets it back with `WELCOME.resumed = true`; if the old socket still looks open, it is closed with 4002. Players who do not come back in time leave the room. A clean close (1000 or 1001: leaving the page) frees the slot at once. See [[0015-resume-after-a-drop]].
 - **Idle players are kicked** after `IDLE_TIMEOUT_MINUTES` without sending any command (15 by default, in every room). The player gets a log line and an `ERROR`, so the client stops reconnecting and asks to reload. The others see "X se ha desconectado por inactividad." The heartbeat cannot catch this case: a forgotten tab still answers pings, and after a server restart it reconnects on its own. See [[0014-idle-kick]].
 - **Published rooms** record `clear` and `death` stats.
 - **Moderation:** an admin (a username in `ADMIN_ACCOUNTS`) can unpublish a dungeon with a reason. `RoomManager.closeDungeon` sends everyone in its rooms an `ERROR` and closes them with 4003, and `open` refuses it for everyone, its owner included, until an admin restores it. See [[0016-dungeon-moderation]].
 - **Validation rooms:** when the author reaches the exit, the server runs `markValidated(id, revision)` and announces the result in the log. It only succeeds if the map has not changed since the room was opened. Validation runs do not count stats.
 - `JOIN` uses the name the player typed as the character name, with or without a session. A valid token only identifies the account: validation runs, `RoomInfo.account`, stats and the ignored accounts of [[join-notifications]] depend on it, never on the character name.
-- Joining the test crypt or a published room can send the owner a Telegram notice; validation runs never do (see [[join-notifications]]).
+- Joining a **public** instance can send the owner a Telegram notice; private instances and validation runs never do (see [[join-notifications]]).
 
 ## HTTP API
 
@@ -95,7 +101,9 @@ Returns `{ ok, players, rooms, tickRate, database }`, where `database` is `postg
 
 ## Tests
 
-`packages/server/test/notify.test.ts` covers join notifications (see [[join-notifications]]). `packages/server/test/room.test.ts` covers the idle kick and holding and resuming dropped players (expiry, clean closes, account check, replacing a half-open socket), with an injected clock. The test script runs with `--test-force-exit`, so a failing room test cannot leave its 20 Hz timer hanging the run.
+`packages/server/test/notify.test.ts` covers join notifications (see [[join-notifications]]). `packages/server/test/rooms.test.ts` covers instances with a fake repository: public instances filling up to 4 before a new one opens, instances per dungeon, private parties (code, wrong dungeon, unknown code, full party, no notices), resuming inside a party, `closeDungeon` and `MAX_ROOMS`.
+
+`packages/server/test/room.test.ts` covers the idle kick and holding and resuming dropped players (expiry, clean closes, account check, replacing a half-open socket), with an injected clock. The test script runs with `--test-force-exit`, so a failing room test cannot leave its 20 Hz timer hanging the run.
 
 `packages/server/test/api.test.ts`, run with `npm test` against in-memory PGlite. It covers:
 

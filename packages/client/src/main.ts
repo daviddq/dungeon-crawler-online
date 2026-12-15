@@ -1,4 +1,4 @@
-import { CLASSES, hasErrors, lintDungeon, validateDungeonData, type CharacterClass, type DungeonMapData } from '@dungeon/shared';
+import { CLASSES, hasErrors, lintDungeon, normalizePartyCode, validateDungeonData, type CharacterClass, type DungeonMapData } from '@dungeon/shared';
 import { ApiClient, ApiError, loadSession, type DungeonSummary } from './net/api';
 import { defaultServerUrl, EDITOR_TEST_MAP_KEY } from './net/config';
 import { mountAccountWidget } from './ui/account';
@@ -81,6 +81,50 @@ const api = () => new ApiClient(serverInput.value);
 let selectedDungeon = params.get('dungeon') ?? '';
 let dungeonList: DungeonSummary[] = [];
 let isAdmin = false;
+
+// --- Grupo: público, privado nuevo o unirse con código (?party=CÓDIGO) --------
+type PartyChoice = 'public' | 'new' | 'join';
+const linkedParty = normalizePartyCode(params.get('party') ?? '');
+let partyChoice: PartyChoice = linkedParty ? 'join' : 'public';
+const partyCodeInput = $<HTMLInputElement>('party-code');
+if (linkedParty) partyCodeInput.value = linkedParty;
+
+function renderPartyPicker(): void {
+  const picker = $('party-picker');
+  picker.innerHTML = '';
+  const choices: [PartyChoice, string, string][] = [
+    ['public', 'Público', 'con quien esté jugando'],
+    ['new', 'Privado', 'grupo nuevo con código'],
+    ['join', 'Con código', 'unirte a un grupo'],
+  ];
+  for (const [c, label, sub] of choices) {
+    const b = document.createElement('button');
+    b.className = 'pick';
+    b.dataset.active = String(c === partyChoice);
+    b.innerHTML = `<span class="font-bold">${label}</span><span class="text-[10px] text-stone-500">${sub}</span>`;
+    b.addEventListener('click', () => {
+      partyChoice = c;
+      renderPartyPicker();
+      if (c === 'join') partyCodeInput.focus();
+    });
+    picker.appendChild(b);
+  }
+  partyCodeInput.classList.toggle('hidden', partyChoice !== 'join');
+  const info = $('party-info');
+  const draft = dungeonList.find((d) => d.id === selectedDungeon && !d.isValidated);
+  if (draft) info.textContent = 'Los borradores se validan a solas: el grupo no cuenta.';
+  else if (partyChoice === 'public') info.textContent = 'Entras con otros jugadores; si la instancia está llena (4), se abre otra.';
+  else if (partyChoice === 'new') info.textContent = 'Una instancia solo para tu grupo. Al entrar verás el código para invitar.';
+  else info.textContent = 'Escribe el código que te han pasado (6 letras y números).';
+}
+
+/** Lo que se envía en JOIN.party, o un error para mostrar. */
+function partyRequest(): { party?: string } | { error: string } {
+  if (partyChoice === 'public') return {};
+  if (partyChoice === 'new') return { party: 'new' };
+  const code = normalizePartyCode(partyCodeInput.value);
+  return code ? { party: code } : { error: 'Ese código de grupo no es válido: son 6 letras y números.' };
+}
 const dungeonSelect = $<HTMLSelectElement>('dungeon-select');
 
 function loadEditorTestMap(): DungeonMapData | null {
@@ -161,6 +205,7 @@ function renderDungeonSelect(): void {
   dungeonSelect.value = selectedDungeon;
   renderDungeonInfo();
   renderAdminActions();
+  renderPartyPicker();
 }
 
 let refreshSeq = 0;
@@ -192,6 +237,7 @@ dungeonSelect.addEventListener('change', () => {
   selectedDungeon = dungeonSelect.value;
   renderDungeonInfo();
   renderAdminActions();
+  renderPartyPicker();
 });
 serverInput.addEventListener('change', () => void refreshDungeons());
 window.addEventListener('dungeon:session', () => void refreshDungeons());
@@ -283,11 +329,18 @@ async function start(): Promise<void> {
   const join = { name: nameInput.value.trim() || 'Aventurero', characterClass: selectedClass };
   if (nameInput.value.trim()) savePlayerName(join.name);
   const session = loadSession();
+  const party = mode === 'online' ? partyRequest() : {};
+  if ('error' in party) {
+    status.className = 'mt-3 min-h-5 text-center text-sm text-red-300';
+    status.textContent = party.error;
+    return;
+  }
   const connection: GameConnection =
     mode === 'online'
       ? new OnlineConnection(serverInput.value.trim(), {
           ...(session ? { token: session.token } : {}),
           ...(selectedDungeon ? { dungeonId: selectedDungeon } : {}),
+          ...party,
         })
       : new OfflineConnection(editorTestMap ?? undefined);
   status.className = 'mt-3 min-h-5 text-center text-sm text-stone-400';
@@ -316,6 +369,7 @@ async function start(): Promise<void> {
 }
 
 renderPickers();
+renderPartyPicker();
 void refreshDungeons();
 if (params.has('testmap') && !editorTestMap) {
   status.textContent = 'El mapa de prueba del editor no es válido; se usará la cripta de pruebas.';

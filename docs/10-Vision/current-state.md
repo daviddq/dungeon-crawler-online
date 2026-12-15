@@ -14,12 +14,12 @@ Last deployed commit: `d88406e` (2026-12-14, client only: editor chest front fix
 | Area | What exists | Note |
 |---|---|---|
 | Rules | Grid movement, collision, combat with GCD and cooldowns, AI with telegraphed attacks (melee and ranged), levers and plates (with timers), doors (manual, linked with ALL/ANY logic and negated conditions, or key-locked), chests, loose items, shared party loot, spike trap, exit | [[simulation]], [[mechanisms]] |
-| Modes | Offline (simulation in the browser) and online (authoritative server, up to 4 players per room) | [[0002-shared-simulation]] |
+| Modes | Offline (simulation in the browser) and online (authoritative server, up to 4 players per instance) | [[0002-shared-simulation]] |
 | Maps | The "Cripta de Pruebas" test map (12×12), plus any published community dungeon | [[test-crypt]] |
 | Accounts | Username and password, session tokens. Optional for playing, required for creating dungeons. Password change and account deletion from the account widget | [[server]] |
 | Moderation | Admins (`ADMIN_ACCOUNTS`) unpublish a dungeon with a reason, which closes its rooms, and restore it, from the start screen | [[0016-dungeon-moderation]] |
 | Dungeon editor | Paint tiles, place objects (4 enemy types, chests, items), link triggers (active or inactive), inspector for door logic, keys, timers and chest contents, live lint, test offline, save drafts, publish by clearing the dungeon online | [[dungeon-editor]] |
-| Rooms | The test crypt, one room per published dungeon, and a private validation room per draft | [[server]] |
+| Rooms | Instances of the test crypt and of each published dungeon: public ones fill up to 4 and then another opens; private ones by invite code. A private validation room per draft | [[server]], [[0017-dungeon-instances-and-party-codes]] |
 | Persistence | PostgreSQL: `pg` in production, PGlite in development and tests | [[database]] |
 | Scene | Procedural stone with real displacement, shadow-casting torches, high or low quality | [[scene-rendering]] |
 | Characters | Painted sprite sheets for the 4 enemies (skeleton, giant rat, ogre, acolyte) and all 4 classes | [[sprites]] |
@@ -27,7 +27,7 @@ Last deployed commit: `d88406e` (2026-12-14, client only: editor chest front fix
 | Network | Protocol v3, automatic reconnection that gets the same player back after a drop of up to a minute | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
 | Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Live in production with `@the_dungeon_crawler_bot` | [[join-notifications]] |
-| Tests | 29 shared tests (simulation, mechanisms and lint) and 26 server tests (API, account management, moderation, permissions, validation, rooms, join notifications, idle kick, resuming after a drop) | [[local-development]] |
+| Tests | 30 shared tests (simulation, mechanisms and lint) and 32 server tests (API, account management, moderation, permissions, validation, instances and parties, join notifications, idle kick, resuming after a drop) | [[local-development]] |
 
 ## Not built yet
 

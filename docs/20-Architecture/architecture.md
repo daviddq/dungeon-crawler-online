@@ -49,7 +49,7 @@ dungeon-crawler-online/
 ```
 
 - In play, the client **only sends intents** (`MOVE`, `TURN`, `INTERACT`, `SKILL`, `CHAT`). The simulation decides what happens. See [[network-protocol]].
-- `JOIN` can carry a session token and a dungeon id. The `RoomManager` picks or creates the room.
+- `JOIN` can carry a session token, a dungeon id and a party. The `RoomManager` picks or creates the instance (see [[server]]).
 - Both connections implement the same `GameConnection` interface, so the rest of the client does not know which mode it is in. See [[0002-shared-simulation]].
 - **Accounts and dungeon editing go over HTTP** to the same server process. The client never talks to the database ([[0007-persistence-on-vm-core]]).
 

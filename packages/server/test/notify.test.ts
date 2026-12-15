@@ -142,8 +142,8 @@ test('RoomManager avisa al entrar en la cripta y nunca en validaciones', async (
   assert.ok(!('error' in main));
   // El personaje se llama distinto de la cuenta: el aviso lleva los dos y la presencia, la cuenta.
   main.join(ws, 'Grimbold', 'WARRIOR', { id: 'u2', username: 'Bram' });
-  assert.deepEqual(notices, [{ roomId: 'main', dungeonId: null, dungeonTitle: 'Cripta de Pruebas', playerName: 'Grimbold', accountName: 'Bram' }]);
-  assert.deepEqual(rooms.presence('main'), { players: 1, maxPlayers: 4, accounts: ['Bram'] });
+  assert.deepEqual(notices, [{ roomId: main.id, dungeonId: null, dungeonTitle: 'Cripta de Pruebas', playerName: 'Grimbold', accountName: 'Bram' }]);
+  assert.deepEqual(rooms.presence(main.id), { players: 1, maxPlayers: 4, accounts: ['Bram'] });
   const welcome = JSON.parse(sent[0] ?? '{}') as ServerMessage;
   assert.ok(welcome.type === 'WELCOME');
   assert.equal(welcome.room.account, 'Bram');

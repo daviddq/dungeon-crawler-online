@@ -49,6 +49,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0014-idle-kick]] | The server kicks players who send no commands for 15 minutes |
 | [[0015-resume-after-a-drop]] | Dropped players are held for a minute and resumed with a token |
 | [[0016-dungeon-moderation]] | Admins listed in `ADMIN_ACCOUNTS` unpublish and restore dungeons |
+| [[0017-dungeon-instances-and-party-codes]] | Each dungeon runs as instances: public matchmaking up to 4, private parties by invite code |
 
 ## Game
 
@@ -77,6 +78,6 @@ This vault and the code together are the **source of truth** for the project. Th
 | Production | https://dungeons.daviddiaz.es · `wss://dungeons-ws.daviddiaz.es` |
 | Stack | TypeScript · Three.js · Vite · Tailwind · Node 24 + `ws` · PostgreSQL |
 | Server tick | 20 Hz |
-| Players per room | 4 (1 in validation runs). Rooms: the test crypt plus one per published dungeon |
+| Players per instance | 4 (1 in validation runs). Every playable dungeon runs as public instances and private ones by invite code |
 | Persistence | PostgreSQL (PGlite in development). Production still runs phase 2, with no database |
 | In-game language | Spanish (UI texts and log messages) |

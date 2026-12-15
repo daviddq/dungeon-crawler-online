@@ -29,8 +29,11 @@ export class OnlineConnection implements GameConnection {
 
   constructor(
     private readonly url: string,
-    /** Token de sesión y mazmorra elegida (se reenvían al reconectar). */
-    private readonly target: { token?: string; dungeonId?: string } = {},
+    /**
+     * Token de sesión, mazmorra y grupo (`new` o un código) elegidos. Se
+     * reenvían al reconectar; tras entrar en un grupo privado, con su código.
+     */
+    private readonly target: { token?: string; dungeonId?: string; party?: string } = {},
   ) {}
 
   serverNow(): number {
@@ -73,6 +76,7 @@ export class OnlineConnection implements GameConnection {
         protocol: PROTOCOL_VERSION,
         ...(this.target.token ? { token: this.target.token } : {}),
         ...(this.target.dungeonId ? { dungeonId: this.target.dungeonId } : {}),
+        ...(this.target.party ? { party: this.target.party } : {}),
         ...(this.resumeToken ? { resume: this.resumeToken } : {}),
       };
       ws.send(JSON.stringify(msg));
@@ -89,6 +93,9 @@ export class OnlineConnection implements GameConnection {
           this.everWelcomed = true;
           this.attempts = 0;
           this.resumeToken = msg.resumeToken ?? null;
+          // Si no se puede reanudar, volver al mismo grupo (y no crear otro con `new`).
+          if (msg.room.party) this.target.party = msg.room.party;
+          else delete this.target.party;
           this.syncClock(msg.snapshot);
           handlers.onStatus('connected');
           handlers.onWelcome(msg.playerId, msg.map, msg.snapshot, msg.room, msg.resumed === true);

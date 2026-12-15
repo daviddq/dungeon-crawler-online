@@ -5,6 +5,7 @@ import {
   createRng,
   DungeonSimulation,
   lintDungeon,
+  normalizePartyCode,
   parseClientMessage,
   parseDungeon,
   TEST_DUNGEON,
@@ -135,6 +136,19 @@ test('parseClientMessage rechaza mensajes inválidos', () => {
   assert.equal(parseClientMessage('{"type":"MOVE","dir":"UP"}'), null);
   assert.equal(parseClientMessage('nope'), null);
   assert.deepEqual(parseClientMessage({ type: 'TURN', dir: 'LEFT' }), { type: 'TURN', dir: 'LEFT' });
+});
+
+test('parseClientMessage: JOIN con grupo nuevo, código normalizado o inválido', () => {
+  const join = (party: unknown) => {
+    const m = parseClientMessage({ type: 'JOIN', name: 'Ana', characterClass: 'MAGE', protocol: 3, party });
+    return m?.type === 'JOIN' ? m.party : 'no es JOIN';
+  };
+  assert.equal(join('new'), 'new');
+  assert.equal(join(' abc-234 '), 'ABC234');
+  assert.equal(join('ABC1O4'), undefined, 'sin 0/O ni 1/I');
+  assert.equal(join('ABCDEFG'), undefined);
+  assert.equal(join(42), undefined);
+  assert.equal(normalizePartyCode('k7m2qx'), 'K7M2QX');
 });
 
 test('parseClientMessage: JOIN con token de reanudación', () => {

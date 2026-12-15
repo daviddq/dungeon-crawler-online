@@ -110,10 +110,11 @@ async function main(): Promise<void> {
               return;
             }
           }
-          const target = await rooms.open(msg.dungeonId, account);
+          const target = await rooms.open(msg.dungeonId, account, msg.party);
           if (closed) return;
           if ('error' in target) return fail(target.error);
-          if (target.isFull()) return fail(target.info.validationRun ? 'Ya estás validando esta mazmorra en otra pestaña.' : 'La mazmorra está llena (máx. 4 jugadores).');
+          // Las públicas y los grupos ya vienen con sitio; queda la validación duplicada.
+          if (target.isFull()) return fail(target.info.validationRun ? 'Ya estás validando esta mazmorra en otra pestaña.' : 'La instancia está llena.');
           clearTimeout(joinTimer);
           room = target;
           // El nombre del personaje es el que elige el jugador; la cuenta solo lo identifica.

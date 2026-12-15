@@ -103,6 +103,24 @@ export class Hud {
     this.buildSkills(cls);
   }
 
+  /** Grupo privado: muestra el código; un clic copia el enlace de invitación. null lo oculta. */
+  setParty(code: string | null, inviteUrl: string): void {
+    const badge = $('party-badge') as HTMLButtonElement;
+    badge.classList.toggle('hidden', code === null);
+    if (code === null) return;
+    const label = `👥 Grupo ${code} · copiar enlace`;
+    badge.textContent = label;
+    badge.onclick = () => {
+      navigator.clipboard
+        .writeText(inviteUrl)
+        .then(() => {
+          badge.textContent = '✔ Enlace copiado';
+          setTimeout(() => (badge.textContent = label), 1500);
+        })
+        .catch(() => this.addLog(`Enlace de invitación: ${inviteUrl}`, 'system'));
+    };
+  }
+
   focusChat(): void {
     this.chatInput.focus();
   }

@@ -13,7 +13,7 @@ JSON over WebSocket. Defined in `shared`, so client and server share the types. 
 
 | Message | Fields |
 |---|---|
-| `JOIN` | `name` (≤ 20 characters), `characterClass`, `protocol`. Optional: `token` (session, see [[server]]), `dungeonId` (UUID; without it, the test crypt) and `resume` (the `resumeToken` of an earlier `WELCOME`, to get the same player back after a drop) |
+| `JOIN` | `name` (≤ 20 characters), `characterClass`, `protocol`. Optional: `token` (session, see [[server]]), `dungeonId` (UUID; without it, the test crypt), `party` (`new` for a new private instance, or an invite code; without it, a public instance; codes are normalised with `normalizePartyCode`, so case, spaces and dashes do not matter) and `resume` (the `resumeToken` of an earlier `WELCOME`, to get the same player back after a drop) |
 | `MOVE` | `dir`: `FORWARD`, `BACKWARD`, `STRAFE_LEFT` or `STRAFE_RIGHT` |
 | `TURN` | `dir`: `LEFT` or `RIGHT` |
 | `INTERACT` | none |
@@ -24,12 +24,12 @@ JSON over WebSocket. Defined in `shared`, so client and server share the types. 
 
 | Message | When |
 |---|---|
-| `WELCOME` | After `JOIN`: `playerId`, `roomId`, `room` (`RoomInfo`: `dungeonId`, `validationRun`, `account`), the full `map` (`DungeonMapData`), the first `snapshot`, `resumeToken` (secret; send it as `JOIN.resume` to reconnect) and `resumed` (true when it is the same player as before a drop) |
+| `WELCOME` | After `JOIN`: `playerId`, `roomId`, `room` (`RoomInfo`: `dungeonId`, `validationRun`, `account`, `party`: the invite code of a private instance, or `null`), the full `map` (`DungeonMapData`), the first `snapshot`, `resumeToken` (secret; send it as `JOIN.resume` to reconnect) and `resumed` (true when it is the same player as before a drop) |
 | `STATE` | `snapshot`, only when something changed |
 | `EVENTS` | List of `GameEvent` |
 | `ERROR` | `message`: incompatible protocol, room full, dungeon missing or not published, server full. The server then closes and the client does not retry |
 
-`resume`, `resumeToken` and `resumed` were added on 2026-12-15 without a version bump: they are optional, and old clients ignore them (see [[0015-resume-after-a-drop]]).
+`resume`, `resumeToken`, `resumed`, `JOIN.party` and `RoomInfo.party` were added on 2026-12-15 without a version bump: they are optional, and old clients ignore them (see [[0015-resume-after-a-drop]] and [[0017-dungeon-instances-and-party-codes]]).
 
 ## Close codes
 
@@ -62,4 +62,4 @@ They live in `packages/server/src/index.ts` (see [[server]]):
 - 30 messages per second per connection; the rest are dropped;
 - 10 s to send `JOIN`, or the server closes with code 4000;
 - a ping every 15 s, and connections that do not answer are closed;
-- 4 players per room.
+- 4 players per instance; a full public instance makes the next player open another one.

@@ -13,7 +13,7 @@ When someone enters a public room, the server sends the owner a Telegram message
 |---|---|
 | `notify.ts` | `JoinNotifier` (batching, cooldown, ignored accounts, message text), `createTelegramSender` (Bot API `sendMessage`), `buildJoinUrl` |
 | `Room.ts` | `onJoin` hook, called after `WELCOME`; `accountNames` lists the signed-in players inside |
-| `RoomManager.ts` | Wires `onJoin` on the test crypt and on published rooms (never on validation runs) and exposes `presence(roomId)` |
+| `RoomManager.ts` | Wires `onJoin` on public instances of the test crypt and published dungeons (never on private instances or validation runs) and exposes `presence(roomId)` |
 | `index.ts` | Builds the notifier from `config.notify` and disposes of it on shutdown |
 | `env.ts` | The variables below |
 

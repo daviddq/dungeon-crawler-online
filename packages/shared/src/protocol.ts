@@ -16,6 +16,16 @@ import type {
 export const PROTOCOL_VERSION = 3;
 export const MAX_CHAT_LENGTH = 140;
 export const MAX_NAME_LENGTH = 20;
+/** Códigos de invitación de grupo: sin 0/O ni 1/I, para dictarlos sin errores. */
+export const PARTY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const PARTY_CODE_LENGTH = 6;
+const PARTY_CODE_RE = new RegExp(`^[${PARTY_CODE_ALPHABET}]{${PARTY_CODE_LENGTH}}$`);
+
+/** Normaliza un código de grupo escrito a mano (mayúsculas, sin espacios); null si no es válido. */
+export function normalizePartyCode(raw: string): string | null {
+  const code = raw.replace(/[\s-]/g, '').toUpperCase();
+  return PARTY_CODE_RE.test(code) ? code : null;
+}
 
 export type PlayerCommand =
   | { type: 'MOVE'; dir: MoveDirection }
@@ -38,6 +48,11 @@ export interface JoinMessage {
    * devuelve el mismo jugador si aún lo guarda. Si no, se entra como nuevo.
    */
   resume?: string;
+  /**
+   * Grupo: sin él, una instancia pública (con quien esté jugando); `new`, una
+   * instancia privada nueva; un código, la instancia privada de ese grupo.
+   */
+  party?: string;
 }
 
 export type ClientMessage = JoinMessage | PlayerCommand;
@@ -50,6 +65,8 @@ export interface RoomInfo {
   validationRun: boolean;
   /** Nombre de la cuenta con la que se ha entrado, si hay sesión. */
   account: string | null;
+  /** Código de invitación si la instancia es privada; null si es pública. */
+  party: string | null;
 }
 
 export type ServerMessage =
@@ -104,6 +121,11 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       if (typeof m.token === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(m.token)) join.token = m.token;
       if (typeof m.dungeonId === 'string' && /^[0-9a-f-]{36}$/i.test(m.dungeonId)) join.dungeonId = m.dungeonId.toLowerCase();
       if (typeof m.resume === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(m.resume)) join.resume = m.resume;
+      if (m.party === 'new') join.party = 'new';
+      else if (typeof m.party === 'string') {
+        const code = normalizePartyCode(m.party);
+        if (code) join.party = code;
+      }
       return join;
     }
     case 'MOVE':

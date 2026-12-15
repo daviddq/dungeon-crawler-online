@@ -49,7 +49,7 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 
 ## Tests
 
-`packages/shared/test/simulation.test.ts`, run with `npm test` (which also runs the server tests, see [[server]]). 12 tests:
+`packages/shared/test/simulation.test.ts`, run with `npm test` (which also runs the server tests, see [[server]]). 13 tests:
 
 1. The test map is 12×12 and valid.
 2. `canMoveTo` blocks walls, pits, closed doors and occupied tiles.
@@ -61,7 +61,8 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 8. A player who drops during a wind-up stops being the target, and the blow is cancelled.
 9. GCD and per-skill cooldowns are respected.
 10. `parseClientMessage` rejects invalid messages.
-11. `parseClientMessage` keeps a valid `JOIN.resume` and drops a malformed one.
-12. `lintDungeon` accepts the test map and catches broken links, a misplaced exit and an unreachable exit.
+11. `parseClientMessage` accepts `JOIN.party` as `new` or a normalised invite code, and drops invalid codes.
+12. `parseClientMessage` keeps a valid `JOIN.resume` and drops a malformed one.
+13. `lintDungeon` accepts the test map and catches broken links, a misplaced exit and an unreachable exit.
 
 **Any rule change should come with a test here.** The simulation is the only part of the project that is easy to test in isolation.

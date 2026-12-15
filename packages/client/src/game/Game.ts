@@ -116,6 +116,7 @@ export class Game {
     this.sfx.setMap(this.map);
     this.lastCells.clear();
     this.hud.show(this.connection.mode, this.map.name, this.join.characterClass, this.keyScheme);
+    this.hud.setParty(room.party ?? null, room.party ? inviteUrl(room) : '');
     if (reconnecting) {
       this.hud.addLog(resumed ? 'Reconectado: sigues donde estabas.' : 'Reconectado al servidor como un personaje nuevo.', 'success');
     } else {
@@ -123,6 +124,9 @@ export class Game {
       this.hud.addLog(`Bienvenido a ${this.map.name}. ${isTestCrypt ? 'Busca la palanca para abrir la puerta.' : 'Encuentra la salida.'}`, 'system');
       if (room.validationRun) {
         this.hud.addLog('Modo validación: llega a la salida para publicar tu mazmorra.', 'warn');
+      }
+      if (room.party) {
+        this.hud.addLog(`Grupo privado ${room.party}: solo entra quien tenga el código. Pulsa el código (bajo el minimapa) para copiar el enlace de invitación.`, 'system');
       }
       this.hud.addLog(`${controlsSummary(this.keyScheme)} · F interactuar · 1-4 habilidades · M sonido.`, 'system');
     }
@@ -464,3 +468,13 @@ export class Game {
   }
 }
 
+/** Enlace para unirse al mismo grupo privado: la página actual con `party` y la mazmorra. */
+function inviteUrl(room: RoomInfo): string {
+  const url = new URL(window.location.href);
+  for (const key of ['name', 'class', 'autostart', 'testmap']) url.searchParams.delete(key);
+  url.searchParams.set('mode', 'online');
+  if (room.dungeonId) url.searchParams.set('dungeon', room.dungeonId);
+  else url.searchParams.delete('dungeon');
+  url.searchParams.set('party', room.party ?? '');
+  return url.toString();
+}

@@ -29,6 +29,11 @@
           <span id="coords">x 0 · y 0</span>
           <span id="mode-badge" class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase"></span>
         </div>
+        <button
+          id="party-badge"
+          title="Copiar el enlace de invitación"
+          class="pointer-events-auto mt-1 hidden w-full rounded-sm border border-amber-800/70 bg-black/50 px-1.5 py-0.5 text-left text-[11px] text-amber-200 hover:border-amber-500"
+        ></button>
       </div>
 
       <!-- Arriba centro: pista de interacción / objetivo -->
@@ -89,8 +94,9 @@
     </div>
 
     <!-- ===================== Pantalla inicial ===================== -->
-    <div id="start-screen" class="fixed inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#2a1a0e_0%,#000_70%)]">
-      <div class="panel w-[30rem] max-w-[92vw] p-6">
+    <!-- m-auto en lugar de items-center: centra si cabe y deja desplazarse si no. -->
+    <div id="start-screen" class="fixed inset-0 flex overflow-y-auto bg-[radial-gradient(ellipse_at_center,#2a1a0e_0%,#000_70%)] p-4">
+      <div class="panel m-auto w-[30rem] max-w-[92vw] p-6">
         <h1 class="text-center text-3xl font-bold tracking-[0.2em] text-amber-300">DUNGEON CRAWLER</h1>
         <p class="mb-5 mt-1 text-center text-xs uppercase tracking-[0.35em] text-stone-400">prototipo · fase 3</p>
 
@@ -114,7 +120,12 @@
           </div>
           <select id="dungeon-select" class="mb-1 w-full rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1.5 text-sm text-stone-100 outline-none focus:border-amber-500"></select>
           <div id="dungeon-info" class="mb-1 min-h-4 text-[11px] text-stone-500"></div>
-          <div id="admin-actions" class="mb-4 flex gap-2"></div>
+          <div id="admin-actions" class="mb-3 flex gap-2"></div>
+
+          <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Grupo</div>
+          <div id="party-picker" class="mb-2 grid grid-cols-3 gap-2"></div>
+          <input id="party-code" maxlength="9" placeholder="Código del grupo (p. ej. K7M2QX)" class="mb-1 hidden w-full rounded-sm border border-amber-900/60 bg-black/60 px-3 py-1.5 text-sm uppercase tracking-widest text-stone-100 outline-none focus:border-amber-500" />
+          <div id="party-info" class="mb-4 min-h-4 text-[11px] text-stone-500"></div>
         </div>
 
         <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Controles</div>
