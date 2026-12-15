@@ -5,6 +5,7 @@ import {
   defaultWallSlide,
   ENEMY_TYPES,
   KEY_COLORS,
+  MAX_MAP_SIZE,
   parseCondition,
   step,
   type Direction,
@@ -70,7 +71,8 @@ export const DEFAULT_BRUSHES: Brushes = { DOOR: 'DOOR', ENEMY: 'SKELETON', ITEM:
 export const ITEM_BRUSHES: readonly ItemBrush[] = ['GOLD', 'POTION', ...KEY_COLORS.map((c) => `KEY_${c}` as const)];
 
 export const MIN_SIZE = 5;
-export const MAX_SIZE = 40;
+/** El mismo máximo que las reglas: el juego dibuja los mapas grandes por trozos. */
+export const MAX_SIZE = MAX_MAP_SIZE;
 
 export type SelectionKind = 'door' | 'lever' | 'plate' | 'chest' | 'item' | 'enemy';
 export interface Selection {

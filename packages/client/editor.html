@@ -34,9 +34,9 @@
           <input id="title-input" maxlength="48" class="mb-2 w-full rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1.5 text-sm text-stone-100 outline-none focus:border-amber-500" />
           <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Tamaño</div>
           <div class="mb-2 flex items-center gap-2 text-sm">
-            <input id="width-input" type="number" min="5" max="40" class="w-16 rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1 text-stone-100" />
+            <input id="width-input" type="number" min="5" max="128" class="w-16 rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1 text-stone-100" />
             <span>×</span>
-            <input id="height-input" type="number" min="5" max="40" class="w-16 rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1 text-stone-100" />
+            <input id="height-input" type="number" min="5" max="128" class="w-16 rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1 text-stone-100" />
             <button id="resize-btn" class="ed-btn">Aplicar</button>
           </div>
           <div id="doc-status" class="text-xs text-stone-400"></div>
@@ -59,8 +59,8 @@
         <div id="tools" class="panel flex flex-wrap gap-1 p-2"></div>
         <div id="brushes" class="flex flex-wrap gap-1 px-1"></div>
         <div id="tool-hint" class="px-1 text-sm text-amber-100/80"></div>
-        <div id="canvas-wrap" class="panel flex min-h-0 flex-1 items-center justify-center overflow-auto p-3">
-          <canvas id="map-canvas" class="cursor-crosshair select-none"></canvas>
+        <div id="canvas-wrap" class="panel flex min-h-0 flex-1 overflow-auto p-3">
+          <canvas id="map-canvas" class="m-auto shrink-0 cursor-crosshair select-none"></canvas>
         </div>
         <div class="px-1 text-[11px] text-stone-500">Clic: usar herramienta · Arrastrar: pintar · Mayús + arrastrar: rectángulo · Clic derecho: borrar objeto · Ctrl+Z / Ctrl+Y: deshacer / rehacer · Teclas de las herramientas entre corchetes</div>
       </main>

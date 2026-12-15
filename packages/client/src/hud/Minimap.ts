@@ -3,6 +3,8 @@ import { blocksSight, DIR_VECTORS, getTile, KEY_COLOR_DEFS, type DungeonMap, typ
 
 const VIEW_RADIUS = 3;
 const FORWARD_RANGE = 7;
+/** Casillas por lado como máximo: en mapas mayores el minimapa sigue al jugador. */
+const MAX_SPAN = 24;
 
 export class Minimap {
   private readonly ctx: CanvasRenderingContext2D;
@@ -79,15 +81,22 @@ export class Minimap {
     if (!map) return;
     const g = this.ctx;
     const W = this.canvas.width;
-    const cell = Math.floor(W / Math.max(map.width, map.height));
-    const ox = Math.floor((W - cell * map.width) / 2);
-    const oy = Math.floor((this.canvas.height - cell * map.height) / 2);
+    const me = snapshot.entities.find((e) => e.id === myId);
+    // Ventana de como mucho MAX_SPAN casillas centrada en el jugador (sin salirse del mapa).
+    const spanW = Math.min(map.width, MAX_SPAN);
+    const spanH = Math.min(map.height, MAX_SPAN);
+    const cell = Math.floor(W / Math.max(spanW, spanH));
+    const window0 = (pos: number, size: number, span: number) => Math.max(0, Math.min(size - span, pos - Math.floor(span / 2)));
+    const x0 = window0(me?.x ?? 0, map.width, spanW);
+    const y0 = window0(me?.y ?? 0, map.height, spanH);
+    const ox = Math.floor((W - cell * spanW) / 2) - x0 * cell;
+    const oy = Math.floor((this.canvas.height - cell * spanH) / 2) - y0 * cell;
     g.fillStyle = '#070504';
     g.fillRect(0, 0, W, this.canvas.height);
     const used = new Set(snapshot.used);
 
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
+    for (let y = y0; y < y0 + spanH; y++) {
+      for (let x = x0; x < x0 + spanW; x++) {
         if (!this.isDiscovered(x, y)) continue;
         const t = getTile(map, x, y);
         if (!t) continue;
@@ -182,7 +191,6 @@ export class Minimap {
     }
 
     // Jugador: flecha
-    const me = snapshot.entities.find((e) => e.id === myId);
     if (me) {
       const cx = ox + me.x * cell + cell / 2;
       const cy = oy + me.y * cell + cell / 2;

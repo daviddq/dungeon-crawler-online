@@ -27,7 +27,7 @@ Keys in brackets.
 | Enlazar [N] | door, then triggers | Each click on a lever or plate cycles its link: **must be active** (yellow dashed line) → **must be inactive** (red line, "NO" badge, stored as `!id`) → removed. Doors with a key lock cannot be linked |
 | Borrar [B] or right-click | any tile | Removes the object, but never the spawn. Drag to erase several tiles, or use **Rectángulo** (or `Shift` + drag) to clear an area |
 
-There are also undo and redo (Ctrl+Z / Ctrl+Y, 100 steps), map size between 5 and 40 per side, a name, and JSON import and export.
+There are also undo and redo (Ctrl+Z / Ctrl+Y, 100 steps), map size between 5 and 128 per side (`MAX_SIZE` is the rules' `MAX_MAP_SIZE`; the canvas scrolls when the map does not fit, with cells of 14 to 44 px), a name, and JSON import and export.
 
 ## Brush bar and inspector
 

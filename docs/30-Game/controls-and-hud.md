@@ -55,7 +55,7 @@ The name is the character's, not the account's: it can be changed while signed i
 
 | Area | Contents |
 |---|---|
-| Top left | **Minimap** with fog: it reveals a radius of 3 tiles around you and up to 7 tiles in the facing direction. Shows compass, coordinates and the mode badge. Enemies winding up appear in orange. Chests (until opened), loose items and locked doors (in the key's colour) are marked too. A closed moving wall is drawn as a wall |
+| Top left | **Minimap** with fog. On maps larger than 24 tiles per side it shows a 24×24 window that follows the player, clamped to the map edges. It reveals a radius of 3 tiles around you and up to 7 tiles in the facing direction. Shows compass, coordinates and the mode badge. Enemies winding up appear in orange. Chests (until opened), loose items and locked doors (in the key's colour) are marked too. A closed moving wall is drawn as a wall |
 | Top centre | **Target:** the enemy in front of you, with its health and the "¡PREPARA UN GOLPE!" warning |
 | Top right | **Party:** portraits with health and class. In online mode these are the real teammates. In offline mode there are 3 simulated allies (`MockParty`) that do not exist in the simulation |
 | Bottom left | **Log and chat:** messages coloured by tone (`info`, `combat`, `warn`, `success`, `system`, `chat`) |
