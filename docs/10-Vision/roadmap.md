@@ -31,12 +31,15 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 - Plot rent and upkeep (`expires_at`), with a timer in the server that releases expired plots.
 - Camp or pre-dungeon hub: recruiting lobby and `min_players` before the instance is created.
 - [x] One instance per party (2026-12-15, [[0017-dungeon-instances-and-party-codes]]): public instances that fill up to 4, private ones by invite code. The camp should later replace the code as the way to form a party.
+- Simpler start screen: today one screen (`index.html` and `main.ts`, about 500 lines) holds the character, account, world map, dungeon choice, party, server and quality. Split it into separate concerns: who you play (name, class, look), where you go (map or dungeon list), with whom (party), and settings apart.
+- Deep links: a link to a dungeon that opens it ready to play, and a link to an instance already running that joins its party. `?dungeon`, `?party` and `?plot` already exist but only prefill the form: the link should skip the menu when the character is already set, and the game should offer a "copy link" button. An instance that has ended or is full needs a clear message.
 
 ## Phase 5: Progression and content
 
 - XP, levels and inventory, persisted by the server.
 - More classes, skills and enemies: bosses, more casters (the first ranged enemy, the acolyte, exists). Every new enemy needs its sprite sheet (see [[generating-sprites]]).
 - Female art for the player classes: a second sheet per class (`warrior_f`, `mage_f`, `ranger_f`, `cleric_f`) generated with the current one as the style reference. Needs a cosmetic body choice on the join screen, saved like the character name and sent in `JOIN`, carried in the player's snapshot, and a sheet lookup by class and body in `spriteSheets.ts`. Gameplay does not change.
+- More variety in dungeons, mostly automatic so the author does not have to place every detail: wall and floor sets per biome (today there is one stone with 3 wall and 2 floor variants, see [[scene-rendering]]), and decoration (rubble, bones, banners, pillars, moss, puddles) scattered by deterministic rules from the map's shape, such as corners, dead ends, room size and distance to torches. The author can override with a theme per dungeon or per area, and decoration stays visual only unless it blocks a tile, in which case it goes through the rules and the lint.
 - Client-side movement prediction with reconciliation.
 - Better positional audio: occlusion by walls and a volume slider (simple distance and stereo exist, see [[audio]]).
 - More mechanisms: darts, pits you can fall into, teleporters. Loot is per run today: spending gold needs progression.
