@@ -1,0 +1,31 @@
+---
+tags: [history, session]
+date: 2026-12-15
+commits: c85e4fd, 81177e9
+---
+
+# 2026-12-15 · Exit portal back to the plot
+
+## Request
+
+After the larger-dungeons work (and a question about portal culling), the user asked for dungeon exits to be portals to their biomes. Asked what crossing should do, they chose **back to the dungeon's plot on the map**.
+
+## What was done
+
+- **Protocol and server:** `RoomInfo.plot` (`{ x, y, biome }` or `null`) in `WELCOME`. `RoomManager.open` looks it up on every join through two new repository queries (`getDungeonPlot`, `getWorldBiome`), so a dungeon moved while an instance is open is reported correctly. The crypt is at `OFFICIAL_CRYPT_TILE`. Optional field, no version bump. New test in `rooms.test.ts`: crypt, dungeon with a plot, dungeon without one, and a plot moved while the instance stays open.
+- **Renderer:** `buildMap(map, biome)`. With a biome, `buildExit` adds a standing swirl sprite (`portalTexture`, not tone mapped) and 14 rising motes, and colours the ring, glow and light with `PORTAL_PALETTES`. Without one, the blue rune is unchanged.
+- **Crossing:** on the first clear, the victory panel names the biome and plot. 3.5 s later the screen fades to the biome colours, the connection closes (code 1000) and the start screen loads with `?plot=x,y`, the dungeon still selected. `WorldMap.focus` zooms to 4× the full view on the plot once the world has loaded.
+- **Offline:** the crypt's biome comes from `generateWorld()` (Bosque at 64,64, the same as the seeded server). Editor test maps have no plot.
+- [[0020-exit-portal-to-the-plot]] records the decision.
+
+## Checks
+
+- Browser, offline crypt: green forest portal; clearing fades and returns to the start screen.
+- Browser, in-memory server on another port: the online crypt reports `FOREST` at (64,64); a 5×3 test dungeon's validation run has `plot: null`, keeps the rune and stays; once placed on a volcano plot (93,77) it shows an orange portal with embers, and crossing opens the start screen zoomed onto that plot with the dungeon selected.
+- `npm run build` passes; `npm test`: 39 shared, 36 server.
+
+## Pending
+
+- Not deployed, like the world map: server and client must go together.
+- When the camp exists, the portal should lead there instead of the start screen.
+- Offline mode has no world map, so its portal only returns to the start screen.
