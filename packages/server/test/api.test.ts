@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { TEST_DUNGEON } from '@dungeon/shared';
+import { generateWorld, OFFICIAL_CRYPT_TILE, TEST_DUNGEON, WORLD_SIZE } from '@dungeon/shared';
 import { createApi } from '../src/api.ts';
 import { hashPassword, verifyPassword } from '../src/auth.ts';
 import { connectPglite, type Db } from '../src/db/db.ts';
@@ -21,6 +21,8 @@ before(async () => {
   assert.deepEqual(await migrate(db), [1, 2]);
   assert.deepEqual(await migrate(db), [], 'las migraciones son idempotentes');
   repo = new Repository(db);
+  assert.equal(await repo.seedWorld(generateWorld()), true);
+  assert.equal(await repo.seedWorld(generateWorld()), false, 'solo se siembra una vez');
   const api = createApi(repo, {
     corsOrigins: ['*'],
     authAttemptsPerMinute: 1000,
@@ -210,4 +212,81 @@ test('moderación: solo un administrador retira y restaura; una retirada no se l
   assert.equal(restored.body.dungeon.moderatedAt, null);
   assert.equal(await listed(), true, 'vuelve publicada: seguía validada');
   assert.ok(!('error' in (await rooms.open(d.id, null))));
+});
+
+/** Parcelas del mundo sembrado, de la API. */
+async function plots(): Promise<{ x: number; y: number }[]> {
+  const r = await call('GET', '/api/world');
+  assert.equal(r.status, 200);
+  const types = r.body.world.types as string;
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < types.length; i++) if (types[i] === 'P') out.push({ x: i % WORLD_SIZE, y: Math.floor(i / WORLD_SIZE) });
+  return out;
+}
+
+test('mundo: la API sirve el terreno sembrado y las parcelas ocupadas', async () => {
+  const r = await call('GET', '/api/world');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.world.width, WORLD_SIZE);
+  assert.equal(r.body.world.biomes.length, WORLD_SIZE * WORLD_SIZE);
+  assert.equal(r.body.world.types[OFFICIAL_CRYPT_TILE.y * WORLD_SIZE + OFFICIAL_CRYPT_TILE.x], 'O');
+  assert.ok(Array.isArray(r.body.taken));
+  assert.ok((await plots()).length > 200);
+});
+
+test('parcelas: solo el autor coloca su mazmorra publicada en una parcela libre', async () => {
+  const owner = await register('Parcelera');
+  const rival = await register('Rival');
+  const [p1, p2] = await plots();
+  assert.ok(p1 && p2);
+  const mk = async (token: string, name: string) => (await call('POST', '/api/dungeons', { map: { ...TEST_DUNGEON, name } }, token)).body.dungeon;
+  const d = await mk(owner, 'Mina de la parcela');
+
+  assert.equal((await call('PUT', `/api/dungeons/${d.id}/plot`, p1)).status, 401);
+  assert.equal((await call('PUT', `/api/dungeons/${d.id}/plot`, p1, owner)).status, 409, 'un borrador no ocupa parcela');
+  assert.equal(await repo.markValidated(d.id, d.revision), true);
+  assert.equal((await call('PUT', `/api/dungeons/${d.id}/plot`, { x: 0, y: 0 }, owner)).status, 400, 'ahí no hay parcela');
+  assert.equal((await call('PUT', `/api/dungeons/${d.id}/plot`, OFFICIAL_CRYPT_TILE, owner)).status, 400, 'la casilla oficial no es parcela');
+  assert.equal((await call('PUT', `/api/dungeons/${d.id}/plot`, { x: 'a', y: 1 }, owner)).status, 400);
+  assert.equal((await call('PUT', `/api/dungeons/${d.id}/plot`, p1, rival)).status, 404, 'no es suya');
+
+  const placed = await call('PUT', `/api/dungeons/${d.id}/plot`, p1, owner);
+  assert.equal(placed.status, 200);
+  assert.deepEqual([placed.body.dungeon.tileX, placed.body.dungeon.tileY], [p1.x, p1.y]);
+  const listed = (await call('GET', '/api/dungeons')).body.dungeons.find((x: { id: string }) => x.id === d.id);
+  assert.deepEqual([listed.tileX, listed.tileY], [p1.x, p1.y]);
+
+  const r = await mk(rival, 'Mina rival');
+  await repo.markValidated(r.id, r.revision);
+  assert.equal((await call('PUT', `/api/dungeons/${r.id}/plot`, p1, rival)).status, 409, 'ocupada');
+
+  // Mudarse deja libre la anterior.
+  assert.equal((await call('PUT', `/api/dungeons/${d.id}/plot`, p2, owner)).status, 200);
+  assert.equal((await call('PUT', `/api/dungeons/${r.id}/plot`, p1, rival)).status, 200);
+  const taken = (await call('GET', '/api/world')).body.taken as { x: number; y: number }[];
+  assert.ok(taken.some((t) => t.x === p2.x && t.y === p2.y));
+
+  assert.equal((await call('DELETE', `/api/dungeons/${d.id}/plot`, {}, rival)).status, 404);
+  const freed = await call('DELETE', `/api/dungeons/${d.id}/plot`, {}, owner);
+  assert.equal(freed.status, 200);
+  assert.equal(freed.body.dungeon.tileX, null);
+});
+
+test('sembrar el mundo reparte parcelas a las mazmorras ya publicadas', async () => {
+  const fresh = await connectPglite();
+  try {
+    await migrate(fresh);
+    const r = new Repository(fresh);
+    const account = await r.createAccount('Veterana', 'x');
+    assert.ok(account);
+    const d = await r.createDungeon(account.id, { ...TEST_DUNGEON, name: 'Anterior al mundo' });
+    const draft = await r.createDungeon(account.id, { ...TEST_DUNGEON, name: 'Borrador sin publicar' });
+    await r.markValidated(d.id, d.revision);
+    await r.seedWorld(generateWorld());
+    const placed = await r.getDungeon(d.id);
+    assert.ok(placed?.tileX !== null && placed?.tileY !== null, 'la publicada recibe parcela');
+    assert.equal((await r.getDungeon(draft.id))?.tileX, null, 'el borrador no');
+  } finally {
+    await fresh.close();
+  }
 });

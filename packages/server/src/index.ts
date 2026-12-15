@@ -1,7 +1,7 @@
 // Servidor autoritativo: HTTP (salud + API de cuentas y mazmorras) + WebSocket (salas).
 import { createServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { parseClientMessage, PROTOCOL_VERSION, TICK_RATE_HZ, type ServerMessage } from '@dungeon/shared';
+import { generateWorld, parseClientMessage, PROTOCOL_VERSION, TICK_RATE_HZ, type ServerMessage } from '@dungeon/shared';
 import { createApi } from './api.js';
 import { hashToken } from './auth.js';
 import { connectPglite, connectPostgres, type Db } from './db/db.js';
@@ -31,6 +31,7 @@ async function main(): Promise<void> {
   const applied = await migrate(db);
   if (applied.length > 0) console.log(`[db] Migraciones aplicadas: ${applied.join(', ')}`);
   const repo = new Repository(db);
+  if (await repo.seedWorld(generateWorld())) console.log('[db] Mundo sembrado');
   const notifier = createNotifier(() => rooms);
   const rooms = new RoomManager(repo, config.maxPlayersPerRoom, {
     onPlayerJoined: (n) => notifier?.playerJoined(n),

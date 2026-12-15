@@ -1,6 +1,6 @@
 // Acceso a datos. Todo el SQL del servidor vive aquí; el resto del código usa
 // esta interfaz y nunca toca la base de datos directamente.
-import type { DungeonMapData } from '@dungeon/shared';
+import { encodeWorld, type Biome, type DungeonMapData, type World, type WorldData, type WorldTileType } from '@dungeon/shared';
 import type { Db } from './db.js';
 
 export interface Account {
@@ -23,7 +23,12 @@ export interface DungeonSummary {
   /** Retirada por moderación (null = no). */
   moderatedAt: string | null;
   moderationReason: string | null;
+  /** Parcela del mundo que ocupa (null = sin parcela). */
+  tileX: number | null;
+  tileY: number | null;
 }
+
+export type PlotResult = 'ok' | 'not-found' | 'not-published' | 'not-plot' | 'taken';
 
 export interface DungeonRecord extends DungeonSummary {
   map: DungeonMapData;
@@ -43,12 +48,14 @@ interface DungeonRow {
   updated_at: Date | string;
   moderated_at: Date | string | null;
   moderation_reason: string | null;
+  tile_x: number | null;
+  tile_y: number | null;
   map_data?: DungeonMapData;
 }
 
 const SUMMARY_COLUMNS = `d.id, d.title, d.owner_id, a.username as owner_name, d.revision, d.is_validated,
   (d.map_data->>'width')::int as width, (d.map_data->>'height')::int as height,
-  d.clear_count, d.death_count, d.updated_at, d.moderated_at, d.moderation_reason`;
+  d.clear_count, d.death_count, d.updated_at, d.moderated_at, d.moderation_reason, d.tile_x, d.tile_y`;
 
 function toSummary(r: DungeonRow): DungeonSummary {
   return {
@@ -65,6 +72,8 @@ function toSummary(r: DungeonRow): DungeonSummary {
     updatedAt: new Date(r.updated_at).toISOString(),
     moderatedAt: r.moderated_at ? new Date(r.moderated_at).toISOString() : null,
     moderationReason: r.moderation_reason,
+    tileX: r.tile_x,
+    tileY: r.tile_y,
   };
 }
 
@@ -139,7 +148,7 @@ export class Repository {
   }
 
   // ------------------------------------------------------------- mazmorras
-  async listPublishedDungeons(limit = 100): Promise<DungeonSummary[]> {
+  async listPublishedDungeons(limit = 500): Promise<DungeonSummary[]> {
     const rows = await this.db.query<DungeonRow>(
       `select ${SUMMARY_COLUMNS} from dungeons d left join accounts a on a.id = d.owner_id
        where d.is_validated and d.moderated_at is null and (d.expires_at is null or d.expires_at > now())
@@ -227,6 +236,95 @@ export class Repository {
         ? 'update dungeons set moderated_at = null, moderation_reason = null where id = $1 returning id'
         : 'update dungeons set moderated_at = now(), moderation_reason = $2 where id = $1 returning id',
       reason === null ? [id] : [id, reason],
+    );
+    return rows.length > 0;
+  }
+
+  // ---------------------------------------------------------------- mundo
+  /**
+   * Siembra `world_tiles` si está vacía y reparte parcelas a las mazmorras ya
+   * publicadas que no tienen (las más cercanas al centro primero). Devuelve si
+   * sembró. Desde entonces la base de datos manda sobre el mundo.
+   */
+  async seedWorld(world: World): Promise<boolean> {
+    const n = (await this.db.query<{ n: number }>('select count(*)::int as n from world_tiles'))[0]?.n ?? 0;
+    if (n > 0) return false;
+    const xs: number[] = [];
+    const ys: number[] = [];
+    world.biomes.forEach((_, i) => {
+      xs.push(i % world.width);
+      ys.push(Math.floor(i / world.width));
+    });
+    await this.db.query(
+      `insert into world_tiles (x, y, biome, tile_type)
+       select * from unnest($1::int[], $2::int[], $3::biome[], $4::world_tile_type[])
+       on conflict do nothing`,
+      // Literales de array: PGlite no serializa arrays JS de tipos enumerados.
+      [xs, ys, world.biomes, world.types].map((v) => `{${v.join(',')}}`),
+    );
+    const cx = world.width / 2;
+    const cy = world.height / 2;
+    const plots = xs
+      .map((x, i) => ({ x, y: ys[i] as number, type: world.types[i] }))
+      .filter((t) => t.type === 'PLAYER_PLOT')
+      .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+    const homeless = await this.db.query<{ id: string }>(
+      `select id from dungeons where is_validated and moderated_at is null and tile_x is null order by clear_count desc, created_at`,
+    );
+    for (const [i, d] of homeless.entries()) {
+      const plot = plots[i];
+      if (!plot) break;
+      await this.db.query('update dungeons set tile_x = $2, tile_y = $3 where id = $1', [d.id, plot.x, plot.y]);
+    }
+    return true;
+  }
+
+  /** El mundo en forma compacta, o null si aún no se ha sembrado. */
+  async getWorldData(): Promise<WorldData | null> {
+    const rows = await this.db.query<{ x: number; y: number; biome: Biome; tile_type: WorldTileType }>(
+      'select x, y, biome, tile_type from world_tiles order by y, x',
+    );
+    if (rows.length === 0) return null;
+    const width = Math.max(...rows.map((r) => r.x)) + 1;
+    const height = Math.max(...rows.map((r) => r.y)) + 1;
+    if (rows.length !== width * height) throw new Error('world_tiles incompleta');
+    return encodeWorld({ width, height, biomes: rows.map((r) => r.biome), types: rows.map((r) => r.tile_type) });
+  }
+
+  /** Parcelas ocupadas por cualquier mazmorra, publicada o no. */
+  async listTakenPlots(): Promise<{ x: number; y: number }[]> {
+    return this.db.query<{ x: number; y: number }>('select tile_x as x, tile_y as y from dungeons where tile_x is not null');
+  }
+
+  /**
+   * Lleva la mazmorra publicada de `ownerId` a la parcela libre (x, y); si ya
+   * tenía otra, la deja libre.
+   */
+  async setDungeonPlot(id: string, ownerId: string, x: number, y: number): Promise<PlotResult> {
+    const d = await this.getDungeon(id);
+    if (!d || d.ownerId !== ownerId) return 'not-found';
+    if (!d.isValidated || d.moderatedAt) return 'not-published';
+    const tile = await this.db.query<{ tile_type: WorldTileType }>('select tile_type from world_tiles where x = $1 and y = $2', [x, y]);
+    if (tile[0]?.tile_type !== 'PLAYER_PLOT') return 'not-plot';
+    try {
+      const rows = await this.db.query<{ id: string }>(
+        `update dungeons set tile_x = $3, tile_y = $4
+         where id = $1 and owner_id = $2 and is_validated and moderated_at is null returning id`,
+        [id, ownerId, x, y],
+      );
+      return rows.length > 0 ? 'ok' : 'not-published';
+    } catch (err) {
+      if ((err as { code?: string }).code === '23505') return 'taken';
+      throw err;
+    }
+  }
+
+  /** Deja libre la parcela de la mazmorra de `ownerId`. Devuelve si es suya. */
+  async clearDungeonPlot(id: string, ownerId: string): Promise<boolean> {
+    if (!isUuid(id)) return false;
+    const rows = await this.db.query<{ id: string }>(
+      'update dungeons set tile_x = null, tile_y = null where id = $1 and owner_id = $2 returning id',
+      [id, ownerId],
     );
     return rows.length > 0;
   }

@@ -1,7 +1,7 @@
 // API HTTP (mismo proceso que el WebSocket): cuentas y mazmorras del editor.
 // El cliente nunca toca la base de datos; toda la autorización vive aquí.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { hasErrors, lintDungeon, MapValidationError, normalizeDungeonData, validateDungeonData, type DungeonMapData } from '@dungeon/shared';
+import { hasErrors, lintDungeon, MapValidationError, normalizeDungeonData, validateDungeonData, type DungeonMapData, type WorldData } from '@dungeon/shared';
 import {
   hashPassword,
   hashToken,
@@ -168,6 +168,7 @@ export function createApi(repo: Repository, opts: ApiOptions) {
   };
 
   type Handler = (req: IncomingMessage, params: string[]) => Promise<[number, unknown]>;
+  let world: WorldData | null = null;
   const routes: [string, RegExp, Handler][] = [
     [
       'POST',
@@ -238,6 +239,42 @@ export function createApi(repo: Repository, opts: ApiOptions) {
       },
     ],
     ['GET', /^\/api\/dungeons$/, async () => [200, { dungeons: await repo.listPublishedDungeons() }]],
+    [
+      'GET',
+      /^\/api\/world$/,
+      async () => {
+        // El terreno no cambia tras sembrarlo: se lee una vez y se guarda.
+        world ??= await repo.getWorldData();
+        if (!world) throw new HttpError(503, 'El mundo aún no está sembrado.');
+        return [200, { world, taken: await repo.listTakenPlots() }];
+      },
+    ],
+    [
+      'PUT',
+      /^\/api\/dungeons\/([^/]+)\/plot$/,
+      async (req, [id]) => {
+        const account = await requireAccount(req);
+        if (!writeLimiter.allow(`w:${account.id}`)) throw new HttpError(429, 'Demasiadas peticiones.');
+        const body = await readJson(req);
+        const { x, y } = body;
+        if (!Number.isInteger(x) || !Number.isInteger(y)) throw new HttpError(400, 'Indica la parcela (x, y).');
+        const result = await repo.setDungeonPlot(id as string, account.id, x as number, y as number);
+        if (result === 'not-found') throw new HttpError(404, 'Esa mazmorra no existe o no es tuya.');
+        if (result === 'not-published') throw new HttpError(409, 'Solo una mazmorra publicada puede ocupar una parcela.');
+        if (result === 'not-plot') throw new HttpError(400, 'Ahí no hay una parcela.');
+        if (result === 'taken') throw new HttpError(409, 'Esa parcela ya está ocupada.');
+        return [200, { dungeon: await repo.getDungeon(id as string) }];
+      },
+    ],
+    [
+      'DELETE',
+      /^\/api\/dungeons\/([^/]+)\/plot$/,
+      async (req, [id]) => {
+        const account = await requireAccount(req);
+        if (!(await repo.clearDungeonPlot(id as string, account.id))) throw new HttpError(404, 'Esa mazmorra no existe o no es tuya.');
+        return [200, { dungeon: await repo.getDungeon(id as string) }];
+      },
+    ],
     [
       'GET',
       /^\/api\/dungeons\/mine$/,

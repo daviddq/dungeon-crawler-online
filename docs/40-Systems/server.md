@@ -61,7 +61,10 @@ All routes are under `/api/`. JSON in and out, with errors as `{ error, issues? 
 | `POST /api/admin/dungeons/:id/unpublish` | admin | `{reason}` (1–200 characters) → unpublishes it, closes its rooms, returns `{dungeon}` |
 | `POST /api/admin/dungeons/:id/restore` | admin | Lifts the moderation, returns `{dungeon}`. It is listed again if it was still validated |
 | `DELETE /api/me` | token | `{password}` → deletes the account with its sessions, characters and dungeons (cascade). Wrong password: 403 |
-| `GET /api/dungeons` | — | Published dungeons (summaries) |
+| `GET /api/dungeons` | — | Published dungeons (summaries, up to 500). Summaries carry `tileX`/`tileY`, the plot or null |
+| `GET /api/world` | — | `{world: {width, height, biomes, types}, taken: [{x, y}]}`: one character per tile, row by row (`encodeWorld`), and the plots held by any dungeon. 503 if the world is not seeded |
+| `PUT /api/dungeons/:id/plot` | owner | `{x, y}` → places the published dungeon on that free plot, leaving its previous one. 409 if it is not published or the plot is taken, 400 if the tile is not a plot |
+| `DELETE /api/dungeons/:id/plot` | owner | Takes the dungeon off its plot |
 | `GET /api/dungeons/mine` | token | The caller's dungeons, drafts included |
 | `GET /api/dungeons/:id` | — / owner | Full dungeon with `map`. Drafts and unpublished dungeons are visible only to their owner and to admins (404 for anyone else) |
 | `POST /api/dungeons` | token | `{map}` → creates a draft. Maximum 20 per account |

@@ -15,9 +15,9 @@ Defined in `db/migrations.ts`: migration 1 `initial_schema`, and migration 2 `du
 |---|---|---|
 | `accounts` | `username` (3–20 characters, unique ignoring case), `password_hash` (`scrypt$N$r$p$salt$hash`) | Yes |
 | `sessions` | `token_hash` (SHA-256 of the token), `account_id`, `expires_at` | Yes |
-| `dungeons` | `owner_id`, `title`, `map_data` (JSONB, see [[map-format]]), `revision`, `is_validated`, `clear_count`, `death_count`, `recommended_level`, `min_players`, `tile_x`/`tile_y` (nullable), `expires_at`, `moderated_at`/`moderation_reason` (null unless unpublished by an admin) | Yes |
+| `dungeons` | `owner_id`, `title`, `map_data` (JSONB, see [[map-format]]), `revision`, `is_validated`, `clear_count`, `death_count`, `recommended_level`, `min_players`, `tile_x`/`tile_y` (nullable), `expires_at`, `moderated_at`/`moderation_reason` (null unless unpublished by an admin). `tile_x`/`tile_y` is the plot, unique | Yes |
 | `characters` | `account_id`, `name`, `class`, `level`, `xp`, `stats`/`inventory` (JSONB), world position | No (phase 5) |
-| `world_tiles` | PK `(x, y)`, `biome`, `tile_type`. GiST index on `point(x, y)` | No (phase 4) |
+| `world_tiles` | PK `(x, y)`, `biome`, `tile_type`. GiST index on `point(x, y)`. Seeded once at startup from `generateWorld` (see [[world-map]]) | Yes |
 | `schema_migrations` | Applied migrations | Yes |
 
 ## Invariants kept by the database
@@ -27,6 +27,8 @@ Defined in `db/migrations.ts`: migration 1 `initial_schema`, and migration 2 `du
 - **Validation tied to a revision:** `markValidated(id, revision)` only publishes the dungeon if `revision` still matches, so an edit made during a validation run voids that run.
 - `updated_at` is maintained by a trigger on the tables that have it.
 - Deleting an account deletes its sessions, characters and dungeons (`on delete cascade`).
+- **One dungeon per plot** (`unique (tile_x, tile_y)`), and a plot must exist in `world_tiles` (foreign key). The API only places published dungeons, and only on `PLAYER_PLOT` tiles.
+- **The world is seeded once:** `Repository.seedWorld` fills `world_tiles` when it is empty and gives the dungeons already published the free plots nearest the centre. It never regenerates a seeded world (see [[0018-world-map-and-plots]]).
 
 There is no RLS: the database never sees a client. Authorization lives in `api.ts` and `RoomManager.ts`.
 
@@ -35,4 +37,4 @@ There is no RLS: the database never sees a client. Authorization lives in `api.t
 - **Reset the local database:** stop the server and delete `.data/pglite`.
 - **Schema change:** append a new entry to `MIGRATIONS` with the next `id`. **Never edit a published migration.** Add a server test when the change carries a rule.
 - **Inspect the local database:** PGlite has no network port. Either write a quick script with `connectPglite('.data/pglite')`, or point the server at a real Postgres with `DATABASE_URL`.
-- **History:** the original Supabase schema (RLS, `auth.users`, a 32×32 world seed) was deleted on 2026-12-12 and is in git history, in commits before `3ee966f`.
+- **History:** the original Supabase schema (RLS, `auth.users`, a 32×32 world seed, replaced by the generated 128×128 world) was deleted on 2026-12-12 and is in git history, in commits before `3ee966f`.
