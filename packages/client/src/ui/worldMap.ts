@@ -1,7 +1,8 @@
-// Mapamundi de la pantalla de inicio: terreno por biomas, la mazmorra oficial,
-// las mazmorras publicadas en sus parcelas y las parcelas libres. Se desplaza
-// arrastrando y se acerca con la rueda. En modo «elegir parcela» un clic en una
-// parcela libre la propone para la mazmorra del jugador.
+// Mapamundi de la pantalla de inicio: terreno por biomas, la mazmorra oficial y
+// las mazmorras publicadas en sus parcelas. Se desplaza arrastrando y se acerca
+// con la rueda o con `zoomBy`. Las parcelas libres y reservadas solo se ven en
+// modo «elegir parcela», donde un clic en una libre la propone para la mazmorra
+// del jugador: a quien viene a jugar no le dicen nada.
 import { BIOME_LABELS, worldTile, type Biome, type World } from '@dungeon/shared';
 
 export const BIOME_COLORS: Record<Biome, string> = {
@@ -62,7 +63,7 @@ export class WorldMap {
   private drag: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
   private frame = 0;
   /** Casilla a enfocar en cuanto haya mundo y tamaño (p. ej., al volver por un portal). */
-  private pendingFocus: { x: number; y: number } | null = null;
+  private pendingFocus: { x: number; y: number; zoom: number | null } | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -107,14 +108,15 @@ export class WorldMap {
   setState(s: WorldMapState): void {
     this.state = s;
     this.takenSet = new Set(s.taken.map((t) => `${t.x},${t.y}`));
-    this.canvas.style.cursor = s.picking ? 'crosshair' : 'grab';
+    this.hover = null;
+    this.updateCursor();
     this.redraw();
   }
 
   /** Acerca la vista (`zoom` veces el encuadre completo) y la centra en una casilla. */
   focus(x: number, y: number, zoom = 4): void {
     if (!this.world || this.canvas.clientWidth === 0 || this.scale === 0) {
-      this.pendingFocus = { x, y };
+      this.pendingFocus = { x, y, zoom };
       return;
     }
     this.pendingFocus = null;
@@ -124,6 +126,10 @@ export class WorldMap {
 
   /** Centra la vista en una casilla sin cambiar el zoom. */
   centerOn(x: number, y: number): void {
+    if (!this.world || this.scale === 0) {
+      this.pendingFocus = { x, y, zoom: null };
+      return;
+    }
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     this.ox = w / 2 - (x + 0.5) * this.scale;
@@ -132,10 +138,21 @@ export class WorldMap {
     this.redraw();
   }
 
+  /** Acerca (>1) o aleja (<1) la vista desde el centro. */
+  zoomBy(factor: number): void {
+    this.zoomAt(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2, factor);
+  }
+
   // ------------------------------------------------------------ vista
   private fitScale(): number {
     if (!this.world) return 1;
     return Math.min(this.canvas.clientWidth / this.world.width, this.canvas.clientHeight / this.world.height);
+  }
+
+  /** Escala a la que el mundo llena la pantalla sin dejar mar alrededor. */
+  private coverScale(): number {
+    if (!this.world) return 1;
+    return Math.max(this.canvas.clientWidth / this.world.width, this.canvas.clientHeight / this.world.height);
   }
 
   private resize(): void {
@@ -146,13 +163,17 @@ export class WorldMap {
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
     if (this.world && this.scale === 0) {
-      this.scale = this.fitScale();
-      this.ox = (w - this.world.width * this.scale) / 2;
-      this.oy = (h - this.world.height * this.scale) / 2;
+      this.scale = Math.min(MAX_SCALE, this.coverScale());
+      const at = this.official ?? { x: this.world.width / 2, y: this.world.height / 2 };
+      this.centerOn(at.x, at.y);
     }
     this.clamp();
     this.redraw();
-    if (this.pendingFocus && this.world && w > 0) this.focus(this.pendingFocus.x, this.pendingFocus.y);
+    const f = this.pendingFocus;
+    if (!f || !this.world) return;
+    this.pendingFocus = null;
+    if (f.zoom === null) this.centerOn(f.x, f.y);
+    else this.focus(f.x, f.y, f.zoom);
   }
 
   /** Mantiene el mundo a la vista: sin zoom de más ni desplazarlo fuera. */
@@ -178,11 +199,16 @@ export class WorldMap {
     if (!this.world) return;
     e.preventDefault();
     const p = this.local(e);
+    this.zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
+  }
+
+  /** Cambia el zoom dejando quieto el punto (px, py) de la pantalla. */
+  private zoomAt(px: number, py: number, factor: number): void {
+    if (!this.world || this.scale === 0) return;
     const before = this.scale;
-    this.scale = Math.max(this.fitScale(), Math.min(MAX_SCALE, this.scale * Math.exp(-e.deltaY * 0.0015)));
-    // Acerca hacia el puntero.
-    this.ox = p.x - ((p.x - this.ox) * this.scale) / before;
-    this.oy = p.y - ((p.y - this.oy) * this.scale) / before;
+    this.scale = Math.max(this.fitScale(), Math.min(MAX_SCALE, before * factor));
+    this.ox = px - ((px - this.ox) * this.scale) / before;
+    this.oy = py - ((py - this.oy) * this.scale) / before;
     this.clamp();
     this.redraw();
   }
@@ -215,20 +241,25 @@ export class WorldMap {
   private onUp(e: PointerEvent): void {
     const d = this.drag;
     this.drag = null;
-    this.canvas.style.cursor = this.state.picking ? 'crosshair' : 'grab';
+    this.updateCursor();
     if (!d || d.moved) return;
     const p = this.local(e);
     const hit = this.hitTest(p.x, p.y);
     if (!hit) return;
-    if (hit.kind === 'official') this.cb.onSelect('');
+    if (hit.kind === 'official' && !this.state.picking) this.cb.onSelect('');
     else if (hit.kind === 'dungeon' && !this.state.picking) this.cb.onSelect(hit.d.id);
     else if (hit.kind === 'plot' && this.state.picking && !hit.taken) this.cb.onPick(hit.x, hit.y);
+  }
+
+  private updateCursor(): void {
+    const clickable = this.hover !== null && !this.state.picking;
+    this.canvas.style.cursor = this.state.picking ? 'crosshair' : clickable ? 'pointer' : 'grab';
   }
 
   /** Lo más cercano bajo el puntero, con un margen mínimo para tocar con el dedo. */
   private hitTest(px: number, py: number): Hit | null {
     if (!this.world) return null;
-    const reach = Math.max(7, this.scale * 0.9);
+    const reach = Math.max(14, this.scale * 0.9);
     const dist = (x: number, y: number) => Math.hypot(this.ox + (x + 0.5) * this.scale - px, this.oy + (y + 0.5) * this.scale - py);
     let best: Hit | null = null;
     let bestD = reach;
@@ -245,7 +276,7 @@ export class WorldMap {
       placed.add(`${d.x},${d.y}`);
       consider({ kind: 'dungeon', d }, d.x, d.y);
     }
-    for (const p of this.plots) {
+    for (const p of this.state.picking ? this.plots : []) {
       if (placed.has(`${p.x},${p.y}`)) continue;
       consider({ kind: 'plot', x: p.x, y: p.y, taken: this.takenSet.has(`${p.x},${p.y}`) }, p.x, p.y);
     }
@@ -255,6 +286,7 @@ export class WorldMap {
   private setHover(h: Hit | null): void {
     const same = JSON.stringify(h) === JSON.stringify(this.hover);
     this.hover = h;
+    this.updateCursor();
     if (!same) this.redraw();
     if (!this.world) return;
     if (!h) {
@@ -297,10 +329,10 @@ export class WorldMap {
       return at.x === x && at.y === y;
     };
 
-    // Parcelas libres y reservadas
+    // Parcelas libres y reservadas: solo al elegir una
     const placed = new Set(this.state.dungeons.map((d) => `${d.x},${d.y}`));
     const r = Math.max(1.5, s * 0.32);
-    for (const p of this.plots) {
+    for (const p of this.state.picking ? this.plots : []) {
       if (placed.has(`${p.x},${p.y}`)) continue;
       const taken = this.takenSet.has(`${p.x},${p.y}`);
       const hot = isHover(p.x, p.y);
@@ -309,7 +341,7 @@ export class WorldMap {
       if (taken) {
         g.fillStyle = 'rgba(30,24,18,0.85)';
         g.fill();
-      } else if (this.state.picking) {
+      } else {
         g.fillStyle = hot ? 'rgba(160,255,140,0.95)' : 'rgba(120,220,110,0.55)';
         g.fill();
       }
@@ -319,7 +351,7 @@ export class WorldMap {
     }
 
     // Mazmorras publicadas
-    const dr = Math.max(3.5, s * 0.5);
+    const dr = Math.max(5, s * 0.5);
     for (const d of this.state.dungeons) {
       const sel = this.state.selected === d.id;
       g.beginPath();
@@ -351,8 +383,8 @@ export class WorldMap {
     }
 
     // Nombres cuando hay sitio
-    if (s >= 9) {
-      g.font = `${Math.min(14, 8 + s * 0.25)}px Georgia, serif`;
+    if (s >= 5) {
+      g.font = `${Math.min(15, 10 + s * 0.25)}px Georgia, serif`;
       g.textAlign = 'center';
       g.textBaseline = 'top';
       g.lineWidth = 3;

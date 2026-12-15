@@ -18,17 +18,20 @@ The world is the first of the three levels in the [[vision]]: 2D world map → c
 
 ## The map on the start screen
 
-- **Drag** to move, **mouse wheel** to zoom in (up to 28 px per tile). The view never leaves the world.
-- **Markers:** a gold diamond for the official dungeon, orange dots for published dungeons, outlined squares for free plots and dark squares for reserved ones (a dungeon that holds the plot but is not published right now). Names show once zoomed in.
-- **Hovering** shows what is under the pointer and its biome. **Clicking** a dungeon selects it in the list below.
-- The list stays for drafts, unpublished dungeons and dungeons without a plot.
-- **Back from a dungeon:** the exit portal opens the start screen with `?plot=x,y` and the dungeon still selected. `WorldMap.focus` zooms to 4× the full view, centred on that plot, as soon as the world has loaded ([[0020-exit-portal-to-the-plot]]).
+The map is the menu ([[0021-the-map-is-the-menu]]). It fills the screen and starts centred on the selected dungeon.
+
+- **Drag** to move, **mouse wheel** or the **− / +** buttons to zoom (up to 28 px per tile). The view never leaves the world.
+- **Markers:** a gold diamond for the official dungeon and orange dots for published dungeons, with their names from 5 px per tile. **Clicking** one shows its card.
+- **Plots are only drawn while choosing one:** green for free, dark for reserved (a dungeon that holds the plot but is not published right now). Hovering one shows its biome and position.
+- **"Ver como lista"** has every published dungeon, including those without a plot.
+- **Back from a dungeon:** the exit portal opens the start screen with `?plot=x,y` and `?dungeon=<id>`. `WorldMap.focus` zooms to 4× the full view, centred on that plot, as soon as the world has loaded ([[0020-exit-portal-to-the-plot]]).
+- **Offline or with the server down,** the map is generated in the browser and only has the crypt.
 
 ## Placing a dungeon
 
-1. Publish it: clear it online from the editor (see [[dungeon-editor]]).
-2. Select it on the start screen while signed in. Its line says it has no plot.
-3. **Elegir parcela en el mapa:** free plots turn green. Click one and confirm.
+1. Publish it: clear it online from the editor (see [[dungeon-editor]]) or with **Crear → Jugar y publicar**.
+2. Open **Crear** while signed in. The dungeon says it has no plot.
+3. **Elegir parcela:** the map shows the free plots in green. Click one and confirm.
 4. **Cambiar de parcela** moves it; **Dejar la parcela** takes it off the map.
 
 Only published dungeons can take a plot. Editing a dungeon unpublishes it but keeps its plot, shown as reserved until it is cleared again.
