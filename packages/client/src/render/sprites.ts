@@ -239,6 +239,81 @@ export function textSprite(text: string, color: string, size = 64): THREE.Sprite
   return sprite;
 }
 
+export type LootIcon = 'GOLD' | 'KEY' | 'POTION' | 'EMPTY';
+
+/**
+ * Etiqueta de botín que sale de un cofre: icono dibujado y texto con contorno.
+ * Devuelve el tamaño del lienzo para escalar el sprite sin deformarlo.
+ */
+export function lootTagTexture(icon: LootIcon, text: string, color: string): { texture: THREE.CanvasTexture; width: number; height: number } {
+  const font = 'bold 44px Georgia, serif';
+  const [, probe] = canvas(1, 1);
+  probe.font = font;
+  const iconW = icon === 'EMPTY' ? 0 : 52;
+  const height = 72;
+  const width = Math.ceil(iconW + probe.measureText(text).width + 24);
+  const [c, g] = canvas(width, height);
+  const cy = height / 2;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  if (icon === 'GOLD') {
+    for (const [dx, dy] of [[-4, 8], [4, 0], [-2, -8]] as const) {
+      g.beginPath();
+      g.ellipse(26 + dx, cy + dy, 17, 9, 0, 0, Math.PI * 2);
+      g.fillStyle = '#ffcf4a';
+      g.fill();
+      g.lineWidth = 3;
+      g.strokeStyle = '#3a2405';
+      g.stroke();
+      g.beginPath();
+      g.ellipse(26 + dx, cy + dy, 10, 4.5, 0, 0, Math.PI * 2);
+      g.strokeStyle = '#b07a12';
+      g.lineWidth = 2;
+      g.stroke();
+    }
+  } else if (icon === 'KEY') {
+    const stroke = (w: number, style: string) => {
+      g.lineWidth = w;
+      g.strokeStyle = style;
+      g.beginPath();
+      g.arc(16, cy, 9, 0, Math.PI * 2);
+      g.moveTo(25, cy);
+      g.lineTo(46, cy);
+      g.moveTo(40, cy);
+      g.lineTo(40, cy + 9);
+      g.moveTo(46, cy);
+      g.lineTo(46, cy + 11);
+      g.stroke();
+    };
+    stroke(11, '#120a04');
+    stroke(5, color);
+  } else if (icon === 'POTION') {
+    g.beginPath();
+    g.arc(26, cy + 7, 15, 0, Math.PI * 2);
+    g.rect(20, cy - 20, 12, 14);
+    g.fillStyle = color;
+    g.fill();
+    g.lineWidth = 3;
+    g.strokeStyle = '#2a0606';
+    g.stroke();
+    g.fillStyle = '#8a5a2a';
+    g.fillRect(19, cy - 26, 14, 8);
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.beginPath();
+    g.arc(20, cy + 2, 4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.font = font;
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.lineWidth = 8;
+  g.strokeStyle = 'rgba(0,0,0,0.85)';
+  g.strokeText(text, iconW + 10, cy + 2);
+  g.fillStyle = color;
+  g.fillText(text, iconW + 10, cy + 2);
+  return { texture: tex(c), width, height };
+}
+
 /** Bocadillo de chat: medidas del lienzo (px). */
 const BUBBLE_FONT = 30;
 const BUBBLE_LINE = 38;

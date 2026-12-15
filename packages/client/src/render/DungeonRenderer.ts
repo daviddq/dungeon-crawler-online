@@ -28,6 +28,8 @@ import {
   createHealthBar,
   flameTexture,
   glowTexture,
+  type LootIcon,
+  lootTagTexture,
   skeletonTexture,
   speechBubbleTexture,
   speechDurationMs,
@@ -62,6 +64,8 @@ const FACING_THRESHOLD = 0.6;
 export const TILE = 2;
 export const WALL_H = 2.4;
 const EYE_HEIGHT = 1.12;
+/** Altura del borde del cofre, de donde sale el botín. */
+const CHEST_TOP = 0.5;
 const CAM_BACK = 0.55;
 const PIT_DEPTH = 5;
 /** Duración de la interpolación de movimiento / giro (ms). */
@@ -144,6 +148,8 @@ interface ChestVisual {
   open: number;
   target: number;
   glow: THREE.Sprite;
+  /** Monedas a la vista dentro del cofre; se ocultan al saquearlo. */
+  coins: THREE.Mesh;
 }
 
 interface ItemVisual {
@@ -231,6 +237,8 @@ export class DungeonRenderer {
   private readonly keyMats = new Map<KeyColor, THREE.MeshStandardMaterial>();
   private readonly brassMat = new THREE.MeshStandardMaterial({ color: 0x9a7440, metalness: 0.6, roughness: 0.42, emissive: 0x1a1006 });
   private chestWoodMat: THREE.MeshStandardMaterial | null = null;
+  private readonly chestInsideMat = new THREE.MeshStandardMaterial({ color: 0x1a0f07, roughness: 1 });
+  private readonly coinGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.016, 12).rotateX(Math.PI / 2);
   private readonly keyGlows = new Map<KeyColor, THREE.Texture>();
   private readonly darkBoltTex = glowTexture('#e6ffd0', 'rgba(60,220,80,0)');
   private exitFx: { ring: THREE.Mesh; glow: THREE.Sprite } | null = null;
@@ -736,7 +744,7 @@ export class DungeonRenderer {
     group.rotation.y = normalYaw(chest.facing);
     const W = 1.05;
     const D = 0.66;
-    const H = 0.5;
+    const H = CHEST_TOP;
     // Tablones (textura de las puertas) algo más claros y con un leve brillo propio
     // para que el cofre se lea en la penumbra.
     this.chestWoodMat ??= (() => {
@@ -754,9 +762,12 @@ export class DungeonRenderer {
     const ironBands = new THREE.Mesh(mergeGeometries(bands), this.brassMat);
     const latch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.04), this.goldMat);
     latch.position.set(0, H - 0.06, D / 2 + 0.02);
-    // Monedas dentro (las tapa la tapa cerrada).
-    const coins = new THREE.Mesh(new THREE.BoxGeometry(W - 0.12, 0.06, D - 0.12), this.goldMat);
-    coins.position.y = H - 0.05;
+    // Interior oscuro y, si guarda oro, un lecho de monedas (los tapa la tapa cerrada).
+    const inside = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.08, D - 0.08).rotateX(-Math.PI / 2), this.chestInsideMat);
+    inside.position.y = H + 0.002;
+    const coins = new THREE.Mesh(new THREE.BoxGeometry(W - 0.14, 0.05, D - 0.14), this.goldMat);
+    coins.position.y = H - 0.015;
+    coins.visible = chest.gold > 0;
     // Tapa: medio cilindro con bisagra en el borde trasero.
     const pivot = new THREE.Group();
     pivot.position.set(0, H, -D / 2);
@@ -764,7 +775,10 @@ export class DungeonRenderer {
       .rotateZ(Math.PI / 2)
       .scale(1, 0.55, 1)
       .translate(0, 0, D / 2);
-    const lid = new THREE.Mesh(lidGeo, woodMat);
+    // Tablón bajo la tapa: sin él, el medio cilindro queda hueco y al abrirse solo
+    // muestra caras traseras (descartadas), así que la tapa parecía desaparecer.
+    const underside = new THREE.BoxGeometry(W, 0.035, D).translate(0, 0.0175, D / 2);
+    const lid = new THREE.Mesh(mergeGeometries([lidGeo.toNonIndexed(), underside.toNonIndexed()]), woodMat);
     const lidBands: THREE.BufferGeometry[] = [];
     for (const bx of [-0.33, 0.33]) {
       lidBands.push(
@@ -785,9 +799,9 @@ export class DungeonRenderer {
       m.castShadow = true;
       m.receiveShadow = true;
     }
-    group.add(body, ironBands, latch, coins, pivot, glow);
+    group.add(body, ironBands, latch, inside, coins, pivot, glow);
     this.mapGroup.add(group);
-    this.chests.set(chest.id, { pos: group.position.clone(), pivot, open: 0, target: 0, glow });
+    this.chests.set(chest.id, { pos: group.position.clone(), pivot, open: 0, target: 0, glow, coins });
   }
 
   private buildItem(item: Item): void {
@@ -930,7 +944,10 @@ export class DungeonRenderer {
       if (d) d.target = isOpen ? 1 : 0;
     }
     const used = new Set(snapshot.used);
-    for (const [id, c] of this.chests) c.target = used.has(id) ? 1 : 0;
+    for (const [id, c] of this.chests) {
+      c.target = used.has(id) ? 1 : 0;
+      if (used.has(id)) c.coins.visible = false;
+    }
     for (const [id, it] of this.items) {
       if (used.has(id) && it.takenAt === null) it.takenAt = now;
       if (!used.has(id)) it.takenAt = null;
@@ -1082,6 +1099,11 @@ export class DungeonRenderer {
         this.spawnBolt(from, to, now);
         break;
       }
+      case 'LOOT': {
+        const chest = this.chests.get(ev.sourceId);
+        if (chest) this.spawnChestLoot(chest, ev, now);
+        break;
+      }
       case 'PROJECTILE': {
         const from = new THREE.Vector3(worldX(ev.fromX), 1.2, worldZ(ev.fromY));
         const to = ev.targetId === this.myId
@@ -1206,6 +1228,98 @@ export class DungeonRenderer {
     });
   }
 
+  /**
+   * Botín de un cofre: las monedas saltan y vuelan hacia quien lo abre, y una
+   * etiqueta por cada cosa obtenida sube desde el cofre.
+   */
+  private spawnChestLoot(chest: ChestVisual, ev: Extract<GameEvent, { type: 'LOOT' }>, now: number): void {
+    const top = chest.pos.clone().setY(CHEST_TOP);
+    const opener = ev.playerId === this.myId
+      ? () => {
+          // Algo por delante y por debajo de la vista, para que no tapen la pantalla.
+          const ahead = this.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(0.9);
+          return this.camera.position.clone().add(ahead).add(new THREE.Vector3(0, -0.55, 0));
+        }
+      : () => {
+          const v = this.entities.get(ev.playerId);
+          return v ? v.group.position.clone().setY(1) : top.clone().setY(1.6);
+        };
+    if (ev.gold > 0) {
+      const n = Math.min(18, 5 + Math.round(Math.sqrt(ev.gold) * 1.5));
+      for (let i = 0; i < n; i++) this.spawnCoin(top, opener, now + 120 + i * 35);
+    }
+    const tags: { icon: LootIcon; text: string; color: string }[] = [];
+    if (ev.gold > 0) tags.push({ icon: 'GOLD', text: `+${ev.gold} oro`, color: '#ffd45a' });
+    if (ev.key) {
+      const def = KEY_COLOR_DEFS[ev.key];
+      tags.push({ icon: 'KEY', text: `Llave ${def.name}`, color: def.color });
+    }
+    if (ev.potion !== undefined) tags.push({ icon: 'POTION', text: ev.potion > 0 ? `Poción +${ev.potion} PV` : 'Poción', color: '#ff6a5a' });
+    if (tags.length === 0) tags.push({ icon: 'EMPTY', text: 'Solo polvo', color: '#b8ad9a' });
+    // Apiladas: la primera en salir queda arriba.
+    tags.forEach((tag, i) => this.spawnLootTag(tag, top, 0.75 + (tags.length - 1 - i) * 0.3, now + 250 + i * 320));
+  }
+
+  private spawnCoin(from: THREE.Vector3, target: () => THREE.Vector3, start: number): void {
+    const coin = new THREE.Mesh(this.coinGeo, this.goldMat);
+    coin.visible = false;
+    this.scene.add(coin);
+    // Curva de Bézier: sale hacia arriba con algo de dispersión y cae sobre el objetivo.
+    const p0 = from.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.3));
+    const p1 = from.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4, 1.3 + Math.random() * 0.8, (Math.random() - 0.5) * 1.4));
+    const spin = new THREE.Vector3(Math.random() * 14, Math.random() * 14, 0);
+    const dur = 650 + Math.random() * 250;
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    this.fx.push({
+      object: coin,
+      update: (t) => {
+        const k = (t - start) / dur;
+        if (k < 0) return true;
+        coin.visible = true;
+        const to = target();
+        a.lerpVectors(p0, p1, k);
+        b.lerpVectors(p1, to, k);
+        coin.position.lerpVectors(a, b, k);
+        coin.rotation.set(spin.x * k, spin.y * k, 0);
+        coin.scale.setScalar(k < 0.75 ? 1 : 1 - (k - 0.75) * 3.2);
+        return k < 1;
+      },
+    });
+  }
+
+  private spawnLootTag(tag: { icon: LootIcon; text: string; color: string }, from: THREE.Vector3, lift: number, start: number): void {
+    const { texture, width, height } = lootTagTexture(tag.icon, tag.text, tag.color);
+    const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, fog: false, opacity: 0 });
+    const s = new THREE.Sprite(mat);
+    const h = 0.24;
+    s.scale.set((h * width) / height, h, 1);
+    s.renderOrder = 10;
+    s.position.copy(from);
+    s.visible = false;
+    this.scene.add(s);
+    const dur = 2200;
+    this.fx.push({
+      object: s,
+      update: (t) => {
+        const k = (t - start) / dur;
+        if (k < 0) return true;
+        s.visible = true;
+        // Sube rápido al principio y se queda flotando hasta desvanecerse.
+        const rise = 1 - (1 - Math.min(1, k * 2.5)) ** 3;
+        s.position.y = from.y + 0.2 + rise * lift + k * 0.12;
+        mat.opacity = Math.min(1, k * 8) * (k > 0.7 ? (1 - k) / 0.3 : 1);
+        s.scale.set(((h * width) / height) * (0.6 + rise * 0.4), h * (0.6 + rise * 0.4), 1);
+        if (k >= 1) {
+          texture.dispose();
+          mat.dispose();
+          return false;
+        }
+        return true;
+      },
+    });
+  }
+
   private spawnBolt(from: THREE.Vector3, to: THREE.Vector3, now: number, tex: THREE.Texture = this.boltTex): void {
     const s = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
@@ -1312,8 +1426,8 @@ export class DungeonRenderer {
       if (Math.abs(c.target - c.open) > EPS) this.markShadowsNear(c.pos);
       c.open += (c.target - c.open) * (1 - Math.exp(-dt * 5));
       c.pivot.rotation.x = -c.open * 1.85;
-      // Destello mientras se abre; luego queda un brillo suave del oro.
-      c.glow.material.opacity = c.open * (c.open > 0.97 ? 0.22 : 0.75);
+      // Destello mientras se abre que se apaga al quedar abierto (ya está vacío).
+      c.glow.material.opacity = c.open * (1 - c.open) * 3;
     }
     for (const [id, it] of this.items) {
       if (it.float) {
