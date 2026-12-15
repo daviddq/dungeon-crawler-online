@@ -36,6 +36,7 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 
 - XP, levels and inventory, persisted by the server.
 - More classes, skills and enemies: bosses, more casters (the first ranged enemy, the acolyte, exists). Every new enemy needs its sprite sheet (see [[generating-sprites]]).
+- Female art for the player classes: a second sheet per class (`warrior_f`, `mage_f`, `ranger_f`, `cleric_f`) generated with the current one as the style reference. Needs a cosmetic body choice on the join screen, saved like the character name and sent in `JOIN`, carried in the player's snapshot, and a sheet lookup by class and body in `spriteSheets.ts`. Gameplay does not change.
 - Client-side movement prediction with reconciliation.
 - Better positional audio: occlusion by walls and a volume slider (simple distance and stereo exist, see [[audio]]).
 - More mechanisms: darts, pits you can fall into, teleporters. Loot is per run today: spending gold needs progression.
