@@ -26,7 +26,7 @@ y 0  ############      torches at (1,0) (5,0) (10,0) (7,6) (0,7) (0,9) (11,10)
 ## Walkthrough
 
 1. In the starting room, turn west and pull the **lever**: the door to the east opens.
-2. The **skeleton** guards the middle area. When it raises its weapon you have about 0.9 s to leave the tile or block.
+2. The **skeleton** guards the middle area. When it raises its weapon you have about 0.9 s to leave the tile or use your key `2` skill.
 3. Step on **both plates**: the one in the southwest corner and the one at the end of the eastern dead end. They are `LATCH`, so they stay pressed.
 4. Go through the **portcullis** and step on the **exit rune**.
 

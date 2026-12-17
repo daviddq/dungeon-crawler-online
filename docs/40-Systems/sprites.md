@@ -40,8 +40,8 @@ Every frame, `updateEntityVisual`:
 1. **View:** the dot product between the entity's facing and the direction to the camera. Above 0.6 it is `front`, below −0.6 `back`, and in between `side`. Side views of entities facing screen-left are **mirrored** with a negative `repeat` on the texture.
 2. **Pose,** in order of priority:
    - Death: `dying` for 300 ms, then `dead`. The corpse stays 8 s and fades over 1 s.
-   - `hurt` (260 ms after `DAMAGE`), `windup` (while the `WINDUP` lasts), `cast` (420 ms after `BOLT`), `block` (while blocking). **Actions are only shown when the entity is seen from the front;** otherwise the closest directional pose is used.
-   - `attack` (320 ms after `STRIKE`, or during a windup or cast from behind or the side).
+   - `hurt` (260 ms after `DAMAGE`), `windup` (while the `WINDUP` lasts), `cast` (420 ms after a `RAY`, `WARD` or `BLINK` skill), `block` (450 ms after blocking a blow). **Actions are only shown when the entity is seen from the front;** otherwise the closest directional pose is used.
+   - `attack` (320 ms after a `MELEE` or `CHARGE` skill, or during a windup or cast from behind or the side).
    - `walkA` and `walkB` alternate on each tile step (280 ms).
    - Otherwise `idle`.
 3. **Cell:** `showCell(tex, row, col, flip)` sets `offset` and `repeat` on the entity's **clone** of the texture. Clones share the image, so it downloads only once.

@@ -9,6 +9,7 @@ import type {
   GameEvent,
   GameSnapshot,
   Loot,
+  SkillId,
 } from './types.js';
 import type { PlayerCommand } from './protocol.js';
 import type { AIContext } from './ai.js';
@@ -17,17 +18,20 @@ import {
   applyDamage,
   applyHeal,
   applySkillCooldowns,
+  BLOCK_MITIGATION,
   canUseSkill,
   CLASSES,
   computeDamage,
   ENEMIES,
-  isBlocking,
+  INTERRUPT_MS,
+  isWarded,
   MOVE_COOLDOWN_MS,
   PLAYER_RESPAWN_MS,
+  rollBlock,
   SKILLS,
   type Rng,
 } from './combat.js';
-import { opposite, relativeToAbsolute, step, turn } from './direction.js';
+import { manhattan, opposite, relativeToAbsolute, step, turn } from './direction.js';
 import { getTile, parseDungeon } from './map.js';
 import { canMoveTo, entityAt, terrainCheck } from './movement.js';
 import {
@@ -116,7 +120,7 @@ export class DungeonSimulation implements AIContext {
       cooldownUntil: 0,
       skillCooldowns: {},
       moveReadyAt: 0,
-      blockUntil: 0,
+      wardUntil: 0,
       stats: { ...def.stats },
       enemyType: type,
       ai: {
@@ -165,7 +169,7 @@ export class DungeonSimulation implements AIContext {
       cooldownUntil: 0,
       skillCooldowns: {},
       moveReadyAt: 0,
-      blockUntil: 0,
+      wardUntil: 0,
       stats: { ...cls.stats },
       characterClass,
     };
@@ -235,15 +239,18 @@ export class DungeonSimulation implements AIContext {
   }
 
   dealDamage(source: Entity, target: Entity, power: number, cause: 'MELEE' | 'SPELL'): void {
-    const blocking = isBlocking(target, this.now);
+    const blocked = rollBlock(target, source, this.rng);
+    const warded = isWarded(target, this.now);
+    // Escudo y bendición no se suman: cuenta el que más protege.
+    const mitigation = Math.max(blocked ? BLOCK_MITIGATION : 0, warded ? (SKILLS.BLESSING.mitigation ?? 0) : 0);
     const amount = computeDamage({
       power,
       attack: source.stats.attack,
       defense: target.stats.defense,
-      blocking,
+      mitigation,
       rng: this.rng,
     });
-    this.applyDamageTo(target, amount, blocking, cause, source);
+    this.applyDamageTo(target, amount, { blocked, warded }, cause, source);
     // Un enemigo atacado fija como objetivo a su agresor.
     if (target.ai && target.alive && source.kind === 'PLAYER' && target.ai.state === 'IDLE') {
       target.ai.state = 'CHASE';
@@ -252,13 +259,14 @@ export class DungeonSimulation implements AIContext {
     }
   }
 
-  private applyDamageTo(target: Entity, amount: number, blocked: boolean, cause: 'MELEE' | 'SPELL' | 'TRAP', source?: Entity) {
+  private applyDamageTo(target: Entity, amount: number, guard: { blocked: boolean; warded: boolean }, cause: 'MELEE' | 'SPELL' | 'TRAP', source?: Entity) {
     const died = applyDamage(target, amount);
     this.emit({
       type: 'DAMAGE',
       targetId: target.id,
       amount,
-      blocked,
+      blocked: guard.blocked,
+      ...(guard.warded ? { warded: true as const } : {}),
       cause,
       ...(source ? { sourceId: source.id } : {}),
     });
@@ -281,7 +289,7 @@ export class DungeonSimulation implements AIContext {
     if (!tile?.floor) return;
     if (tile.floor.trapType === 'SPIKES') {
       this.emit({ type: 'LOG', tone: 'warn', text: `¡Unas púas brotan del suelo bajo ${entity.name}!` });
-      this.applyDamageTo(entity, TRAP_DAMAGE, false, 'TRAP');
+      this.applyDamageTo(entity, TRAP_DAMAGE, { blocked: false, warded: false }, 'TRAP');
     }
     if (tile.floor.plateId) this.processTriggers();
     if (tile.floor.itemId && entity.kind === 'PLAYER' && entity.alive) this.pickUp(entity, tile.floor.itemId);
@@ -483,24 +491,29 @@ export class DungeonSimulation implements AIContext {
     tell('No hay nada con lo que interactuar.');
   }
 
-  private useSkill(player: Entity, skillId: keyof typeof SKILLS, now: number, tell: (t: string, tone?: 'info' | 'warn') => void) {
+  private useSkill(player: Entity, skillId: SkillId, now: number, tell: (t: string, tone?: 'info' | 'warn') => void) {
+    // Cada clase solo tiene las suyas: el cliente no elige cuáles.
+    if (!CLASSES[player.characterClass ?? 'WARRIOR'].skills.includes(skillId)) return;
     const def = SKILLS[skillId];
     const check = canUseSkill(player, skillId, now);
     if (!check.ok) {
       if (check.reason === 'COOLDOWN') tell(`${def.name} aún se está recargando.`);
       return;
     }
+    const used = (to: { x: number; y: number }, target?: Entity) =>
+      this.emit({ type: 'SKILL_USED', sourceId: player.id, skill: skillId, toX: to.x, toY: to.y, ...(target ? { targetId: target.id } : {}) });
+
     switch (def.kind) {
       case 'MELEE': {
         const front = step(player.x, player.y, player.facing);
         const target = entityAt(this.entities, front.x, front.y);
         applySkillCooldowns(player, skillId, now);
-        this.emit({ type: 'SKILL_USED', sourceId: player.id, skill: skillId, toX: front.x, toY: front.y, ...(target ? { targetId: target.id } : {}) });
+        used(front, target);
         if (target && target.kind === 'ENEMY') this.dealDamage(player, target, def.power ?? 10, 'MELEE');
         else this.emit({ type: 'MISS', sourceId: player.id, x: front.x, y: front.y });
         return;
       }
-      case 'SPELL': {
+      case 'RAY': {
         applySkillCooldowns(player, skillId, now);
         let pos = { x: player.x, y: player.y };
         let hit: Entity | undefined;
@@ -509,17 +522,68 @@ export class DungeonSimulation implements AIContext {
           const terrain = terrainCheck(this.map, next.x, next.y);
           if (!terrain.ok && terrain.reason !== 'PIT') break;
           pos = next;
-          hit = entityAt(this.entities, pos.x, pos.y);
+          const there = entityAt(this.entities, pos.x, pos.y);
+          // La luz que cura atraviesa a los compañeros que no la necesitan.
+          if (there && def.heal && there.kind === 'PLAYER' && there.hp >= there.maxHp) continue;
+          hit = there;
           if (hit) break;
         }
-        this.emit({ type: 'SKILL_USED', sourceId: player.id, skill: skillId, toX: pos.x, toY: pos.y, ...(hit ? { targetId: hit.id } : {}) });
-        if (hit && hit.kind === 'ENEMY') this.dealDamage(player, hit, def.power ?? 10, 'SPELL');
+        used(pos, hit);
+        if (hit?.kind === 'ENEMY') this.dealDamage(player, hit, def.power ?? 10, 'SPELL');
+        else if (hit && def.heal) this.emit({ type: 'HEAL', targetId: hit.id, sourceId: player.id, amount: applyHeal(hit, def.heal) });
         return;
       }
-      case 'BUFF': {
+      case 'CHARGE': {
+        const from = { x: player.x, y: player.y };
+        const target = this.dash(player, player.facing, def.range ?? 1);
+        if (!player.alive) return; // unas púas en el camino
+        if (!target && player.x === from.x && player.y === from.y) {
+          tell('No tienes sitio para embestir.');
+          return;
+        }
         applySkillCooldowns(player, skillId, now);
-        player.blockUntil = now + (def.durationMs ?? 2000);
-        this.emit({ type: 'SKILL_USED', sourceId: player.id, skill: skillId, toX: player.x, toY: player.y });
+        used(player, target);
+        if (!target) return;
+        this.dealDamage(player, target, def.power ?? 10, 'MELEE');
+        this.interrupt(player, target);
+        return;
+      }
+      case 'RETREAT': {
+        const from = { x: player.x, y: player.y };
+        this.dash(player, opposite(player.facing), def.range ?? 1);
+        if (!player.alive) return;
+        if (player.x === from.x && player.y === from.y) {
+          tell('No tienes sitio para retroceder.');
+          return;
+        }
+        applySkillCooldowns(player, skillId, now);
+        used(player);
+        return;
+      }
+      case 'BLINK': {
+        // La casilla más lejana que esté libre; las criaturas de en medio no estorban.
+        let to: { x: number; y: number } | null = null;
+        for (let i = 1; i <= (def.range ?? 1); i++) {
+          const next = step(player.x, player.y, player.facing, i);
+          if (!terrainCheck(this.map, next.x, next.y).ok) break;
+          if (!entityAt(this.entities, next.x, next.y)) to = next;
+        }
+        if (!to) {
+          tell('No hay dónde caer.');
+          return;
+        }
+        applySkillCooldowns(player, skillId, now);
+        used(to);
+        this.relocate(player, to);
+        return;
+      }
+      case 'WARD': {
+        applySkillCooldowns(player, skillId, now);
+        for (const e of this.entityMap.values()) {
+          if (e.kind !== 'PLAYER' || !e.alive || manhattan(e.x, e.y, player.x, player.y) > (def.range ?? 0)) continue;
+          e.wardUntil = Math.max(e.wardUntil, now + (def.durationMs ?? 0));
+        }
+        used(player);
         return;
       }
       case 'HEAL': {
@@ -529,11 +593,48 @@ export class DungeonSimulation implements AIContext {
         }
         applySkillCooldowns(player, skillId, now);
         const healed = applyHeal(player, def.heal ?? 0);
-        this.emit({ type: 'SKILL_USED', sourceId: player.id, skill: skillId, toX: player.x, toY: player.y });
+        used(player);
         this.emit({ type: 'HEAL', targetId: player.id, amount: healed });
         return;
       }
     }
+  }
+
+  /**
+   * Desplaza a un jugador casilla a casilla (placas, trampas y objetos cuentan)
+   * hasta `tiles` o el primer obstáculo. Devuelve el enemigo que lo ha parado.
+   */
+  private dash(player: Entity, dir: Entity['facing'], tiles: number): Entity | undefined {
+    for (let i = 0; ; i++) {
+      const next = step(player.x, player.y, dir);
+      const other = entityAt(this.entities, next.x, next.y);
+      if (other) return other.kind === 'ENEMY' ? other : undefined;
+      if (i >= tiles || !terrainCheck(this.map, next.x, next.y).ok) return undefined;
+      this.relocate(player, next);
+      if (!player.alive) return undefined;
+    }
+  }
+
+  /** Mueve a un jugador fuera de un paso normal y suelta la placa que pisaba. */
+  private relocate(player: Entity, to: { x: number; y: number }): void {
+    const from = getTile(this.map, player.x, player.y);
+    player.moveReadyAt = this.now + MOVE_COOLDOWN_MS;
+    this.moveEntity(player, to.x, to.y);
+    if (from?.floor?.plateId) this.processTriggers();
+  }
+
+  /** Corta el golpe que prepara un enemigo y retrasa el siguiente. */
+  private interrupt(source: Entity, target: Entity): void {
+    const ai = target.ai;
+    if (!ai || !target.alive) return;
+    if (ai.state === 'WINDUP') {
+      ai.state = 'CHASE';
+      ai.windupUntil = 0;
+      this.emit({ type: 'INTERRUPT', sourceId: source.id, targetId: target.id });
+      this.emit({ type: 'LOG', tone: 'success', text: `${source.name} interrumpe a ${target.name}.` });
+    }
+    ai.nextAttackAt = Math.max(ai.nextAttackAt, this.now + INTERRUPT_MS);
+    this.markDirty();
   }
 
   // ---------------------------------------------------------------- bucle
@@ -553,7 +654,7 @@ export class DungeonSimulation implements AIContext {
         e.alive = true;
         e.cooldownUntil = 0;
         e.skillCooldowns = {};
-        e.blockUntil = 0;
+        e.wardUntil = 0;
         delete e.respawnAt;
         this.emit({ type: 'RESPAWN', entityId: e.id });
         this.emit({ type: 'LOG', tone: 'system', text: `${e.name} reaparece en la entrada.` });

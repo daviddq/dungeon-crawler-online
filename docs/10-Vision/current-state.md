@@ -9,11 +9,13 @@ updated: 2026-12-17
 
 Last deployed commits: client `c8a99fa` (2026-12-15, animated map and dungeon popup, [[0022-living-map-and-dungeon-popup]]); server `aa0ff41` (2026-12-15, world map, larger dungeons and exit portal), protocol v3, database at migration 2, world seeded.
 
+**Not deployed yet:** class skills and passive block (2026-12-17). They change the protocol to v4, so server and client must be deployed together.
+
 ## What works
 
 | Area | What exists | Note |
 |---|---|---|
-| Rules | Grid movement, collision, combat with GCD and cooldowns, AI with telegraphed attacks (melee and ranged), levers and plates (with timers), doors (manual, linked with ALL/ANY logic and negated conditions, or key-locked), chests, loose items, shared party loot, spike trap, exit | [[simulation]], [[mechanisms]] |
+| Rules | Grid movement, collision, combat with GCD and cooldowns, three skills per class plus the potion, passive block from the front, AI with telegraphed attacks (melee and ranged), levers and plates (with timers), doors (manual, linked with ALL/ANY logic and negated conditions, or key-locked), chests, loose items, shared party loot, spike trap, exit | [[simulation]], [[mechanisms]] |
 | Start screen | A first visit asks only for name and class and enters the crypt. Afterwards the world map is the menu, animated, with a popup to enter the clicked dungeon; authoring is behind "Crear" and settings behind ⚙ | [[controls-and-hud]], [[0021-the-map-is-the-menu]], [[0022-living-map-and-dungeon-popup]] |
 | Modes | Offline (simulation in the browser) and online (authoritative server, up to 4 players per instance) | [[0002-shared-simulation]] |
 | Maps | The "Cripta de Pruebas" test map (12×12), plus any published community dungeon, up to 128×128 | [[test-crypt]], [[0019-chunked-instanced-dungeon-geometry]] |
@@ -24,17 +26,17 @@ Last deployed commits: client `c8a99fa` (2026-12-15, animated map and dungeon po
 | Persistence | PostgreSQL: `pg` in production, PGlite in development and tests | [[database]] |
 | Scene | Procedural stone with real displacement, shadow-casting torches, high or low quality. Static geometry in instanced 8×8 chunks, hidden beyond the fog | [[scene-rendering]] |
 | Characters | Painted sprite sheets for the 4 enemies (skeleton, giant rat, ogre, acolyte) and all 4 classes | [[sprites]] |
-| HUD | Minimap with fog, party panel, d-pad with key labels, 4 skills with cooldowns, log and chat, mechanisms panel. Chat messages also show as speech bubbles in the scene | [[controls-and-hud]], [[scene-rendering]] |
-| Network | Protocol v3, automatic reconnection that gets the same player back after a drop of up to a minute | [[network-protocol]], [[client]] |
+| HUD | Minimap with fog, party panel, d-pad with key labels, the 4 skills of the class with cooldowns, log and chat, mechanisms panel. Chat messages also show as speech bubbles in the scene | [[controls-and-hud]], [[scene-rendering]] |
+| Network | Protocol v4 (production still runs v3), automatic reconnection that gets the same player back after a drop of up to a minute | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
 | Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Live in production with `@the_dungeon_crawler_bot` | [[join-notifications]] |
 | World map | A generated 128×128 world with five biomes and 255 plots, on the start screen in online mode. Authors place their published dungeons on free plots. A dungeon's exit is a floating portal showing its plot's biome (meadow, mine, snowy castle, volcano, beach) that leads back to the map, zoomed onto the plot | [[world-map]], [[0018-world-map-and-plots]], [[0020-exit-portal-to-the-plot]] |
-| Tests | 39 shared tests (simulation, mechanisms, lint, map size limits and world generation) and 36 server tests (API, account management, moderation, permissions, validation, instances and parties, world and plots, the plot sent for the exit portal, join notifications, idle kick, resuming after a drop) | [[local-development]] |
+| Tests | 55 shared tests (simulation, class skills, mechanisms, lint, map size limits and world generation) and 36 server tests (API, account management, moderation, permissions, validation, instances and parties, world and plots, the plot sent for the exit portal, join notifications, idle kick, resuming after a drop) | [[local-development]] |
 
 ## Not built yet
 
 - **Plot rent and camps:** the rest of phase 4. The world map and plots are live; plots never expire yet.
-- **Progression:** phase 5. Designed in [[0023-progression-levels-and-rewards]] (2026-12-17), nothing built. The `characters` table and `dungeons.recommended_level` exist but nothing uses them.
+- **Progression:** phase 5. Designed in [[0023-progression-levels-and-rewards]] (2026-12-17). Only the class skills and the passive block are built. The `characters` table and `dungeons.recommended_level` exist but nothing uses them.
 - **Password reset:** accounts have no e-mail, so a forgotten password still has to be reset by hand in the database. Changing the password and deleting the account work since 2026-12-15.
 - **Client-side prediction.** Audio exists since 2026-12-14 ([[audio]]), but without occlusion or a volume slider.
 

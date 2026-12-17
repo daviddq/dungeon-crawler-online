@@ -6,12 +6,12 @@ import { el, picker } from './dom';
 
 export const CLASS_ICONS: Record<CharacterClass, string> = { WARRIOR: '⚔️', MAGE: '🔮', RANGER: '🏹', CLERIC: '✝️' };
 
-/** Qué esperar de cada clase, según sus números en CLASSES (shared/combat.ts). */
+/** Qué esperar de cada clase, según sus números y habilidades (shared/combat.ts). */
 const CLASS_HINTS: Record<CharacterClass, string> = {
-  WARRIOR: 'Aguanta mucho',
+  WARRIOR: 'Aguanta e interrumpe',
   MAGE: 'Pega fuerte, frágil',
-  RANGER: 'Equilibrado',
-  CLERIC: 'Resistente',
+  RANGER: 'Ágil, de lejos',
+  CLERIC: 'Cura y protege',
 };
 
 let seq = 0;

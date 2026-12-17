@@ -188,13 +188,23 @@ export interface DungeonMap {
 export type EntityKind = 'PLAYER' | 'ENEMY';
 export type EnemyType = 'SKELETON' | 'RAT' | 'OGRE' | 'CULTIST';
 export const ENEMY_TYPES: readonly EnemyType[] = ['SKELETON', 'RAT', 'OGRE', 'CULTIST'];
-export type SkillId = 'STRIKE' | 'BLOCK' | 'BOLT' | 'POTION';
+/** Habilidades: tres propias de cada clase y la poción común (ver SKILLS y CLASSES). */
+export const SKILL_IDS = [
+  'HEAVY_STRIKE', 'CHARGE', 'THROWN_AXE',
+  'ARCANE_TOUCH', 'BLINK', 'ARCANE_BOLT',
+  'DAGGER', 'STEP_BACK', 'LONG_SHOT',
+  'MACE', 'BLESSING', 'HOLY_LIGHT',
+  'POTION',
+] as const;
+export type SkillId = (typeof SKILL_IDS)[number];
 
 export interface CombatStats {
   attack: number;
   defense: number;
   /** % de reducción de enfriamientos (0 = nada). */
   haste: number;
+  /** % de probabilidad de parar con el escudo un golpe que llega de frente. */
+  block: number;
 }
 
 export interface EnemyAI {
@@ -225,7 +235,8 @@ export interface Entity {
   skillCooldowns: Partial<Record<SkillId, number>>;
   /** No puede volver a moverse antes de este instante (ms). */
   moveReadyAt: number;
-  blockUntil: number;
+  /** Bendecido (daño reducido) hasta este instante (ms). */
+  wardUntil: number;
   stats: CombatStats;
   characterClass?: CharacterClass;
   enemyType?: EnemyType;
@@ -265,10 +276,13 @@ export type LogTone = 'info' | 'combat' | 'warn' | 'success' | 'system';
 export type GameEvent =
   | { type: 'LOG'; text: string; tone: LogTone; onlyFor?: string }
   | { type: 'CHAT'; fromId: string; name: string; text: string }
-  | { type: 'DAMAGE'; targetId: string; sourceId?: string; amount: number; blocked: boolean; cause: 'MELEE' | 'SPELL' | 'TRAP' }
-  | { type: 'HEAL'; targetId: string; amount: number }
+  | { type: 'DAMAGE'; targetId: string; sourceId?: string; amount: number; blocked: boolean; warded?: true; cause: 'MELEE' | 'SPELL' | 'TRAP' }
+  /** `sourceId`: quién cura (luz sagrada); sin él, una poción. */
+  | { type: 'HEAL'; targetId: string; sourceId?: string; amount: number }
   | { type: 'SKILL_USED'; sourceId: string; skill: SkillId; targetId?: string; toX: number; toY: number }
   | { type: 'WINDUP'; sourceId: string; until: number; x: number; y: number }
+  /** Una embestida corta el golpe que preparaba un enemigo. */
+  | { type: 'INTERRUPT'; sourceId: string; targetId: string }
   | { type: 'MISS'; sourceId: string; x: number; y: number }
   /** Proyectil enemigo (acólito): de la casilla de origen a la de impacto. */
   | { type: 'PROJECTILE'; sourceId: string; fromX: number; fromY: number; toX: number; toY: number; targetId?: string }

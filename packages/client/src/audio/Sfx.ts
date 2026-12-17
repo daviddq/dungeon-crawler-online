@@ -290,11 +290,37 @@ export class Sfx {
     this.noise(out, { dur: 0.05, gain: 0.25 * gain, filter: 'highpass', f0: 3000 });
   }
 
-  shield(at?: Pos): void {
+  /** Bendición: un acorde limpio que se abre. */
+  ward(at?: Pos): void {
     const out = this.out(at);
     if (!out) return;
-    this.noise(out, { dur: 0.12, gain: 0.15, filter: 'bandpass', f0: 600, f1: 1400, q: 1 });
-    this.clang(at, 0.45);
+    [523.3, 659.3, 987.8].forEach((f, i) => this.tone(out, { f0: f, dur: 0.9, gain: 0.07, attack: 0.06, delay: i * 0.05 }));
+    this.noise(out, { dur: 0.6, gain: 0.05, filter: 'bandpass', f0: 2500, f1: 6000, q: 1.5, attack: 0.15 });
+  }
+
+  /** Embestida o paso atrás: aire y dos pisadas rápidas. */
+  dash(at?: Pos): void {
+    const out = this.out(at);
+    if (!out) return;
+    this.noise(out, { dur: 0.22, gain: 0.25, filter: 'bandpass', f0: 900, f1: 300, q: 0.9, attack: 0.03 });
+    for (const delay of [0.02, 0.12]) this.tone(out, { f0: 90, f1: 48, dur: 0.1, gain: 0.35, delay });
+  }
+
+  /** Salto del mago: un silbido que se encoge y reaparece. */
+  blink(at?: Pos): void {
+    const out = this.out(at);
+    if (!out) return;
+    this.tone(out, { f0: 1500, f1: 240, dur: 0.16, gain: 0.1 });
+    this.tone(out, { f0: 300, f1: 1800, dur: 0.22, gain: 0.08, delay: 0.1 });
+    this.noise(out, { dur: 0.25, gain: 0.1, filter: 'bandpass', f0: 4000, f1: 900, q: 2 });
+  }
+
+  /** Hacha o flecha. */
+  throwWeapon(at?: Pos): void {
+    const out = this.out(at);
+    if (!out) return;
+    this.tone(out, { type: 'triangle', f0: 240, f1: 110, dur: 0.1, gain: 0.16 });
+    this.noise(out, { dur: 0.3, gain: 0.22, filter: 'bandpass', f0: 2600, f1: 800, q: 1.6, attack: 0.02 });
   }
 
   cast(at?: Pos): void {

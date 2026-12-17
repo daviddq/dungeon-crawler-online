@@ -4,7 +4,6 @@ import {
   GLOBAL_COOLDOWN_MS,
   KEY_COLOR_DEFS,
   KEY_COLORS,
-  SKILL_ORDER,
   SKILLS,
   skillCooldownFor,
   type CharacterClass,
@@ -43,7 +42,8 @@ export interface PartyMember {
   hp: number;
   maxHp: number;
   alive: boolean;
-  blocking: boolean;
+  /** Bajo una bendición. */
+  warded: boolean;
   /** Sin conexión: el servidor lo guarda un rato por si vuelve. */
   away: boolean;
   isMe: boolean;
@@ -74,6 +74,7 @@ export class Hud {
   private readonly puzzleEl = $('puzzle');
   private readonly gcdBar = $('gcd-bar').firstElementChild as HTMLElement;
   private partyRows = new Map<string, { root: HTMLElement; hp: HTMLElement; hpText: HTMLElement; status: HTMLElement }>();
+  private readonly wardGlow = $('ward-glow');
   private skillButtons = new Map<SkillId, { root: HTMLElement; cd: HTMLElement; text: HTMLElement }>();
   private lastPuzzleHtml = '';
 
@@ -187,16 +188,16 @@ export class Hud {
   private buildSkills(cls: CharacterClass): void {
     this.skillsEl.innerHTML = '';
     this.skillButtons.clear();
-    for (const id of SKILL_ORDER) {
+    CLASSES[cls].skills.forEach((id, i) => {
       const def = SKILLS[id];
-      const name = id === 'BOLT' ? CLASSES[cls].boltName : def.name;
+      const hotkey = String(i + 1);
       const root = document.createElement('button');
       root.className = 'skill';
-      root.title = `${name} [${def.hotkey}] — ${def.description}`;
+      root.title = `${def.name} [${hotkey}] — ${def.description}`;
       root.innerHTML = `
         <span class="text-2xl leading-none drop-shadow">${def.icon}</span>
-        <span class="mt-1 max-w-full truncate px-0.5 text-[9px] uppercase tracking-wide text-amber-100/80">${name}</span>
-        <span class="absolute left-1 top-0.5 text-[10px] font-bold text-amber-400">${def.hotkey}</span>
+        <span class="mt-1 max-w-full px-0.5 text-center text-[9px] uppercase leading-[1.05] text-amber-100/80">${def.name}</span>
+        <span class="absolute left-1 top-0.5 text-[10px] font-bold text-amber-400">${hotkey}</span>
         <div class="skill-cd"></div>
         <span class="cd-text pointer-events-none absolute inset-0 flex items-center justify-center text-lg font-bold text-white drop-shadow"></span>`;
       root.addEventListener('pointerdown', (e) => {
@@ -209,7 +210,7 @@ export class Hud {
         cd: root.querySelector('.skill-cd') as HTMLElement,
         text: root.querySelector('.cd-text') as HTMLElement,
       });
-    }
+    });
   }
 
   denySkill(id: SkillId): void {
@@ -320,7 +321,7 @@ export class Hud {
       }
       row.hp.style.width = `${(Math.max(0, m.hp) / m.maxHp) * 100}%`;
       row.hpText.textContent = `${Math.ceil(m.hp)} / ${m.maxHp} PV · ${CLASSES[m.characterClass].label}`;
-      row.status.textContent = m.away ? '📡 sin conexión' : !m.alive ? '💀 caído' : m.blocking ? '🛡️ bloqueando' : m.simulated ? 'simulado' : m.isMe ? 'tú' : '';
+      row.status.textContent = m.away ? '📡 sin conexión' : !m.alive ? '💀 caído' : m.warded ? '🕊️ bendecido' : m.simulated ? 'simulado' : m.isMe ? 'tú' : '';
       row.root.style.opacity = m.alive && !m.away ? '1' : '0.55';
     }
   }
@@ -328,9 +329,9 @@ export class Hud {
   private updateSkills(me: Entity, now: number): void {
     const gcdLeft = Math.max(0, me.cooldownUntil - now);
     this.gcdBar.style.width = `${(gcdLeft / GLOBAL_COOLDOWN_MS) * 100}%`;
-    for (const id of SKILL_ORDER) {
-      const b = this.skillButtons.get(id);
-      if (!b) continue;
+    const warded = me.alive && now < me.wardUntil;
+    this.wardGlow.style.opacity = warded ? '1' : '0';
+    for (const [id, b] of this.skillButtons) {
       const def = SKILLS[id];
       const own = Math.max(0, (me.skillCooldowns[id] ?? 0) - now);
       const ownTotal = skillCooldownFor(me, id);
@@ -340,7 +341,7 @@ export class Hud {
       const frac = left > 0 && me.alive ? left / total : me.alive ? 0 : 1;
       b.cd.style.setProperty('--cd', `${frac * 360}deg`);
       b.text.textContent = left > 400 && me.alive ? (left / 1000).toFixed(left > 10000 ? 0 : 1) : '';
-      b.root.style.borderColor = id === 'BLOCK' && now < me.blockUntil ? '#60a5fa' : '';
+      b.root.style.borderColor = def.kind === 'WARD' && warded ? '#ffe08a' : '';
     }
   }
 

@@ -243,7 +243,7 @@ test('derrotar a un enemigo da oro al grupo', () => {
   place(p, 3, 2, 'E');
   const rat = s.getEntity('r') as Entity;
   rat.hp = 1;
-  s.handleCommand('p', { type: 'SKILL', skill: 'STRIKE' }, 1000);
+  s.handleCommand('p', { type: 'SKILL', skill: 'HEAVY_STRIKE' }, 1000);
   assert.equal(rat.alive, false);
   assert.equal(s.loot.gold, 1);
 });

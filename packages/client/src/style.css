@@ -238,6 +238,10 @@
   background: radial-gradient(ellipse at center, transparent 50%, rgba(80, 140, 255, 0.45) 100%);
 }
 
+#ward-glow {
+  background: radial-gradient(ellipse at center, transparent 60%, rgba(255, 214, 110, 0.35) 100%);
+}
+
 #slash.swing {
   animation: swing 220ms ease-out;
 }

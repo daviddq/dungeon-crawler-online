@@ -1,18 +1,19 @@
 // Teclado: movimiento con repetición mientras se mantiene la tecla y un
 // comando en cola para que las pulsaciones rápidas no se pierdan.
-import { MOVE_COOLDOWN_MS, type PlayerCommand, type SkillId } from '@dungeon/shared';
+import { MOVE_COOLDOWN_MS, type PlayerCommand } from '@dungeon/shared';
 import { movementBindings, type KeyScheme } from './controls';
 
-const SKILL_KEYS: Record<string, SkillId> = {
-  Digit1: 'STRIKE',
-  Numpad1: 'STRIKE',
-  Space: 'STRIKE',
-  Digit2: 'BLOCK',
-  Numpad2: 'BLOCK',
-  Digit3: 'BOLT',
-  Numpad3: 'BOLT',
-  Digit4: 'POTION',
-  Numpad4: 'POTION',
+/** Hueco de la barra de habilidades (0 a 3) de cada tecla; qué habilidad es depende de la clase. */
+const SKILL_SLOTS: Record<string, number> = {
+  Digit1: 0,
+  Numpad1: 0,
+  Space: 0,
+  Digit2: 1,
+  Numpad2: 1,
+  Digit3: 2,
+  Numpad3: 2,
+  Digit4: 3,
+  Numpad4: 3,
 };
 
 /** Pausa entre pasos enviados (algo mayor que el enfriamiento del servidor). */
@@ -27,6 +28,8 @@ export interface InputCallbacks {
   toggleSound(): void;
   sendMovement(cmd: PlayerCommand): void;
   sendAction(cmd: PlayerCommand): void;
+  /** Tecla de habilidad: hueco 0 a 3. */
+  useSkillSlot(slot: number): void;
 }
 
 export class Input {
@@ -87,10 +90,10 @@ export class Input {
       this.cb.toggleSound();
       return;
     }
-    const skill = SKILL_KEYS[e.code];
-    if (skill) {
+    const slot = SKILL_SLOTS[e.code];
+    if (slot !== undefined) {
       e.preventDefault();
-      this.cb.sendAction({ type: 'SKILL', skill });
+      this.cb.useSkillSlot(slot);
     }
   }
 

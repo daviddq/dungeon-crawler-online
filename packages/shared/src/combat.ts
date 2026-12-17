@@ -1,5 +1,6 @@
 // Fórmulas de combate y enfriamientos. Todas puras; el azar se inyecta (rng).
 import type { CharacterClass, CombatStats, EnemyType, Entity, SkillId } from './types.js';
+import { DIR_VECTORS } from './direction.js';
 
 export type Rng = () => number;
 
@@ -9,57 +10,130 @@ export const GLOBAL_COOLDOWN_MS = 800;
 export const MOVE_COOLDOWN_MS = 170;
 export const PLAYER_RESPAWN_MS = 4000;
 
+/** Un enemigo interrumpido no vuelve a preparar un golpe hasta pasado este tiempo. */
+export const INTERRUPT_MS = 1500;
+/** Parte del daño que evita un golpe parado con el escudo. */
+export const BLOCK_MITIGATION = 0.7;
+/** Tope de la probabilidad de bloqueo (%), venga de donde venga. */
+export const MAX_BLOCK_CHANCE = 40;
+
+/**
+ * MELEE: golpea la casilla frontal. RAY: proyectil en línea recta.
+ * CHARGE: avanza y golpea lo que encuentra. BLINK: salta hacia delante, también
+ * por encima de criaturas. RETREAT: retrocede sin girarse. WARD: reduce el daño
+ * del grupo cercano. HEAL: cura a quien la usa.
+ */
+export type SkillKind = 'MELEE' | 'RAY' | 'CHARGE' | 'BLINK' | 'RETREAT' | 'WARD' | 'HEAL';
+
 export interface SkillDef {
   id: SkillId;
   name: string;
-  hotkey: string;
   icon: string;
   cooldownMs: number;
+  /** Las respuestas a un golpe anunciado (tecla 2) y la poción no lo usan. */
   triggersGcd: boolean;
-  kind: 'MELEE' | 'SPELL' | 'BUFF' | 'HEAL';
+  kind: SkillKind;
   power?: number;
+  /** Alcance en casillas: del proyectil, del desplazamiento o de la bendición. */
   range?: number;
   durationMs?: number;
-  /** Fracción de daño evitado mientras dura (bloqueo). */
+  /** Fracción de daño evitado mientras dura (bendición). */
   mitigation?: number;
+  /** PV que cura: a quien la usa (HEAL) o al compañero alcanzado (RAY). */
   heal?: number;
   description: string;
 }
 
 export const SKILLS: Record<SkillId, SkillDef> = {
-  STRIKE: {
-    id: 'STRIKE', name: 'Golpe', hotkey: '1', icon: '⚔️', cooldownMs: 1200, triggersGcd: true,
-    kind: 'MELEE', power: 14, range: 1, description: 'Ataque cuerpo a cuerpo a la casilla frontal.',
+  // Guerrero
+  HEAVY_STRIKE: {
+    id: 'HEAVY_STRIKE', name: 'Golpe fuerte', icon: '⚔️', cooldownMs: 1500, triggersGcd: true,
+    kind: 'MELEE', power: 18, description: 'Golpe lento y contundente a la casilla frontal.',
   },
-  BLOCK: {
-    id: 'BLOCK', name: 'Bloqueo', hotkey: '2', icon: '🛡️', cooldownMs: 6000, triggersGcd: true,
-    kind: 'BUFF', durationMs: 2000, mitigation: 0.7, description: 'Reduce un 70% el daño recibido durante 2 s.',
+  CHARGE: {
+    id: 'CHARGE', name: 'Embestida', icon: '🐂', cooldownMs: 6000, triggersGcd: false,
+    kind: 'CHARGE', power: 10, range: 2, description: 'Avanza hasta 2 casillas y golpea al enemigo que encuentre. Interrumpe el golpe que esté preparando.',
   },
-  BOLT: {
-    id: 'BOLT', name: 'Hechizo', hotkey: '3', icon: '✨', cooldownMs: 3500, triggersGcd: true,
-    kind: 'SPELL', power: 20, range: 5, description: 'Proyectil en línea recta (5 casillas).',
+  THROWN_AXE: {
+    id: 'THROWN_AXE', name: 'Hacha', icon: '🪓', cooldownMs: 4000, triggersGcd: true,
+    kind: 'RAY', power: 16, range: 4, description: 'Hacha arrojadiza en línea recta (4 casillas).',
   },
+  // Mago
+  ARCANE_TOUCH: {
+    id: 'ARCANE_TOUCH', name: 'Toque arcano', icon: '🖐️', cooldownMs: 1300, triggersGcd: true,
+    kind: 'MELEE', power: 11, description: 'Descarga débil a la casilla frontal.',
+  },
+  BLINK: {
+    id: 'BLINK', name: 'Salto', icon: '🌀', cooldownMs: 6000, triggersGcd: false,
+    kind: 'BLINK', range: 2, description: 'Salta 2 casillas hacia delante, también por encima de un enemigo. No cruza muros, puertas cerradas ni fosos.',
+  },
+  ARCANE_BOLT: {
+    id: 'ARCANE_BOLT', name: 'Rayo arcano', icon: '✨', cooldownMs: 3500, triggersGcd: true,
+    kind: 'RAY', power: 26, range: 5, description: 'Rayo potente en línea recta (5 casillas).',
+  },
+  // Explorador
+  DAGGER: {
+    id: 'DAGGER', name: 'Daga', icon: '🗡️', cooldownMs: 900, triggersGcd: true,
+    kind: 'MELEE', power: 9, description: 'Puñalada rápida a la casilla frontal. Poco eficaz contra enemigos acorazados.',
+  },
+  STEP_BACK: {
+    id: 'STEP_BACK', name: 'Paso atrás', icon: '💨', cooldownMs: 5000, triggersGcd: false,
+    kind: 'RETREAT', range: 2, description: 'Retrocede hasta 2 casillas sin dejar de mirar al frente.',
+  },
+  LONG_SHOT: {
+    id: 'LONG_SHOT', name: 'Disparo largo', icon: '🏹', cooldownMs: 3000, triggersGcd: true,
+    kind: 'RAY', power: 20, range: 7, description: 'Flecha en línea recta de gran alcance (7 casillas).',
+  },
+  // Clérigo
+  MACE: {
+    id: 'MACE', name: 'Maza', icon: '🔨', cooldownMs: 1300, triggersGcd: true,
+    kind: 'MELEE', power: 13, description: 'Mazazo a la casilla frontal.',
+  },
+  BLESSING: {
+    id: 'BLESSING', name: 'Bendición', icon: '🕊️', cooldownMs: 8000, triggersGcd: false,
+    kind: 'WARD', range: 2, durationMs: 2500, mitigation: 0.6, description: 'Durante 2,5 s, tú y los compañeros a 2 casillas o menos recibís un 60 % menos de daño.',
+  },
+  HOLY_LIGHT: {
+    id: 'HOLY_LIGHT', name: 'Luz sagrada', icon: '🌟', cooldownMs: 3500, triggersGcd: true,
+    kind: 'RAY', power: 17, heal: 25, range: 5, description: 'Luz en línea recta (5 casillas): daña a un enemigo o cura 25 PV a un compañero herido. Atraviesa a los compañeros sanos.',
+  },
+  // Común
   POTION: {
-    id: 'POTION', name: 'Poción', hotkey: '4', icon: '🧪', cooldownMs: 15000, triggersGcd: false,
+    id: 'POTION', name: 'Poción', icon: '🧪', cooldownMs: 15000, triggersGcd: false,
     kind: 'HEAL', heal: 40, description: 'Restaura 40 PV. No activa el enfriamiento global.',
   },
 };
 
-export const SKILL_ORDER: SkillId[] = ['STRIKE', 'BLOCK', 'BOLT', 'POTION'];
+/** Una habilidad por tecla (1 a 4). */
+export type SkillBar = readonly [SkillId, SkillId, SkillId, SkillId];
 
 export interface ClassDef {
   label: string;
   maxHp: number;
   stats: CombatStats;
-  /** Nombre del ataque a distancia en la barra de habilidades. */
-  boltName: string;
+  /** Teclas 1 a 4. La 2 es siempre la respuesta a un golpe anunciado. */
+  skills: SkillBar;
 }
 
+// El bloqueo del guerrero y del clérigo es el de un escudo básico: cuando haya
+// equipo, dependerá del que lleven puesto (ADR-0023).
 export const CLASSES: Record<CharacterClass, ClassDef> = {
-  WARRIOR: { label: 'Guerrero', maxHp: 130, stats: { attack: 12, defense: 4, haste: 0 }, boltName: 'Hacha arrojadiza' },
-  MAGE: { label: 'Mago', maxHp: 85, stats: { attack: 20, defense: 1, haste: 15 }, boltName: 'Rayo arcano' },
-  RANGER: { label: 'Explorador', maxHp: 100, stats: { attack: 16, defense: 2, haste: 10 }, boltName: 'Disparo' },
-  CLERIC: { label: 'Clérigo', maxHp: 110, stats: { attack: 9, defense: 3, haste: 5 }, boltName: 'Luz sagrada' },
+  WARRIOR: {
+    label: 'Guerrero', maxHp: 130, stats: { attack: 12, defense: 4, haste: 0, block: 25 },
+    skills: ['HEAVY_STRIKE', 'CHARGE', 'THROWN_AXE', 'POTION'],
+  },
+  MAGE: {
+    label: 'Mago', maxHp: 85, stats: { attack: 20, defense: 1, haste: 15, block: 0 },
+    skills: ['ARCANE_TOUCH', 'BLINK', 'ARCANE_BOLT', 'POTION'],
+  },
+  RANGER: {
+    label: 'Explorador', maxHp: 100, stats: { attack: 16, defense: 2, haste: 10, block: 0 },
+    skills: ['DAGGER', 'STEP_BACK', 'LONG_SHOT', 'POTION'],
+  },
+  CLERIC: {
+    label: 'Clérigo', maxHp: 110, stats: { attack: 9, defense: 3, haste: 5, block: 15 },
+    skills: ['MACE', 'BLESSING', 'HOLY_LIGHT', 'POTION'],
+  },
 };
 
 export interface EnemyDef {
@@ -91,7 +165,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   SKELETON: {
     name: 'Esqueleto',
     maxHp: 70,
-    stats: { attack: 0, defense: 2, haste: 0 },
+    stats: { attack: 0, defense: 2, haste: 0, block: 0 },
     attackPower: 16,
     attackIntervalMs: 2500,
     windupMs: 900,
@@ -105,7 +179,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   RAT: {
     name: 'Rata gigante',
     maxHp: 28,
-    stats: { attack: 0, defense: 0, haste: 0 },
+    stats: { attack: 0, defense: 0, haste: 0, block: 0 },
     attackPower: 9,
     attackIntervalMs: 1500,
     windupMs: 550,
@@ -119,7 +193,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   OGRE: {
     name: 'Ogro',
     maxHp: 170,
-    stats: { attack: 10, defense: 5, haste: 0 },
+    stats: { attack: 10, defense: 5, haste: 0, block: 0 },
     attackPower: 30,
     attackIntervalMs: 3800,
     windupMs: 1400,
@@ -133,7 +207,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   CULTIST: {
     name: 'Acólito',
     maxHp: 50,
-    stats: { attack: 0, defense: 1, haste: 0 },
+    stats: { attack: 0, defense: 1, haste: 0, block: 0 },
     attackPower: 18,
     attackIntervalMs: 3200,
     windupMs: 1100,
@@ -158,21 +232,33 @@ export function skillCooldownFor(entity: Pick<Entity, 'stats'>, skill: SkillId):
 
 /**
  * Daño = potencia * (1 + ataque/100) * variación(0.85..1.15) - defensa,
- * mínimo 1, multiplicado por (1 - mitigación) si el objetivo bloquea.
+ * mínimo 1, multiplicado por (1 - mitigación) si hay bloqueo o bendición.
  */
 export function computeDamage(params: {
   power: number;
   attack: number;
   defense: number;
-  blocking: boolean;
-  mitigation?: number;
+  /** Fracción evitada (0 = nada). */
+  mitigation: number;
   rng: Rng;
 }): number {
   const variance = 0.85 + params.rng() * 0.3;
   const raw = params.power * (1 + params.attack / 100) * variance - params.defense;
-  const base = Math.max(1, raw);
-  const mitigated = params.blocking ? base * (1 - (params.mitigation ?? SKILLS.BLOCK.mitigation ?? 0.7)) : base;
-  return Math.max(1, Math.round(mitigated));
+  return Math.max(1, Math.round(Math.max(1, raw) * (1 - params.mitigation)));
+}
+
+/** ¿Llega el golpe por la casilla hacia la que mira `target`? (los ataques son siempre en línea recta). */
+export function isFrontal(target: Pick<Entity, 'x' | 'y' | 'facing'>, source: { x: number; y: number }): boolean {
+  const v = DIR_VECTORS[target.facing];
+  const dx = source.x - target.x;
+  const dy = source.y - target.y;
+  return dx * v.dx + dy * v.dy > 0 && dx * v.dy === 0 && dy * v.dx === 0;
+}
+
+/** Bloqueo pasivo: solo de frente y con la probabilidad de la ficha, hasta el tope. */
+export function rollBlock(target: Entity, source: { x: number; y: number }, rng: Rng): boolean {
+  const chance = Math.min(MAX_BLOCK_CHANCE, target.stats.block);
+  return chance > 0 && isFrontal(target, source) && rng() * 100 < chance;
 }
 
 export type SkillCheck = { ok: true } | { ok: false; reason: 'DEAD' | 'GCD' | 'COOLDOWN' };
@@ -194,8 +280,8 @@ export function applySkillCooldowns(entity: Entity, skill: SkillId, now: number)
   }
 }
 
-export function isBlocking(entity: Entity, now: number): boolean {
-  return now < entity.blockUntil;
+export function isWarded(entity: Entity, now: number): boolean {
+  return now < entity.wardUntil;
 }
 
 /** Aplica daño y devuelve true si la entidad muere. */

@@ -9,12 +9,14 @@ import type {
   SkillId,
   TurnDirection,
 } from './types.js';
+import { SKILL_IDS } from './types.js';
 
 /**
  * v2: JOIN con token de sesión y mazmorra; WELCOME con info de sala.
  * v3: botín, llaves, cofres, temporizadores y nuevos enemigos en el snapshot.
+ * v4: habilidades propias de cada clase, bloqueo pasivo y bendición.
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const MAX_CHAT_LENGTH = 140;
 export const MAX_NAME_LENGTH = 20;
 /** Códigos de invitación de grupo: sin 0/O ni 1/I, para dictarlos sin errores. */
@@ -103,7 +105,6 @@ export type ServerMessage =
 
 const MOVE_DIRS: readonly MoveDirection[] = ['FORWARD', 'BACKWARD', 'STRAFE_LEFT', 'STRAFE_RIGHT'];
 const TURN_DIRS: readonly TurnDirection[] = ['LEFT', 'RIGHT'];
-const SKILL_IDS: readonly SkillId[] = ['STRIKE', 'BLOCK', 'BOLT', 'POTION'];
 const CLASS_IDS: readonly CharacterClass[] = ['WARRIOR', 'MAGE', 'RANGER', 'CLERIC'];
 
 function oneOf<T extends string>(list: readonly T[], v: unknown): v is T {

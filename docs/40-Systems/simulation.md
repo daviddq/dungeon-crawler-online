@@ -45,11 +45,11 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 
 ## Events (`GameEvent`)
 
-`LOG`, `CHAT`, `DAMAGE`, `HEAL`, `SKILL_USED`, `WINDUP`, `MISS`, `DEATH`, `RESPAWN`, `TRIGGER`, `DOOR`, `BUMP`, `CLEARED`. The client uses them for the log, floating numbers, effects and sprite poses (see [[sprites]]).
+`LOG`, `CHAT`, `DAMAGE`, `HEAL`, `SKILL_USED`, `WINDUP`, `INTERRUPT`, `MISS`, `DEATH`, `RESPAWN`, `TRIGGER`, `DOOR`, `BUMP`, `CLEARED`. The client uses them for the log, floating numbers, effects and sprite poses (see [[sprites]]).
 
 ## Tests
 
-`packages/shared/test/simulation.test.ts`, run with `npm test` (which also runs the server tests, see [[server]]). 13 tests:
+`packages/shared/test/simulation.test.ts`, run with `npm test` (which also runs the server tests, see [[server]]). 12 tests:
 
 1. The test map is 12×12 and valid.
 2. `canMoveTo` blocks walls, pits, closed doors and occupied tiles.
@@ -59,10 +59,11 @@ The authoritative implementation of the rules. The server (`Room`) and the brows
 6. The enemy telegraphs and hits the tile in front; dodging avoids the damage.
 7. An away player is neither chased nor attacked, and is again once back.
 8. A player who drops during a wind-up stops being the target, and the blow is cancelled.
-9. GCD and per-skill cooldowns are respected.
-10. `parseClientMessage` rejects invalid messages.
-11. `parseClientMessage` accepts `JOIN.party` as `new` or a normalised invite code, and drops invalid codes.
-12. `parseClientMessage` keeps a valid `JOIN.resume` and drops a malformed one.
-13. `lintDungeon` accepts the test map and catches broken links, a misplaced exit and an unreachable exit.
+9. `parseClientMessage` rejects invalid messages.
+10. `parseClientMessage` accepts `JOIN.party` as `new` or a normalised invite code, and drops invalid codes.
+11. `parseClientMessage` keeps a valid `JOIN.resume` and drops a malformed one.
+12. `lintDungeon` accepts the test map and catches broken links, a misplaced exit and an unreachable exit.
+
+`skills.test.ts` covers the class skills: cooldowns, key 2 outside the GCD, charge and interruption, step back, leap (over enemies, not over pits), blessing, holy light, ranges, and passive block only from the front and with its cap.
 
 **Any rule change should come with a test here.** The simulation is the only part of the project that is easy to test in isolation.

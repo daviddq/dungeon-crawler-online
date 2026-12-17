@@ -14,7 +14,7 @@ code: packages/client/src/game/controls.ts, Input.ts, hud/Hud.ts, hud/Minimap.ts
 | `Q`, `E` | Strafe (default scheme) |
 | `F` or click on the scene | Interact with levers, manual doors, key doors and chests |
 | `M` | Mute or unmute the sound ([[audio]]) |
-| `1` or `Space`, `2`, `3`, `4` | Strike, Block, Spell or shot, Potion |
+| `1` or `Space`, `2`, `3`, `4` | Skills of your class: attack, answer to a telegraphed blow, ranged, potion (see [[combat]]) |
 | `Enter` | Chat. The text also appears as a speech bubble over the speaker in the scene, and over the middle of your own screen when you speak (see [[scene-rendering]]) |
 
 ### Key schemes
@@ -70,9 +70,9 @@ The name is the character's, not the account's. Name and class are remembered (`
 | Top centre | **Target:** the enemy in front of you, with its health and the "¡PREPARA UN GOLPE!" warning |
 | Top right | **Party:** portraits with health and class. In online mode these are the real teammates. In offline mode there are 3 simulated allies (`MockParty`) that do not exist in the simulation |
 | Bottom left | **Log and chat:** messages coloured by tone (`info`, `combat`, `warn`, `success`, `system`, `chat`) |
-| Bottom centre | **Clickable d-pad** with each button's key in its corner and the ⚙ scheme button; **4-skill bar** with animated cooldowns and a GCD bar |
+| Bottom centre | **Clickable d-pad** with each button's key in its corner and the ⚙ scheme button; **4-skill bar** of your class, with animated cooldowns and a GCD bar |
 | Bottom right | **Mechanisms:** plates pressed, doors open (moving walls are not counted), enemies standing, a countdown for each running timer (levers and `HOLD` plates), and the **party loot**: gold and a coloured chip per key. The panel flashes when loot is gained |
-| Full screen | Damage vignette, death overlay with respawn countdown, "¡MAZMORRA SUPERADA!" with the party's gold |
+| Full screen | Damage vignette (blue when the blow is blocked or blessed), golden glow while blessed, death overlay with respawn countdown, "¡MAZMORRA SUPERADA!" with the party's gold |
 
 ### Interaction hints
 

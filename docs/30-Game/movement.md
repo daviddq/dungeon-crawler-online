@@ -36,6 +36,10 @@ The simulation adds two more reasons: `COOLDOWN`, when a step arrives too early,
 
 The client queues up to 3 commands and repeats the step while the key is held (see [[controls-and-hud]]). The server does not trust that pace: it checks it again.
 
+## Movement skills
+
+`CHARGE`, `STEP_BACK` and `BLINK` move a player up to 2 tiles at once (see [[combat]]). They follow the same blocking rules, except that `BLINK` passes over creatures. The next step waits the usual 170 ms. The client interpolates them in the same 150 ms and plays no footsteps.
+
 ## Effects on entering a tile
 
 On arrival (`onEnterTile`):

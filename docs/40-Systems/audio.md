@@ -25,7 +25,8 @@ All game sound is synthesised in the browser with the Web Audio API: filtered no
 | Event | Sound |
 |---|---|
 | `DAMAGE` | Thud (melee), zap (spell), metallic clang when blocked, plus a "shing" for spikes |
-| `SKILL_USED` | Swing (strike), shield (block), rising spell (bolt) |
+| `SKILL_USED` | By kind: swing (`MELEE`), rising spell or weapon whoosh (`RAY`: the axe and the arrow), rush (`CHARGE`, `RETREAT`), whistle (`BLINK`), chord (`WARD`) |
+| `INTERRUPT` | Soft metallic clang |
 | `HEAL` | Bubbles and a chime |
 | `WINDUP` | Per enemy: rattle (skeleton), squeak (rat), growl (ogre), chant (acolyte) |
 | `MISS` (enemies) | Swing |

@@ -2,6 +2,7 @@
 import {
   BIOME_LABELS,
   canUseSkill,
+  CLASSES,
   ENEMIES,
   getTile,
   isManualDoor,
@@ -57,6 +58,8 @@ export class Game {
   private readonly sfx = new Sfx();
   /** Última casilla conocida de cada entidad, para las pisadas de los demás. */
   private lastCells = new Map<string, string>();
+  /** Enemigos que preparan un golpe contra mi casilla: si fallan, lo he esquivado. */
+  private readonly threats = new Set<string>();
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -80,6 +83,10 @@ export class Game {
         toggleSound: () => this.hud.addLog(this.sfx.toggleMute() ? 'Sonido desactivado (M).' : 'Sonido activado (M).', 'system'),
         sendMovement: (cmd) => this.sendMovement(cmd),
         sendAction: (cmd) => this.sendAction(cmd),
+        useSkillSlot: (slot) => {
+          const skill = CLASSES[this.join.characterClass].skills[slot];
+          if (skill) this.sendAction({ type: 'SKILL', skill });
+        },
       },
       canvas,
       keyScheme,
@@ -130,6 +137,7 @@ export class Game {
     this.minimap.setMap(this.map);
     this.sfx.setMap(this.map);
     this.lastCells.clear();
+    this.threats.clear();
     this.hud.show(this.connection.mode, this.map.name, this.join.characterClass, this.keyScheme);
     this.hud.setParty(room.party ?? null, room.party ? inviteUrl(room) : '');
     if (reconnecting) {
@@ -235,11 +243,33 @@ export class Game {
         break;
       case 'SKILL_USED': {
         const pos = ev.sourceId === myId ? undefined : at(ev.sourceId);
-        if (ev.skill === 'STRIKE') this.sfx.swing(pos);
-        else if (ev.skill === 'BLOCK') this.sfx.shield(pos);
-        else if (ev.skill === 'BOLT') this.sfx.cast(pos);
+        switch (SKILLS[ev.skill].kind) {
+          case 'MELEE':
+            this.sfx.swing(pos);
+            break;
+          case 'RAY':
+            // Hacha y flecha cortan el aire; lo demás es magia.
+            if (ev.skill === 'THROWN_AXE' || ev.skill === 'LONG_SHOT') this.sfx.throwWeapon(pos);
+            else this.sfx.cast(pos);
+            break;
+          case 'CHARGE':
+          case 'RETREAT':
+            this.sfx.dash(pos);
+            break;
+          case 'BLINK':
+            this.sfx.blink(pos);
+            break;
+          case 'WARD':
+            this.sfx.ward(pos);
+            break;
+          default:
+            break;
+        }
         break;
       }
+      case 'INTERRUPT':
+        this.sfx.clang(at(ev.targetId), 0.6);
+        break;
       case 'WINDUP':
         this.sfx.windup(at(ev.sourceId)?.enemyType, at(ev.sourceId) ?? ev);
         break;
@@ -363,9 +393,10 @@ export class Game {
         break;
       case 'DAMAGE': {
         const target = this.nameOf(ev.targetId);
-        const blocked = ev.blocked ? ' (bloqueado)' : '';
+        const blocked = ev.blocked ? ' (parado con el escudo)' : ev.warded ? ' (bendición)' : '';
         if (ev.targetId === myId) {
-          this.hud.flashDamage(ev.blocked);
+          if (ev.sourceId) this.threats.delete(ev.sourceId);
+          this.hud.flashDamage(ev.blocked || ev.warded === true);
           this.hud.portraitHit(ev.targetId);
           if (ev.cause === 'TRAP') this.hud.addLog(`Las púas te hieren: −${ev.amount} PV.`, 'warn');
           else if (ev.cause === 'SPELL') this.hud.addLog(`El rayo de ${this.nameOf(ev.sourceId)} te alcanza: −${ev.amount} PV${blocked}.`, 'warn');
@@ -379,25 +410,28 @@ export class Game {
         break;
       }
       case 'HEAL':
-        if (ev.targetId === myId) this.hud.addLog(`Bebes una poción: +${ev.amount} PV.`, 'success');
+        if (ev.targetId === myId) {
+          this.hud.addLog(ev.sourceId ? `La luz de ${this.nameOf(ev.sourceId)} te cura: +${ev.amount} PV.` : `Bebes una poción: +${ev.amount} PV.`, 'success');
+        } else if (ev.sourceId === myId) {
+          this.hud.addLog(`Tu luz cura a ${this.nameOf(ev.targetId)}: +${ev.amount} PV.`, 'success');
+        }
         break;
       case 'SKILL_USED':
-        if (ev.sourceId !== myId) break;
-        if (ev.skill === 'STRIKE') this.hud.swing();
-        if (ev.skill === 'BLOCK') {
-          this.hud.addLog('Alzas el escudo.', 'info');
-          this.hud.flashDamage(true);
-        }
-        if (ev.skill === 'BOLT' && !ev.targetId) this.hud.addLog(`Tu ${SKILLS.BOLT.name.toLowerCase()} se pierde en la oscuridad.`, 'info');
+        this.skillFeedback(ev);
+        break;
+      case 'INTERRUPT':
+        this.threats.delete(ev.targetId);
         break;
       case 'WINDUP': {
         const me = this.me();
         if (me && ev.x === me.x && ev.y === me.y) {
+          this.threats.add(ev.sourceId);
           const type = this.entityIndex.get(ev.sourceId)?.enemyType;
+          const answer = `usa ${SKILLS[CLASSES[this.join.characterClass].skills[1]].name} (2)`;
           this.hud.addLog(
             type && ENEMIES[type].range
-              ? `¡${this.nameOf(ev.sourceId)} carga un rayo! ¡Sal de su línea o bloquea!`
-              : `¡${this.nameOf(ev.sourceId)} alza su arma! ¡Apártate o bloquea!`,
+              ? `¡${this.nameOf(ev.sourceId)} carga un rayo! ¡Sal de su línea o ${answer}!`
+              : `¡${this.nameOf(ev.sourceId)} alza su arma! ¡Apártate o ${answer}!`,
             'warn',
           );
         }
@@ -408,11 +442,8 @@ export class Game {
         break;
       case 'MISS':
         if (ev.sourceId === myId) this.hud.addLog('Golpeas el aire.', 'info');
-        else if (this.entityIndex.get(ev.sourceId)?.kind === 'ENEMY') {
-          const me = this.me();
-          if (me && Math.abs(me.x - ev.x) + Math.abs(me.y - ev.y) <= 1) {
-            this.hud.addLog(`¡Esquivas! ${this.nameOf(ev.sourceId)} golpea el aire.`, 'success');
-          }
+        else if (this.threats.delete(ev.sourceId) && this.me()?.alive) {
+          this.hud.addLog(`¡Esquivas! ${this.nameOf(ev.sourceId)} golpea el aire.`, 'success');
         }
         break;
       case 'BUMP':
@@ -427,6 +458,22 @@ export class Game {
     }
   }
 
+  /** Respuesta en pantalla a una habilidad: la propia, o una bendición que me alcanza. */
+  private skillFeedback(ev: Extract<GameEvent, { type: 'SKILL_USED' }>): void {
+    const mine = ev.sourceId === this.myId;
+    const def = SKILLS[ev.skill];
+    if (def.kind === 'WARD') {
+      const me = this.me();
+      if (me && me.wardUntil > this.connection.serverNow()) {
+        this.hud.addLog(mine ? 'Una luz protectora te envuelve.' : `${this.nameOf(ev.sourceId)} te bendice: recibes menos daño.`, 'success');
+      }
+      return;
+    }
+    if (!mine) return;
+    if (def.kind === 'MELEE' || (def.kind === 'CHARGE' && ev.targetId)) this.hud.swing();
+    if (def.kind === 'RAY' && !ev.targetId) this.hud.addLog(`Tu ${def.name.toLowerCase()} se pierde en la oscuridad.`, 'info');
+  }
+
   // ------------------------------------------------------------ frame
   private interactionHint(me: Entity): { hint: string; target: Entity | null } {
     const map = this.map;
@@ -438,7 +485,8 @@ export class Game {
     }
     if (target) return { hint: '', target };
     // Enemigo visible en línea recta
-    for (let i = 2; i <= 5 && !target; i++) {
+    const reach = SKILLS[CLASSES[this.join.characterClass].skills[2]].range ?? 5;
+    for (let i = 2; i <= reach && !target; i++) {
       const p = step(me.x, me.y, me.facing, i);
       const t = getTile(map, p.x, p.y);
       if (!t || t.type === 'WALL' || (t.door && !t.door.isOpen)) break;
@@ -479,7 +527,7 @@ export class Game {
         hp: e.hp,
         maxHp: e.maxHp,
         alive: e.alive,
-        blocking: now < e.blockUntil,
+        warded: now < e.wardUntil,
         away: e.away === true,
         isMe: e.id === me.id,
         simulated: false,

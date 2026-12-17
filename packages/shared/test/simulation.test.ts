@@ -121,17 +121,6 @@ test('un jugador que se desconecta en pleno ataque deja de ser el objetivo', () 
   assert.equal(p.hp, p.maxHp, 'el golpe preparado se cancela');
 });
 
-test('los enfriamientos (GCD y por habilidad) se respetan', () => {
-  const sim = newSim();
-  const p = sim.addPlayer('p1', 'Ana', 'WARRIOR');
-  sim.handleCommand('p1', { type: 'SKILL', skill: 'BLOCK' }, 1000);
-  const firstBlock = p.blockUntil;
-  assert.ok(firstBlock > 1000);
-  sim.handleCommand('p1', { type: 'SKILL', skill: 'BLOCK' }, 1500);
-  assert.equal(p.blockUntil, firstBlock, 'no debería reactivarse en enfriamiento');
-  assert.ok(p.cooldownUntil > 1000);
-});
-
 test('parseClientMessage rechaza mensajes inválidos', () => {
   assert.equal(parseClientMessage('{"type":"MOVE","dir":"UP"}'), null);
   assert.equal(parseClientMessage('nope'), null);

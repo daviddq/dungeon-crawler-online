@@ -7,7 +7,7 @@ code: packages/shared/src/protocol.ts
 
 JSON over WebSocket. Defined in `shared`, so client and server share the types. See [[0003-authoritative-ws-server]]. Accounts and dungeon editing use the HTTP API, not this protocol (see [[server]]).
 
-`PROTOCOL_VERSION = 3` (since 2026-12-12: v3 added `timers`, `used` and `loot` to the snapshot, the `PROJECTILE`, `LOOT` and `UNLOCK` events and three enemy types; v2 added the token, dungeon and room info). **Bump it whenever the messages or snapshots change incompatibly, and deploy client and server together** (see [[deployment]]). On a mismatch the server answers `ERROR` asking the player to reload.
+`PROTOCOL_VERSION = 4` (since 2026-12-17: v4 replaced the skill ids with those of each class, `blockUntil` with `wardUntil` in the entities, and added `stats.block`, `DAMAGE.warded`, `HEAL.sourceId` and the `INTERRUPT` event; v3 added `timers`, `used` and `loot` to the snapshot, the `PROJECTILE`, `LOOT` and `UNLOCK` events and three enemy types; v2 added the token, dungeon and room info). **Bump it whenever the messages or snapshots change incompatibly, and deploy client and server together** (see [[deployment]]). On a mismatch the server answers `ERROR` asking the player to reload.
 
 ## Client → server
 
@@ -17,7 +17,7 @@ JSON over WebSocket. Defined in `shared`, so client and server share the types. 
 | `MOVE` | `dir`: `FORWARD`, `BACKWARD`, `STRAFE_LEFT` or `STRAFE_RIGHT` |
 | `TURN` | `dir`: `LEFT` or `RIGHT` |
 | `INTERACT` | none |
-| `SKILL` | `skill`: `STRIKE`, `BLOCK`, `BOLT` or `POTION` |
+| `SKILL` | `skill`: one of `SKILL_IDS`. The simulation ignores it if it does not belong to the player's class (see [[combat]]) |
 | `CHAT` | `text` (≤ 140 characters) |
 
 ## Server → client

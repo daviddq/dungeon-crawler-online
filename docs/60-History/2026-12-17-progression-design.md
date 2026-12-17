@@ -1,10 +1,10 @@
 ---
 tags: [history, session]
 date: 2026-12-17
-commits: docs only
+commits: db3b5fc and the next one
 ---
 
-# 2026-12-17 · Progression design
+# 2026-12-17 · Progression design and class skills
 
 ## Request
 
@@ -12,8 +12,14 @@ commits: docs only
 
 ## What was done
 
-- Read the rules, the server and the `characters` table, and proposed a design over several rounds. No code was changed.
+- Read the rules, the server and the `characters` table, and proposed a design over several rounds.
 - Wrote [[0023-progression-levels-and-rewards]] and updated [[vision]], [[roadmap]] and [[current-state]].
+- Built its first step: three skills per class, key 2 as the answer to a telegraphed blow, and passive block (see [[combat]]). Protocol v4.
+- Client: skill bar by class, new sounds, a thrown axe and an arrow, the blessing's halo and glow, and log messages that name the skill to use.
+
+## Checks
+
+Build and 91 tests pass. Simulated duels against every enemy, before and after, take similar times. In the browser, offline: charge and interruption, leap over a skeleton, step back, long shot, holy light on a teammate and blessing. Online against a local server: joining with protocol v4 and one strike. Not checked: a real game with two people, and how the new sounds sound.
 
 ## Decisions
 
@@ -28,4 +34,5 @@ commits: docs only
 
 - **Confirm how authors validate.** The ADR assumes a borrowed character of the dungeon's level. The user was asked twice and has not answered.
 - All the numbers are untested starting values.
-- Build it, starting with the class skills.
+- Deploy the class skills: server and client together, because the protocol changes.
+- Build the next step, saved characters with XP and levels.

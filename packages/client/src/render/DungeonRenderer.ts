@@ -55,6 +55,7 @@ import {
 const ATTACK_POSE_MS = 320;
 const CAST_POSE_MS = 420;
 const HURT_POSE_MS = 260;
+const BLOCK_POSE_MS = 450;
 const STEP_POSE_MS = 280;
 const DYING_POSE_MS = 300;
 /** Los restos quedan en el suelo este tiempo y luego se desvanecen. */
@@ -213,6 +214,9 @@ interface EntityVisual {
   attackUntil: number;
   castUntil: number;
   blockUntil: number;
+  /** Halo de la bendición (solo jugadores). */
+  ward: THREE.Sprite | null;
+  wardUntil: number;
   hurtUntil: number;
   stepUntil: number;
   stepCount: number;
@@ -304,6 +308,7 @@ export class DungeonRenderer {
   private readonly flameTex = flameTexture();
   private readonly glowTex = glowTexture();
   private readonly boltTex = glowTexture('#f2e6ff', 'rgba(140,60,255,0)');
+  private readonly holyTex = glowTexture('#fff8dc', 'rgba(255,190,60,0)');
   private readonly playerLight: THREE.PointLight;
   private myId: string | null = null;
   /** Bocadillo del propio jugador, fijo en pantalla. */
@@ -1150,7 +1155,7 @@ export class DungeonRenderer {
     for (const e of snapshot.entities) {
       if (e.id === this.myId) continue;
       seen.add(e.id);
-      this.syncEntity(e, now);
+      this.syncEntity(e, now, now + e.wardUntil - snapshot.now);
     }
     for (const [id, v] of this.entities) {
       if (!seen.has(id)) {
@@ -1160,7 +1165,8 @@ export class DungeonRenderer {
     }
   }
 
-  private syncEntity(e: Entity, now: number): void {
+  /** `wardUntil`: fin de la bendición en el reloj del renderizado. */
+  private syncEntity(e: Entity, now: number, wardUntil: number): void {
     let v = this.entities.get(e.id);
     const target = new THREE.Vector3(worldX(e.x), 0, worldZ(e.y));
     if (!v) {
@@ -1191,6 +1197,7 @@ export class DungeonRenderer {
       group.add(sprite);
       let hp: EntityVisual['hp'] = null;
       let alert: THREE.Sprite | null = null;
+      let ward: THREE.Sprite | null = null;
       if (e.kind === 'ENEMY') {
         hp = createHealthBar();
         hp.sprite.position.y = 2.08;
@@ -1204,6 +1211,11 @@ export class DungeonRenderer {
         label.position.y = 2.1;
         label.scale.set(1.2, 0.45, 1);
         group.add(label);
+        ward = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.holyTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+        ward.scale.set(1.7, 2.5, 1);
+        ward.position.y = 0.95;
+        ward.visible = false;
+        group.add(ward);
       }
       group.position.copy(target);
       this.scene.add(group);
@@ -1212,12 +1224,13 @@ export class DungeonRenderer {
         from: target.clone(), to: target.clone(), t0: now,
         flashUntil: 0, lungeUntil: 0, lungeDir: new THREE.Vector3(), deathAt: null, windup: false,
         sheet, facing: e.facing,
-        attackUntil: 0, castUntil: 0, blockUntil: 0, hurtUntil: 0, stepUntil: 0, stepCount: 0,
+        attackUntil: 0, castUntil: 0, blockUntil: 0, ward, wardUntil: 0, hurtUntil: 0, stepUntil: 0, stepCount: 0,
         bubble: null,
       };
       this.entities.set(e.id, v);
     }
     v.facing = e.facing;
+    v.wardUntil = wardUntil;
     if (!v.to.equals(target)) {
       v.from.copy(v.group.position);
       v.to.copy(target);
@@ -1256,8 +1269,9 @@ export class DungeonRenderer {
         const v = this.entities.get(ev.targetId);
         if (v) {
           v.flashUntil = now + 140;
-          if (!ev.blocked) v.hurtUntil = now + HURT_POSE_MS;
-          this.spawnFloatingText(`-${ev.amount}`, ev.blocked ? '#9ec5ff' : '#ff5a3a', v.group.position, now);
+          if (ev.blocked) v.blockUntil = now + BLOCK_POSE_MS;
+          else v.hurtUntil = now + HURT_POSE_MS;
+          this.spawnFloatingText(`-${ev.amount}`, ev.blocked ? '#9ec5ff' : ev.warded ? '#ffe08a' : '#ff5a3a', v.group.position, now);
         }
         if (ev.cause === 'TRAP') {
           const target = entities.get(ev.targetId);
@@ -1271,19 +1285,39 @@ export class DungeonRenderer {
       }
       case 'SKILL_USED': {
         const caster = this.entities.get(ev.sourceId);
+        const { kind } = SKILLS[ev.skill];
         if (caster) {
-          if (ev.skill === 'STRIKE') caster.attackUntil = now + ATTACK_POSE_MS;
-          else if (ev.skill === 'BOLT') caster.castUntil = now + CAST_POSE_MS;
-          else if (ev.skill === 'BLOCK') caster.blockUntil = now + (SKILLS.BLOCK.durationMs ?? 0);
+          if (kind === 'MELEE' || kind === 'CHARGE') caster.attackUntil = now + ATTACK_POSE_MS;
+          else if (kind === 'RAY' || kind === 'WARD' || kind === 'BLINK') caster.castUntil = now + CAST_POSE_MS;
         }
-        if (ev.skill !== 'BOLT') break;
+        if (kind === 'BLINK' && caster) {
+          // Un destello donde estaba y otro donde cae (el propio salto se ve con la cámara).
+          this.spawnPuff(caster.from, now);
+          this.spawnPuff(caster.to, now);
+        }
+        if (kind !== 'RAY') break;
         const src = entities.get(ev.sourceId);
         if (!src) break;
         const from = ev.sourceId === this.myId
           ? this.camera.position.clone().add(new THREE.Vector3(0.2, -0.25, 0))
           : new THREE.Vector3(worldX(src.x), 1.1, worldZ(src.y));
         const to = new THREE.Vector3(worldX(ev.toX), 1.1, worldZ(ev.toY));
-        this.spawnBolt(from, to, now);
+        if (ev.skill === 'THROWN_AXE' || ev.skill === 'LONG_SHOT') this.spawnWeapon(ev.skill === 'LONG_SHOT' ? 'ARROW' : 'AXE', from, to, now);
+        else this.spawnBolt(from, to, now, ev.skill === 'HOLY_LIGHT' ? this.holyTex : this.boltTex);
+        break;
+      }
+      case 'HEAL': {
+        const v = this.entities.get(ev.targetId);
+        if (v && ev.amount > 0) this.spawnFloatingText(`+${ev.amount}`, '#7ee08a', v.group.position, now);
+        break;
+      }
+      case 'INTERRUPT': {
+        const v = this.entities.get(ev.targetId);
+        if (!v) break;
+        // El estado ya dice que no prepara nada: que no parezca que ha golpeado.
+        v.lungeUntil = 0;
+        v.attackUntil = 0;
+        this.spawnFloatingText('¡Interrumpido!', '#ffd27a', v.group.position, now, 34, 1.3);
         break;
       }
       case 'LOOT': {
@@ -1398,9 +1432,9 @@ export class DungeonRenderer {
     b.sprite.position.y = Math.max(BUBBLE_MIN_Y, Math.min(BUBBLE_BASE_Y, top - h));
   }
 
-  private spawnFloatingText(text: string, color: string, at: THREE.Vector3, now: number): void {
-    const s = textSprite(text, color, 60);
-    s.position.set(at.x + (Math.random() - 0.5) * 0.3, 2.2, at.z);
+  private spawnFloatingText(text: string, color: string, at: THREE.Vector3, now: number, size = 60, y = 2.2): void {
+    const s = textSprite(text, color, size);
+    s.position.set(at.x + (Math.random() - 0.5) * 0.3, y, at.z);
     this.scene.add(s);
     const t0 = now;
     const mat = s.material;
@@ -1408,7 +1442,7 @@ export class DungeonRenderer {
       object: s,
       update: (t) => {
         const k = (t - t0) / 900;
-        s.position.y = 2.2 + k * 0.7;
+        s.position.y = y + k * 0.7;
         mat.opacity = 1 - k;
         return k < 1;
       },
@@ -1503,6 +1537,44 @@ export class DungeonRenderer {
           return false;
         }
         return true;
+      },
+    });
+  }
+
+  /** Destello del salto del mago. */
+  private spawnPuff(at: THREE.Vector3, now: number): void {
+    const s = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.boltTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
+    );
+    s.position.set(at.x, 1, at.z);
+    this.scene.add(s);
+    this.fx.push({
+      object: s,
+      update: (t) => {
+        const k = clamp01((t - now) / 320);
+        s.scale.set(0.5 + k * 1.1, 1 + k * 1.4, 1);
+        s.material.opacity = 1 - k;
+        return k < 1;
+      },
+    });
+  }
+
+  /** Hacha que gira o flecha: vuela de `from` a `to` y desaparece al llegar. */
+  private spawnWeapon(kind: 'AXE' | 'ARROW', from: THREE.Vector3, to: THREE.Vector3, now: number): void {
+    const model = weaponModel(kind);
+    const pivot = new THREE.Group();
+    pivot.add(model);
+    pivot.position.copy(from);
+    pivot.lookAt(to);
+    this.scene.add(pivot);
+    const dur = Math.max(120, from.distanceTo(to) * (kind === 'ARROW' ? 28 : 55));
+    this.fx.push({
+      object: pivot,
+      update: (t) => {
+        const k = (t - now) / dur;
+        pivot.position.lerpVectors(from, to, Math.min(1, k));
+        if (kind === 'AXE') model.rotation.x = (t - now) / 55;
+        return k < 1;
       },
     });
   }
@@ -1691,6 +1763,11 @@ export class DungeonRenderer {
     if (now < v.flashUntil) {
       r = g = bl = 2.2;
     }
+    if (v.ward) {
+      const left = v.wardUntil - now;
+      v.ward.visible = left > 0 && v.deathAt === null;
+      v.ward.material.opacity = Math.min(1, left / 300) * (0.32 + 0.08 * Math.sin(now / 180));
+    }
     v.material.color.setRGB(r, g, bl);
     if (v.sheet) {
       this.updateSheetFrame(v, v.sheet, now);
@@ -1766,6 +1843,40 @@ export class DungeonRenderer {
     v.material.opacity = opacity;
     v.group.visible = opacity > 0;
   }
+}
+
+const weaponMaterial = (color: string) => new THREE.MeshBasicMaterial({ color });
+const weaponParts = {
+  wood: weaponMaterial('#55391f'),
+  steel: weaponMaterial('#8d96a1'),
+  feather: weaponMaterial('#93866a'),
+  axeHandle: new THREE.BoxGeometry(0.035, 0.5, 0.035),
+  axeBlade: new THREE.CylinderGeometry(0.14, 0.14, 0.03, 12, 1, false, -Math.PI / 2, Math.PI),
+  arrowShaft: new THREE.BoxGeometry(0.018, 0.018, 0.6),
+  arrowHead: new THREE.ConeGeometry(0.035, 0.1, 6),
+  arrowFeather: new THREE.BoxGeometry(0.09, 0.01, 0.12),
+};
+
+/** Hacha (gira sobre X) o flecha, apuntando hacia +Z. Geometría y materiales compartidos. */
+function weaponModel(kind: 'AXE' | 'ARROW'): THREE.Group {
+  const p = weaponParts;
+  const g = new THREE.Group();
+  if (kind === 'AXE') {
+    const blade = new THREE.Mesh(p.axeBlade, p.steel);
+    blade.rotation.z = Math.PI / 2;
+    blade.position.set(0, 0.14, 0.015);
+    g.add(new THREE.Mesh(p.axeHandle, p.wood), blade);
+    return g;
+  }
+  const head = new THREE.Mesh(p.arrowHead, p.steel);
+  head.rotation.x = Math.PI / 2;
+  head.position.z = 0.34;
+  const featherA = new THREE.Mesh(p.arrowFeather, p.feather);
+  featherA.position.z = -0.26;
+  const featherB = featherA.clone();
+  featherB.rotation.z = Math.PI / 2;
+  g.add(new THREE.Mesh(p.arrowShaft, p.wood), head, featherA, featherB);
+  return g;
 }
 
 const plateMarks = new Map<PlateFilter, THREE.CanvasTexture>();
