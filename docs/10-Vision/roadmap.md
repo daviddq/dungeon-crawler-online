@@ -39,7 +39,7 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 
 Progression is designed in [[0023-progression-levels-and-rewards]] and built in this order:
 
-- [x] **Class skills** (2026-12-17, not deployed): three skills per class and the common potion, key 2 as the active answer to a telegraph, passive block ([[combat]]).
+- [x] **Class skills** (2026-12-17, deployed the same day): three skills per class and the common potion, key 2 as the active answer to a telegraph, passive block ([[combat]]).
 - [ ] **Saved characters:** up to 4 per account, XP and levels up to 30, the level curve for players and enemies, defense as a percentage, alternative skills.
 - [ ] **Dungeon level:** chosen in the editor, shown on the map with a warning, validation with a borrowed character (to be confirmed with the user), rewards by level difference with the daily cap.
 - [ ] **Equipment and bag:** 4 slots, a fixed catalogue, rewards at the exit, the admin seal for the best items.

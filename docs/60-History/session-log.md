@@ -8,7 +8,7 @@ Work sessions with Claude Code, newest first. Each note records what was asked, 
 
 | Date | Session | Result | Commits |
 |---|---|---|---|
-| 2026-12-17 | [[2026-12-17-progression-design]] | Design of characters, levels, inventory and rewards (ADR-0023), and its first step: skills per class and passive block (not deployed) | `db3b5fc`, `be0705d` and the next one |
+| 2026-12-17 | [[2026-12-17-progression-design]] | Design of characters, levels, inventory and rewards (ADR-0023), and its first step: skills per class with painted icons and passive block; deployed | `db3b5fc`, `be0705d`, `7ca4df9` |
 | 2026-12-15 | [[2026-12-15-living-map]] | Animated map and menus, enter popup on the clicked dungeon, eased camera, motion setting; client deployed | `8702770` |
 | 2026-12-15 | [[2026-12-15-start-screen-map-menu]] | The world map becomes the start screen; a first visit only chooses the character; client deployed | `0662c80`, `c66905d`, `c67aa4d` |
 | 2026-12-15 | [[2026-12-15-exit-portal]] | Dungeon exits are floating portals with a Gemini-painted view of the plot's biome, back to the plot on the world map; deployed with the world map and larger dungeons | `c85e4fd`, `81177e9`, `f164f39`, `7004b6f` |

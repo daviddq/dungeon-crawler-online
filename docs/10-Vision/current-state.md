@@ -5,11 +5,9 @@ updated: 2026-12-17
 
 # Current state
 
-**Phase 3, the dungeon editor, is live, and phase 4 has started** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, rectangle painting in the editor, moving walls, brighter surroundings, a pool of torch lights, synthesised sound, Telegram join notifications, character names chosen while signed in, chat speech bubbles and an idle kick. Since 2026-12-15 it also has resuming after a drop, password change and account deletion, dungeon moderation, dungeon instances with party codes, a chest lid that shows when open and loot feedback from chests, the world map with plots (phase 4), dungeons up to 128×128 and the exit portal back to the plot. Last deployed on 2026-12-15.
+**Phase 3, the dungeon editor, is live, and phase 4 has started** at https://dungeons.daviddiaz.es (editor at `/editor.html`), with PostgreSQL on vm-core, together with door logic, coloured keys, chests and loot, three new enemies, plates filtered by who steps on them, rectangle painting in the editor, moving walls, brighter surroundings, a pool of torch lights, synthesised sound, Telegram join notifications, character names chosen while signed in, chat speech bubbles and an idle kick. Since 2026-12-15 it also has resuming after a drop, password change and account deletion, dungeon moderation, dungeon instances with party codes, a chest lid that shows when open and loot feedback from chests, the world map with plots (phase 4), dungeons up to 128×128 and the exit portal back to the plot. Since 2026-12-17 it has three skills per class with painted icons, and passive block. Last deployed on 2026-12-17.
 
-Last deployed commits: client `c8a99fa` (2026-12-15, animated map and dungeon popup, [[0022-living-map-and-dungeon-popup]]); server `aa0ff41` (2026-12-15, world map, larger dungeons and exit portal), protocol v3, database at migration 2, world seeded.
-
-**Not deployed yet:** class skills and passive block (2026-12-17). They change the protocol to v4, so server and client must be deployed together.
+Last deployed commit: `7ca4df9` (2026-12-17, class skills, passive block and skill icons, [[0023-progression-levels-and-rewards]]), server and client together, protocol v4, database at migration 2, world seeded.
 
 ## What works
 
@@ -27,7 +25,7 @@ Last deployed commits: client `c8a99fa` (2026-12-15, animated map and dungeon po
 | Scene | Procedural stone with real displacement, shadow-casting torches, high or low quality. Static geometry in instanced 8×8 chunks, hidden beyond the fog | [[scene-rendering]] |
 | Characters | Painted sprite sheets for the 4 enemies (skeleton, giant rat, ogre, acolyte) and all 4 classes | [[sprites]] |
 | HUD | Minimap with fog, party panel, d-pad with key labels, the 4 skills of the class with painted icons and cooldowns, log and chat, mechanisms panel. Chat messages also show as speech bubbles in the scene | [[controls-and-hud]], [[scene-rendering]] |
-| Network | Protocol v4 (production still runs v3), automatic reconnection that gets the same player back after a drop of up to a minute | [[network-protocol]], [[client]] |
+| Network | Protocol v4, automatic reconnection that gets the same player back after a drop of up to a minute | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
 | Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Live in production with `@the_dungeon_crawler_bot` | [[join-notifications]] |
 | World map | A generated 128×128 world with five biomes and 255 plots, on the start screen in online mode. Authors place their published dungeons on free plots. A dungeon's exit is a floating portal showing its plot's biome (meadow, mine, snowy castle, volcano, beach) that leads back to the map, zoomed onto the plot | [[world-map]], [[0018-world-map-and-plots]], [[0020-exit-portal-to-the-plot]] |
