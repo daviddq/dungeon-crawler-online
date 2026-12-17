@@ -1,6 +1,6 @@
 ---
 tags: [roadmap]
-updated: 2026-12-15
+updated: 2026-12-17
 ---
 
 # Roadmap
@@ -37,8 +37,18 @@ Phases 1 and 2 are done (see [[current-state]]). This is the planned order. Ever
 
 ## Phase 5: Progression and content
 
-- XP, levels and inventory, persisted by the server.
-- More classes, skills and enemies: bosses, more casters (the first ranged enemy, the acolyte, exists). Every new enemy needs its sprite sheet (see [[generating-sprites]]).
+Progression is designed in [[0023-progression-levels-and-rewards]] and built in this order:
+
+- [ ] **Class skills:** three skills per class and the common potion, key 2 as the active answer to a telegraph, passive block. Needs no database.
+- [ ] **Saved characters:** up to 4 per account, XP and levels up to 30, the level curve for players and enemies, defense as a percentage, alternative skills.
+- [ ] **Dungeon level:** chosen in the editor, shown on the map with a warning, validation with a borrowed character (to be confirmed with the user), rewards by level difference with the daily cap.
+- [ ] **Equipment and bag:** 4 slots, a fixed catalogue, rewards at the exit, the admin seal for the best items.
+- [ ] **Epic dungeons:** 4 players, elite enemies and bosses, validation in a group.
+- [ ] **Shop** to spend gold, together with the camp of phase 4.
+
+Also in this phase:
+
+- More classes and enemies: more casters (the first ranged enemy, the acolyte, exists). Every new enemy needs its sprite sheet (see [[generating-sprites]]).
 - Female art for the player classes: a second sheet per class (`warrior_f`, `mage_f`, `ranger_f`, `cleric_f`) generated with the current one as the style reference. Needs a cosmetic body choice on the join screen, saved like the character name and sent in `JOIN`, carried in the player's snapshot, and a sheet lookup by class and body in `spriteSheets.ts`. Gameplay does not change.
 - More variety in dungeons, mostly automatic so the author does not have to place every detail: wall and floor sets per biome (today there is one stone with 3 wall and 2 floor variants, see [[scene-rendering]]), and decoration (rubble, bones, banners, pillars, moss, puddles) scattered by deterministic rules from the map's shape, such as corners, dead ends, room size and distance to torches. The author can override with a theme per dungeon or per area, and decoration stays visual only unless it blocks a tile, in which case it goes through the rules and the lint.
 - Client-side movement prediction with reconciliation.

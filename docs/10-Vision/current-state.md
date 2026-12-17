@@ -1,6 +1,6 @@
 ---
 tags: [status]
-updated: 2026-12-15
+updated: 2026-12-17
 ---
 
 # Current state
@@ -34,7 +34,7 @@ Last deployed commits: client `c8a99fa` (2026-12-15, animated map and dungeon po
 ## Not built yet
 
 - **Plot rent and camps:** the rest of phase 4. The world map and plots are live; plots never expire yet.
-- **Progression:** phase 5. The `characters` table exists but nothing uses it.
+- **Progression:** phase 5. Designed in [[0023-progression-levels-and-rewards]] (2026-12-17), nothing built. The `characters` table and `dungeons.recommended_level` exist but nothing uses them.
 - **Password reset:** accounts have no e-mail, so a forgotten password still has to be reset by hand in the database. Changing the password and deleting the account work since 2026-12-15.
 - **Client-side prediction.** Audio exists since 2026-12-14 ([[audio]]), but without occlusion or a volume slider.
 

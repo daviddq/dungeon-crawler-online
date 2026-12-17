@@ -55,6 +55,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0020-exit-portal-to-the-plot]] | The exit is a floating spiral with a view of the plot's biome (meadow, mine, castle, volcano, beach); clearing returns to the start screen, zoomed onto the dungeon's plot |
 | [[0021-the-map-is-the-menu]] | The start screen is the world map with a card to enter; a first visit only asks for name and class |
 | [[0022-living-map-and-dungeon-popup]] | The map is animated, the enter card is a popup on the clicked dungeon, the camera flies to it, and motion is a setting |
+| [[0023-progression-levels-and-rewards]] | 30 levels on one curve for players and enemies, dungeons with a level, epics for 4, rewards computed by the server, passive block |
 
 ## Game
 
