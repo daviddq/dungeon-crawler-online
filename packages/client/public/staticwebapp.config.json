@@ -1,7 +1,7 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/sprites/*", "/portals/*"]
+    "exclude": ["/assets/*", "/sprites/*", "/portals/*", "/skills/*"]
   },
   "routes": [
     {
@@ -14,6 +14,10 @@
     },
     {
       "route": "/portals/*",
+      "headers": { "cache-control": "public, max-age=86400" }
+    },
+    {
+      "route": "/skills/*",
       "headers": { "cache-control": "public, max-age=86400" }
     }
   ],

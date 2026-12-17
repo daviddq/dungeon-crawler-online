@@ -196,10 +196,14 @@ export class Hud {
       root.title = `${def.name} [${hotkey}] — ${def.description}`;
       root.innerHTML = `
         <span class="text-2xl leading-none drop-shadow">${def.icon}</span>
-        <span class="mt-1 max-w-full px-0.5 text-center text-[9px] uppercase leading-[1.05] text-amber-100/80">${def.name}</span>
-        <span class="absolute left-1 top-0.5 text-[10px] font-bold text-amber-400">${hotkey}</span>
+        <img class="absolute inset-0 h-full w-full object-cover" src="${import.meta.env.BASE_URL}skills/${id.toLowerCase()}.webp" alt="" draggable="false" />
+        <span class="skill-name">${def.name}</span>
+        <span class="skill-key">${hotkey}</span>
         <div class="skill-cd"></div>
         <span class="cd-text pointer-events-none absolute inset-0 flex items-center justify-center text-lg font-bold text-white drop-shadow"></span>`;
+      // Sin la ilustración queda a la vista el emoji que hay debajo.
+      const art = root.querySelector('img') as HTMLImageElement;
+      art.addEventListener('error', () => art.remove());
       root.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         this.cb.onCommand({ type: 'SKILL', skill: id });

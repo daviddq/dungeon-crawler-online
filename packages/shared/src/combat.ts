@@ -28,6 +28,7 @@ export type SkillKind = 'MELEE' | 'RAY' | 'CHARGE' | 'BLINK' | 'RETREAT' | 'WARD
 export interface SkillDef {
   id: SkillId;
   name: string;
+  /** Emoji de reserva: el cliente pinta public/skills/<id>.webp encima. */
   icon: string;
   cooldownMs: number;
   /** Las respuestas a un golpe anunciado (tecla 2) y la poción no lo usan. */

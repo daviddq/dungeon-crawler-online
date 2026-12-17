@@ -16,6 +16,7 @@ dungeon-crawler-online/
 │  ├─ server/    @dungeon/server  · Node: WebSocket rooms + HTTP API + PostgreSQL
 │  └─ client/    @dungeon/client  · Vite + Three.js + Tailwind: game (index.html) and editor (editor.html)
 ├─ tools/sprites build_sheets.py + sheets.json (sprite pipeline)
+├─ tools/skills  build_icons.py (skill icons)
 ├─ art/          raw strips and previews (not versioned)
 ├─ .data/        local PGlite database (not versioned)
 └─ docs/         this vault

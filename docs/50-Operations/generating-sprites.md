@@ -64,3 +64,13 @@ The exit portal shows a view of its biome (see [[0020-exit-portal-to-the-plot]])
 - Full-size downloads are 2048×2048 JPEG. Brave saved the first ones as `.tmp` files before renaming them, and dropped two of five downloads made in a row: reload the page between downloads, as with Edge.
 - Save them as `art/raw/portal_<biome>.jpg` (`forest`, `mountain`, `snow`, `volcanic`, `coast`) and run `python -I tools/portals/build_portals.py`. It writes 512×512 WebP at quality 85 to `packages/client/public/portals/`.
 
+## Skill icons
+
+The 13 icons of the skill bar (see [[combat]] and [[controls-and-hud]]) were generated on 2026-12-17 in one Gemini chat ("RPG skill icons"), in the user's Brave, with "Crear imagen": one square sheet per class with 4 icons in a 2×2 grid.
+
+- First prompt: an exact 2×2 grid, each icon filling its quarter edge to edge, **no gaps, frames or text**; hand-painted dark fantasy RPG ability icons, oil-paint look, torch light, dark stone-brown background, warm amber rim light, one big centred subject with a bold silhouette readable at 64 pixels. Then the four subjects, by position.
+- Later prompts: "exactly the same style, lighting, background and 2x2 grid rules", the class's colour (violet and blue, green cloth, golden light) and its four subjects.
+- The spare quarter of the mage, ranger and cleric sheets holds a possible alternative skill (shockwave, bear trap, healing circle), not used yet.
+- Full-size downloads are 2048×2048 JPEG. Brave no longer asks where to save, and four downloads in the same chat worked **without reloading** the page, one after each image.
+- Save them as `art/raw/skills_<class>.jpg` and run `python -I tools/skills/build_icons.py`. It cuts the quarters, mirrors `STEP_BACK` so that it reads as a retreat, and writes 128×128 WebP (2 to 4 KB each) to `packages/client/public/skills/<id>.webp`. Check `art/preview/skills.png`.
+- A new skill needs its icon in `SHEETS` in that script. Until it has one, the bar shows the emoji in `SKILLS[id].icon`.

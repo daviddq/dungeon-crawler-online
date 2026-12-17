@@ -26,7 +26,7 @@ Last deployed commits: client `c8a99fa` (2026-12-15, animated map and dungeon po
 | Persistence | PostgreSQL: `pg` in production, PGlite in development and tests | [[database]] |
 | Scene | Procedural stone with real displacement, shadow-casting torches, high or low quality. Static geometry in instanced 8×8 chunks, hidden beyond the fog | [[scene-rendering]] |
 | Characters | Painted sprite sheets for the 4 enemies (skeleton, giant rat, ogre, acolyte) and all 4 classes | [[sprites]] |
-| HUD | Minimap with fog, party panel, d-pad with key labels, the 4 skills of the class with cooldowns, log and chat, mechanisms panel. Chat messages also show as speech bubbles in the scene | [[controls-and-hud]], [[scene-rendering]] |
+| HUD | Minimap with fog, party panel, d-pad with key labels, the 4 skills of the class with painted icons and cooldowns, log and chat, mechanisms panel. Chat messages also show as speech bubbles in the scene | [[controls-and-hud]], [[scene-rendering]] |
 | Network | Protocol v4 (production still runs v3), automatic reconnection that gets the same player back after a drop of up to a minute | [[network-protocol]], [[client]] |
 | Production | Server container and shared Postgres on vm-core, client on Static Web Apps, daily local database dumps | [[deployment]] |
 | Join notifications | Telegram message to the owner when someone joins the crypt or a published dungeon, batched, with a join link. Live in production with `@the_dungeon_crawler_bot` | [[join-notifications]] |
