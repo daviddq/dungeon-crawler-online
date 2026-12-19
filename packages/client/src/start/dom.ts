@@ -1,4 +1,4 @@
-// Utilidades mínimas de DOM para las pantallas de inicio.
+// Minimal DOM helpers for the start screens.
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -8,7 +8,7 @@ interface Props {
   onClick?: () => void;
 }
 
-/** Crea un elemento. El texto va siempre por `textContent`: los títulos y nombres los escriben jugadores. */
+/** Creates an element. Text always goes through `textContent`: titles and names are written by players. */
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: (Node | null)[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (props.class) e.className = props.class;
@@ -19,7 +19,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props =
   return e;
 }
 
-/** Botones de elección única (clase, gráficos, controles). */
+/** Single-choice buttons (class, graphics, controls). */
 export function picker<T extends string>(box: HTMLElement, options: { value: T; content: Node[] }[], current: T, onPick: (v: T) => void): void {
   box.replaceChildren(
     ...options.map((o) => {
@@ -31,7 +31,7 @@ export function picker<T extends string>(box: HTMLElement, options: { value: T; 
   );
 }
 
-/** Cierra un <dialog> con su botón ✕ o pulsando fuera (Escape ya lo hace el navegador). */
+/** Closes a <dialog> with its ✕ button or by clicking outside (Escape is already handled by the browser). */
 export function wireDialog(dialog: HTMLDialogElement): void {
   dialog.querySelector('[data-close]')?.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (ev) => {
@@ -39,7 +39,7 @@ export function wireDialog(dialog: HTMLDialogElement): void {
   });
 }
 
-/** Mensaje bajo los botones de jugar: hay uno en cada pantalla y todos dicen lo mismo. */
+/** Message under the play buttons: there is one on each screen and they all say the same thing. */
 export function setStatus(text: string, tone: 'info' | 'error' = 'info'): void {
   for (const e of document.querySelectorAll<HTMLElement>('[data-role=start-status]')) {
     e.textContent = text;

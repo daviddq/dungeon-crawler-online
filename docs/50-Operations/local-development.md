@@ -36,7 +36,7 @@ copy .env.example .env   # optional; without it the server uses PGlite in .data/
 - **Offline:** `npm run dev:client` and open http://localhost:5173.
 - **Online:** `npm run dev`, then open http://localhost:5173/?mode=online in **two tabs** to see two players.
 - **Server health:** http://localhost:2567/health.
-- **Accounts and the editor:** with `?mode=online`, open "Crear" on the map, create an account there, then "Abrir el editor" (http://localhost:5173/editor.html). See [[dungeon-editor]].
+- **Accounts and the editor:** with `?mode=online`, open "Create" on the map, create an account there, then "Open the editor" (http://localhost:5173/editor.html). See [[dungeon-editor]].
 - **Fresh database:** stop the server and delete `.data/pglite`.
 - **Another person on the LAN:**
   1. Run `npm run dev:server`.

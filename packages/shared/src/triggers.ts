@@ -1,13 +1,13 @@
-// Sistema de eventos de mazmorra: palancas y placas de presión activan
-// disparadores; las puertas enlazadas se abren cuando se cumplen sus
-// condiciones (todas o cualquiera; "!id" = disparador inactivo).
+// Dungeon event system: levers and pressure plates activate triggers; linked
+// doors open when their conditions are met (all or any; "!id" = inactive
+// trigger).
 import type { DoorKind, DungeonMap, Entity, GameEvent, PlateFilter } from './types.js';
 import { MOVING_WALL_MS } from './types.js';
 import { entityAt } from './movement.js';
 import { conditionsMet, getTile } from './map.js';
 
 export type TriggerState = Record<string, boolean>;
-/** Disparadores temporizados: instante (ms de simulación) en que se desactivan. */
+/** Timed triggers: instant (simulation ms) at which they deactivate. */
 export type TriggerTimers = Record<string, number>;
 
 export function initialTriggers(map: DungeonMap): TriggerState {
@@ -17,14 +17,14 @@ export function initialTriggers(map: DungeonMap): TriggerState {
   return t;
 }
 
-/** ¿Hay sobre la casilla alguna criatura viva de las que pueden hundir la placa? */
+/** Is there a living creature on the tile of a kind that can press the plate? */
 function pressedBy(entities: readonly Entity[], x: number, y: number, by: PlateFilter): boolean {
   return entities.some(
     (e) => e.alive && e.x === x && e.y === y && (by === 'ANY' || (by === 'PLAYERS' ? e.kind === 'PLAYER' : e.kind === 'ENEMY')),
   );
 }
 
-/** Alterna una palanca. Devuelve el nuevo estado. */
+/** Toggles a lever. Returns the new state. */
 export function toggleLever(triggers: TriggerState, leverId: string): boolean {
   const next = !triggers[leverId];
   triggers[leverId] = next;
@@ -32,10 +32,10 @@ export function toggleLever(triggers: TriggerState, leverId: string): boolean {
 }
 
 /**
- * Recalcula placas según las entidades que hay encima.
- *  - HOLD: activa solo mientras alguien la pisa (puzles cooperativos). Con
- *    temporizador, sigue activa unos segundos después de soltarla.
- *  - LATCH: queda activada para siempre al pisarla.
+ * Recomputes plates according to the entities standing on them.
+ *  - HOLD: active only while someone stands on it (cooperative puzzles). With a
+ *    timer, it stays active for a few seconds after being released.
+ *  - LATCH: stays active forever once stepped on.
  */
 export function updatePlates(
   map: DungeonMap,
@@ -58,7 +58,7 @@ export function updatePlates(
         next = true;
         delete timers[plateId];
       } else if (was && tile.floor?.plateTimer) {
-        // Soltada: cuenta atrás antes de volver a subir.
+        // Released: countdown before it rises again.
         const until = timers[plateId] ?? (timers[plateId] = now + tile.floor.plateTimer * 1000);
         next = now < until;
         if (!next) delete timers[plateId];
@@ -71,7 +71,7 @@ export function updatePlates(
         events.push({
           type: 'LOG',
           tone: 'info',
-          text: next ? 'Una placa de presión se hunde con un chasquido.' : 'Una placa de presión vuelve a subir.',
+          text: next ? 'A pressure plate sinks with a click.' : 'A pressure plate rises again.',
         });
       }
     }
@@ -79,7 +79,7 @@ export function updatePlates(
   return events;
 }
 
-/** Palancas temporizadas que vuelven solas a su sitio. */
+/** Timed levers that return to their place on their own. */
 export function expireLevers(map: DungeonMap, triggers: TriggerState, timers: TriggerTimers, now: number): GameEvent[] {
   const events: GameEvent[] = [];
   for (const id of map.leverIds) {
@@ -89,14 +89,14 @@ export function expireLevers(map: DungeonMap, triggers: TriggerState, timers: Tr
     if (!triggers[id]) continue;
     triggers[id] = false;
     events.push({ type: 'TRIGGER', id, active: false });
-    events.push({ type: 'LOG', tone: 'warn', text: 'Una palanca vuelve a su sitio con un chasquido.' });
+    events.push({ type: 'LOG', tone: 'warn', text: 'A lever clicks back into place.' });
   }
   return events;
 }
 
 /**
- * Aplica el estado de los disparadores a las puertas vinculadas.
- * Una puerta no se cierra si hay una entidad debajo (se reintenta cada tick).
+ * Applies the trigger state to the linked doors.
+ * A door does not close if an entity is underneath (retried every tick).
  */
 export function recomputeDoors(map: DungeonMap, triggers: TriggerState, entities: readonly Entity[], now = 0): GameEvent[] {
   const events: GameEvent[] = [];
@@ -106,7 +106,7 @@ export function recomputeDoors(map: DungeonMap, triggers: TriggerState, entities
     if (shouldOpen === door.isOpen) continue;
     if (!shouldOpen && entityAt(entities, door.x, door.y)) continue;
     door.isOpen = shouldOpen;
-    // El muro móvil no deja pasar hasta que termina de moverse (ver settleMovingWalls).
+    // The moving wall does not let anyone through until it finishes moving (see settleMovingWalls).
     if (door.kind === 'WALL' && shouldOpen) door.movingUntil = now + MOVING_WALL_MS;
     else delete door.movingUntil;
     events.push({ type: 'DOOR', id: door.id, isOpen: shouldOpen });
@@ -115,23 +115,23 @@ export function recomputeDoors(map: DungeonMap, triggers: TriggerState, entities
   return events;
 }
 
-/** Los muros móviles que han terminado de hundirse dejan libre el paso. */
+/** Moving walls that have finished sinking clear the way. */
 export function settleMovingWalls(map: DungeonMap, now: number): void {
   for (const door of map.doors.values()) {
     if (door.movingUntil !== undefined && now >= door.movingUntil) delete door.movingUntil;
   }
 }
 
-/** Mensaje al abrirse y al cerrarse cada tipo de puerta. */
+/** Message when each kind of door opens and closes. */
 const DOOR_LOGS: Record<DoorKind, [string, string]> = {
-  DOOR: ['La puerta se desliza hacia arriba con un chirrido.', 'La puerta se cierra de golpe.'],
-  PORTCULLIS: ['La reja se eleva con un estruendo de cadenas.', 'La reja cae de golpe.'],
-  WALL: ['Un muro retrocede con un rumor de piedra y se hunde en el suelo.', 'Un muro emerge del suelo y cierra el paso.'],
+  DOOR: ['The door slides upward with a screech.', 'The door slams shut.'],
+  PORTCULLIS: ['The portcullis rises with a clatter of chains.', 'The portcullis drops with a crash.'],
+  WALL: ['A wall recedes with a rumble of stone and sinks into the floor.', 'A wall rises from the floor and blocks the way.'],
 };
 
 /**
- * ¿Se abre y cierra a mano (F)? Sin enlaces, y si tiene cerradura, ya abierta
- * con su llave. Un muro móvil nunca: solo lo mueven sus disparadores.
+ * Can it be opened and closed by hand (F)? No links, and if it has a lock,
+ * already unlocked with its key. A moving wall never: only its triggers move it.
  */
 export function isManualDoor(door: { lockedBy?: string[]; key?: string; unlocked?: boolean; kind?: DoorKind }): boolean {
   if (door.kind === 'WALL') return false;
@@ -139,7 +139,7 @@ export function isManualDoor(door: { lockedBy?: string[]; key?: string; unlocked
   return !door.key || !!door.unlocked;
 }
 
-/** Puertas manuales: F para abrir/cerrar. */
+/** Manual doors: F to open/close. */
 export function toggleManualDoor(map: DungeonMap, entities: readonly Entity[], x: number, y: number): GameEvent[] {
   const door = getTile(map, x, y)?.door;
   if (!door || !isManualDoor(door)) return [];

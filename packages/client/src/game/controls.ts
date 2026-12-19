@@ -1,16 +1,16 @@
-// Esquemas de teclas de movimiento (configurables y guardados en localStorage).
+// Movement key schemes (configurable and stored in localStorage).
 import type { PlayerCommand } from '@dungeon/shared';
 
 /**
- * - TURN_AD (por defecto): A/D giran 90°, Q/E paso lateral.
- * - TURN_QE (clásico):     Q/E giran 90°, A/D paso lateral.
- * Las flechas ←/→ siempre giran.
+ * - TURN_AD (default): A/D turn 90°, Q/E strafe.
+ * - TURN_QE (classic):  Q/E turn 90°, A/D strafe.
+ * The ←/→ arrows always turn.
  */
 export type KeyScheme = 'TURN_AD' | 'TURN_QE';
 
 export const KEY_SCHEMES: Record<KeyScheme, { label: string; description: string }> = {
-  TURN_AD: { label: 'A/D giran', description: 'Q/E paso lateral' },
-  TURN_QE: { label: 'Q/E giran', description: 'A/D paso lateral (clásico)' },
+  TURN_AD: { label: 'A/D turn', description: 'Q/E strafe' },
+  TURN_QE: { label: 'Q/E turn', description: 'A/D strafe (classic)' },
 };
 
 const STORAGE_KEY = 'dungeon.keyScheme';
@@ -21,7 +21,7 @@ export function loadKeyScheme(): KeyScheme {
     const v = localStorage.getItem(STORAGE_KEY);
     if (v === 'TURN_AD' || v === 'TURN_QE') return v;
   } catch {
-    // localStorage no disponible (modo privado estricto): usamos el valor por defecto.
+    // localStorage unavailable (strict private mode): use the default value.
   }
   return DEFAULT_SCHEME;
 }
@@ -30,7 +30,7 @@ export function saveKeyScheme(scheme: KeyScheme): void {
   try {
     localStorage.setItem(STORAGE_KEY, scheme);
   } catch {
-    // Ignorado: la preferencia solo dura esta sesión.
+    // Ignored: the preference only lasts this session.
   }
 }
 
@@ -45,7 +45,7 @@ export const ACTION_COMMANDS: Record<MoveAction, PlayerCommand> = {
   TURN_RIGHT: { type: 'TURN', dir: 'RIGHT' },
 };
 
-/** Teclas (KeyboardEvent.code) asignadas a cada acción según el esquema. */
+/** Keys (KeyboardEvent.code) assigned to each action according to the scheme. */
 export function keysFor(scheme: KeyScheme): Record<MoveAction, string[]> {
   const turnAD = scheme === 'TURN_AD';
   return {
@@ -58,7 +58,7 @@ export function keysFor(scheme: KeyScheme): Record<MoveAction, string[]> {
   };
 }
 
-/** Mapa code -> comando para el manejador de teclado. */
+/** Map code -> command for the keyboard handler. */
 export function movementBindings(scheme: KeyScheme): Record<string, PlayerCommand> {
   const out: Record<string, PlayerCommand> = {};
   for (const [action, codes] of Object.entries(keysFor(scheme)) as [MoveAction, string[]][]) {
@@ -67,14 +67,14 @@ export function movementBindings(scheme: KeyScheme): Record<string, PlayerComman
   return out;
 }
 
-/** Etiqueta corta de la tecla principal (p.ej. "A"). */
+/** Short label of the main key (e.g. "A"). */
 export function keyLabel(scheme: KeyScheme, action: MoveAction): string {
   const code = keysFor(scheme)[action][0] ?? '';
   return code.startsWith('Key') ? code.slice(3) : code;
 }
 
-/** Resumen legible para ayudas en pantalla. */
+/** Readable summary for on-screen help. */
 export function controlsSummary(scheme: KeyScheme): string {
   const k = (a: MoveAction) => keyLabel(scheme, a);
-  return `W/S avanzar · ${k('TURN_LEFT')}/${k('TURN_RIGHT')} girar · ${k('STRAFE_LEFT')}/${k('STRAFE_RIGHT')} lateral`;
+  return `W/S move · ${k('TURN_LEFT')}/${k('TURN_RIGHT')} turn · ${k('STRAFE_LEFT')}/${k('STRAFE_RIGHT')} strafe`;
 }

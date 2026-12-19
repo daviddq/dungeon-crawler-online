@@ -1,17 +1,17 @@
-// Quién juegas: nombre y clase. El mismo formulario sale en la bienvenida y al
-// pulsar el personaje sobre el mapa.
+// Who you play: name and class. The same form appears on the welcome screen and
+// when clicking the character on the map.
 import { CLASSES, type CharacterClass } from '@dungeon/shared';
 import type { JoinRequest } from '../net/connection';
 import { el, picker } from './dom';
 
 export const CLASS_ICONS: Record<CharacterClass, string> = { WARRIOR: '⚔️', MAGE: '🔮', RANGER: '🏹', CLERIC: '✝️' };
 
-/** Qué esperar de cada clase, según sus números y habilidades (shared/combat.ts). */
+/** What to expect from each class, based on its numbers and skills (shared/combat.ts). */
 const CLASS_HINTS: Record<CharacterClass, string> = {
-  WARRIOR: 'Aguanta e interrumpe',
-  MAGE: 'Pega fuerte, frágil',
-  RANGER: 'Ágil, de lejos',
-  CLERIC: 'Cura y protege',
+  WARRIOR: 'Tanks and interrupts',
+  MAGE: 'Hits hard, fragile',
+  RANGER: 'Agile, ranged',
+  CLERIC: 'Heals and protects',
 };
 
 let seq = 0;
@@ -26,13 +26,13 @@ export class CharacterForm {
     this.input.id = `character-name-${++seq}`;
     this.input.maxLength = 20;
     this.input.autocomplete = 'off';
-    const label = el('label', { class: 'section-label', text: 'Nombre' });
+    const label = el('label', { class: 'section-label', text: 'Name' });
     label.htmlFor = this.input.id;
-    box.append(label, this.input, el('div', { class: 'section-label', text: 'Clase' }), this.classes);
+    box.append(label, this.input, el('div', { class: 'section-label', text: 'Class' }), this.classes);
   }
 
   get value(): JoinRequest {
-    return { name: this.input.value.trim() || 'Aventurero', characterClass: this.cls };
+    return { name: this.input.value.trim() || 'Adventurer', characterClass: this.cls };
   }
 
   set value(c: JoinRequest) {

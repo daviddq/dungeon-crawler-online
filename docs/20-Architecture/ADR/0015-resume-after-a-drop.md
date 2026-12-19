@@ -13,7 +13,7 @@ Since 2026-12-12 the client reconnects on its own, but the server treated every 
 ## Decision
 
 - **A resume token, not the account.** Every `WELCOME` carries a random `resumeToken` (24 bytes, base64url) and `resumed`. The client keeps the token in memory and sends it as `JOIN.resume` when it reconnects. Guests can play, so tying this to accounts would leave them out. A player who entered with an account must resume with the same account.
-- **The room holds a dropped player** for `RECONNECT_GRACE_SECONDS` (60 by default). The entity stays where it was and keeps its slot, but it is marked `away` in the simulation (`setPlayerAway`): enemies drop it as a target and do not attack it. The others see "X ha perdido la conexión." and "X ha vuelto.".
+- **The room holds a dropped player** for `RECONNECT_GRACE_SECONDS` (60 by default). The entity stays where it was and keeps its slot, but it is marked `away` in the simulation (`setPlayerAway`): enemies drop it as a target and do not attack it. The others see "X lost the connection." and "X is back.".
 - **Clean closes leave at once.** Close codes 1000 and 1001 (the client's `dispose()`, closing or reloading the tab) remove the player without waiting. Any other close is treated as a drop.
 - **A half-open old socket is replaced.** If the server has not yet noticed the drop when the resume arrives, the old socket is closed with 4002 and its later close event is ignored.
 - **No protocol bump.** The new fields are optional and old clients ignore them.

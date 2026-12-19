@@ -1,5 +1,5 @@
-// Editor 2D de mazmorras: pinta el mapa, coloca mecanismos, valida en vivo y
-// guarda en el servidor. "Probar offline" usa la misma simulación del juego.
+// 2D dungeon editor: paints the map, places mechanisms, validates live and
+// saves to the server. "Test offline" uses the same simulation as the game.
 import {
   ENEMIES,
   ENEMY_TYPES,
@@ -37,31 +37,33 @@ import {
   type Tool,
 } from './model';
 
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 const params = new URLSearchParams(window.location.search);
 const serverUrl = defaultServerUrl(params);
 const api = new ApiClient(serverUrl);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const TOOLS: { id: Tool; key: string; icon: string; label: string; hint: string }[] = [
-  { id: 'SELECT', key: 'V', icon: '👆', label: 'Elegir', hint: 'Selecciona un objeto para cambiar sus propiedades en el inspector. Supr lo borra.' },
-  { id: 'WALL', key: 'M', icon: '🧱', label: 'Muro', hint: 'Pinta muros. Arrastra para pintar; elige abajo rectángulo o contorno (o usa Mayús + arrastrar).' },
-  { id: 'FLOOR', key: 'S', icon: '⬜', label: 'Suelo', hint: 'Pinta suelo transitable. Con «Rectángulo» excavas una sala de un trazo.' },
-  { id: 'PIT', key: 'F', icon: '⚫', label: 'Foso', hint: 'Casilla infranqueable; los proyectiles la cruzan.' },
-  { id: 'SPAWN', key: 'E', icon: '🟢', label: 'Entrada', hint: 'Coloca la entrada. Púlsala otra vez para girarla.' },
-  { id: 'EXIT', key: 'X', icon: '🔵', label: 'Salida', hint: 'La runa de salida: llegar a ella supera la mazmorra.' },
-  { id: 'TORCH', key: 'A', icon: '🔥', label: 'Antorcha', hint: 'En un muro junto a suelo. Púlsala para cambiar de cara o quitarla.' },
-  { id: 'LEVER', key: 'P', icon: '🕹️', label: 'Palanca', hint: 'En un muro junto a suelo; se acciona desde esa cara. Púlsala para cambiar de cara o quitarla. Temporizador en el inspector.' },
-  { id: 'PLATE', key: 'L', icon: '🟨', label: 'Placa', hint: 'Placa de presión. Hueca: activa mientras se pisa (HOLD). Rellena: se queda hundida (LATCH). Modo y temporizador en el inspector.' },
-  { id: 'DOOR', key: 'D', icon: '🚪', label: 'Puerta', hint: 'Coloca una puerta, reja o muro móvil. En el inspector: a mano (y si empieza abierta), por mecanismos o con cerradura de color.' },
-  { id: 'SPIKES', key: 'T', icon: '🔺', label: 'Pinchos', hint: 'Trampa: 8 de daño al pisarla (no se puede bloquear).' },
-  { id: 'ENEMY', key: 'K', icon: '💀', label: 'Enemigo', hint: 'Elige el tipo abajo. Púlsalo otra vez para girarlo.' },
-  { id: 'CHEST', key: 'C', icon: '🧰', label: 'Cofre', hint: 'Bloquea su casilla y se abre con F. Contenido (oro, llave, poción) en el inspector. Púlsalo para girarlo.' },
-  { id: 'ITEM', key: 'O', icon: '💰', label: 'Objeto', hint: 'Oro, poción o llave sueltos: se recogen al pisarlos. Elige cuál abajo.' },
-  { id: 'LINK', key: 'N', icon: '🔗', label: 'Enlazar', hint: 'Elige una puerta y pulsa palancas/placas: 1.er clic = debe estar activa (amarillo), 2.º = inactiva (rojo), 3.º = quitar.' },
-  { id: 'ERASE', key: 'B', icon: '🧽', label: 'Borrar', hint: 'Quita los objetos de las casillas (no la entrada). Arrastra, o elige «Rectángulo» para limpiar una zona.' },
+  { id: 'SELECT', key: 'V', icon: '👆', label: 'Select', hint: 'Select an object to change its properties in the inspector. Del deletes it.' },
+  { id: 'WALL', key: 'M', icon: '🧱', label: 'Wall', hint: 'Paints walls. Drag to paint; choose rectangle or outline below (or use Shift + drag).' },
+  { id: 'FLOOR', key: 'S', icon: '⬜', label: 'Floor', hint: 'Paints walkable floor. With “Rectangle” you carve out a room in one stroke.' },
+  { id: 'PIT', key: 'F', icon: '⚫', label: 'Pit', hint: 'Impassable tile; projectiles fly over it.' },
+  { id: 'SPAWN', key: 'E', icon: '🟢', label: 'Entrance', hint: 'Places the entrance. Click it again to rotate it.' },
+  { id: 'EXIT', key: 'X', icon: '🔵', label: 'Exit', hint: 'The exit rune: reaching it clears the dungeon.' },
+  { id: 'TORCH', key: 'A', icon: '🔥', label: 'Torch', hint: 'On a wall next to floor. Click it to change face or remove it.' },
+  { id: 'LEVER', key: 'P', icon: '🕹️', label: 'Lever', hint: 'On a wall next to floor; it is operated from that face. Click it to change face or remove it. Timer in the inspector.' },
+  { id: 'PLATE', key: 'L', icon: '🟨', label: 'Plate', hint: 'Pressure plate. Hollow: active while stepped on (HOLD). Filled: stays down (LATCH). Mode and timer in the inspector.' },
+  { id: 'DOOR', key: 'D', icon: '🚪', label: 'Door', hint: 'Places a door, portcullis or moving wall. In the inspector: manual (and whether it starts open), by mechanisms or with a colored lock.' },
+  { id: 'SPIKES', key: 'T', icon: '🔺', label: 'Spikes', hint: 'Trap: 8 damage when stepped on (cannot be blocked).' },
+  { id: 'ENEMY', key: 'K', icon: '💀', label: 'Enemy', hint: 'Choose the type below. Click it again to rotate it.' },
+  { id: 'CHEST', key: 'C', icon: '🧰', label: 'Chest', hint: 'Blocks its tile and opens with F. Contents (gold, key, potion) in the inspector. Click it to rotate it.' },
+  { id: 'ITEM', key: 'O', icon: '💰', label: 'Item', hint: 'Loose gold, potion or key: picked up when stepped on. Choose which one below.' },
+  { id: 'LINK', key: 'N', icon: '🔗', label: 'Link', hint: 'Choose a door and click levers/plates: 1st click = must be active (yellow), 2nd = inactive (red), 3rd = remove.' },
+  { id: 'ERASE', key: 'B', icon: '🧽', label: 'Erase', hint: 'Removes objects from tiles (not the entrance). Drag, or choose “Rectangle” to clear an area.' },
 ];
 
-/** Color de la vista previa de rectángulo según la herramienta. */
+/** Rectangle preview color depending on the tool. */
 const PREVIEW_COLOR: Partial<Record<Tool, string>> = {
   WALL: 'rgba(150,110,70,0.55)',
   FLOOR: 'rgba(220,210,190,0.45)',
@@ -69,10 +71,10 @@ const PREVIEW_COLOR: Partial<Record<Tool, string>> = {
   ERASE: 'rgba(230,80,80,0.35)',
 };
 
-// --- Estado -------------------------------------------------------------------
+// --- State -------------------------------------------------------------------
 interface Doc {
   map: DungeonMapData;
-  /** Mazmorra guardada que se está editando (null = nueva, sin guardar). */
+  /** Saved dungeon being edited (null = new, unsaved). */
   id: string | null;
   revision: number;
   isValidated: boolean;
@@ -95,7 +97,7 @@ let tool: Tool = 'WALL';
 let selected: Selection | null = null;
 let brushes: Brushes = { ...DEFAULT_BRUSHES };
 let shape: PaintShape = 'FREE';
-/** Rectángulo que se está arrastrando (forma RECT/OUTLINE o Mayús). */
+/** Rectangle being dragged (RECT/OUTLINE shape or Shift). */
 let rectDrag: (CellRect & { outline: boolean }) | null = null;
 let issues: DungeonIssue[] = [];
 let hover: { x: number; y: number } | null = null;
@@ -112,7 +114,7 @@ function saveDraft(): void {
   try {
     localStorage.setItem(DRAFT_KEY, JSON.stringify(doc));
   } catch {
-    /* sin almacenamiento */
+    /* no storage */
   }
 }
 
@@ -122,7 +124,7 @@ function say(text: string, tone: 'info' | 'ok' | 'error' = 'info'): void {
   el.textContent = text;
 }
 
-// --- Dibujo -------------------------------------------------------------------
+// --- Drawing -------------------------------------------------------------------
 function fitCell(): void {
   const wrap = $('canvas-wrap');
   const availW = wrap.clientWidth - 24;
@@ -162,7 +164,7 @@ function renderInspectorPanel(): void {
     startLinking: (doorId) => {
       selected = { kind: 'door', id: doorId };
       setTool('LINK');
-      say('Pulsa las palancas y placas que controlan esta puerta.');
+      say('Click the levers and plates that control this door.');
     },
     stopLinking: () => {
       if (tool === 'LINK') setTool('SELECT');
@@ -174,7 +176,7 @@ function renderIssues(): void {
   const list = $('issues');
   list.innerHTML = '';
   if (issues.length === 0) {
-    list.innerHTML = '<div class="text-emerald-300">Sin problemas. ¡Lista para probar!</div>';
+    list.innerHTML = '<div class="text-emerald-300">No issues. Ready to test!</div>';
     return;
   }
   for (const i of [...issues].sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1))) {
@@ -202,19 +204,19 @@ function renderDocStatus(): void {
   const s = $('doc-status');
   const moderated = doc.id ? myDungeons.find((d) => d.id === doc.id)?.moderationReason : undefined;
   const state = !doc.id
-    ? 'Nueva · sin guardar'
+    ? 'New · unsaved'
     : moderated
-      ? `Retirada por moderación: ${moderated}`
+      ? `Removed by moderation: ${moderated}`
       : doc.isValidated
-        ? `Publicada · revisión ${doc.revision}`
-        : `Borrador · revisión ${doc.revision}`;
-  s.textContent = `${state}${doc.dirty ? ' · cambios sin guardar' : ''}`;
+        ? `Published · revision ${doc.revision}`
+        : `Draft · revision ${doc.revision}`;
+  s.textContent = `${state}${doc.dirty ? ' · unsaved changes' : ''}`;
   $<HTMLInputElement>('title-input').value = doc.map.name;
   $<HTMLInputElement>('width-input').value = String(doc.map.width);
   $<HTMLInputElement>('height-input').value = String(doc.map.height);
   const session = loadSession();
   $<HTMLButtonElement>('save-btn').disabled = !session;
-  $<HTMLButtonElement>('save-btn').title = session ? '' : 'Inicia sesión para guardar';
+  $<HTMLButtonElement>('save-btn').title = session ? '' : 'Sign in to save';
   $<HTMLButtonElement>('validate-btn').disabled = !session || !doc.id;
   $<HTMLButtonElement>('delete-btn').disabled = !session || !doc.id;
 }
@@ -250,7 +252,7 @@ function restore(from: string[], to: string[]): void {
   changed();
 }
 
-// --- Herramientas ----------------------------------------------------------------
+// --- Tools ----------------------------------------------------------------
 function renderTools(): void {
   const bar = $('tools');
   bar.innerHTML = '';
@@ -268,7 +270,7 @@ function renderTools(): void {
   renderBrushes();
 }
 
-/** Pinceles de la herramienta activa (tipo de puerta, enemigo u objeto). */
+/** Brushes of the active tool (door, enemy or item type). */
 function renderBrushes(): void {
   const bar = $('brushes');
   bar.innerHTML = '';
@@ -287,19 +289,19 @@ function renderBrushes(): void {
   };
   if (SHAPE_TOOLS.includes(tool)) {
     const shapes: { id: PaintShape; label: string; title: string }[] = [
-      { id: 'FREE', label: '✏️ A mano', title: 'Arrastra para pintar casilla a casilla' },
-      { id: 'RECT', label: '⬛ Rectángulo', title: 'Arrastra de una esquina a la opuesta para rellenar un rectángulo (también con Mayús + arrastrar)' },
+      { id: 'FREE', label: '✏️ Freehand', title: 'Drag to paint tile by tile' },
+      { id: 'RECT', label: '⬛ Rectangle', title: 'Drag from one corner to the opposite one to fill a rectangle (also with Shift + drag)' },
     ];
-    if (tool !== 'ERASE') shapes.push({ id: 'OUTLINE', label: '⬜ Contorno', title: 'Arrastra para pintar solo el borde del rectángulo' });
+    if (tool !== 'ERASE') shapes.push({ id: 'OUTLINE', label: '⬜ Outline', title: 'Drag to paint only the border of the rectangle' });
     for (const s of shapes) add(s.label, shape === s.id, s.title, () => (shape = s.id));
   } else if (tool === 'DOOR') {
-    add('🚪 Puerta', brushes.DOOR === 'DOOR', 'Puerta de madera', () => (brushes.DOOR = 'DOOR'));
-    add('⛓️ Reja', brushes.DOOR === 'PORTCULLIS', 'Reja de hierro (deja ver a través)', () => (brushes.DOOR = 'PORTCULLIS'));
-    add('🧱 Muro móvil', brushes.DOOR === 'WALL', 'Parece un muro; placas y palancas lo hacen retroceder y hundirse', () => (brushes.DOOR = 'WALL'));
+    add('🚪 Door', brushes.DOOR === 'DOOR', 'Wooden door', () => (brushes.DOOR = 'DOOR'));
+    add('⛓️ Portcullis', brushes.DOOR === 'PORTCULLIS', 'Iron portcullis (you can see through it)', () => (brushes.DOOR = 'PORTCULLIS'));
+    add('🧱 Moving wall', brushes.DOOR === 'WALL', 'Looks like a wall; plates and levers make it slide back and sink', () => (brushes.DOOR = 'WALL'));
   } else if (tool === 'ENEMY') {
     for (const t of ENEMY_TYPES) add(`${ENEMY_ICONS[t]} ${ENEMIES[t].name}`, brushes.ENEMY === t, ENEMIES[t].description, () => (brushes.ENEMY = t));
   } else if (tool === 'ITEM') {
-    const label = (b: ItemBrush) => (b === 'GOLD' ? '💰 Oro' : b === 'POTION' ? '🧪 Poción' : `🗝️ Llave ${KEY_COLOR_DEFS[b.slice(4) as keyof typeof KEY_COLOR_DEFS].name}`);
+    const label = (b: ItemBrush) => (b === 'GOLD' ? '💰 Gold' : b === 'POTION' ? '🧪 Potion' : `🗝️ ${capitalize(KEY_COLOR_DEFS[b.slice(4) as keyof typeof KEY_COLOR_DEFS].name)} key`);
     for (const b of ITEM_BRUSHES) {
       const color = b.startsWith('KEY_') ? KEY_COLOR_DEFS[b.slice(4) as keyof typeof KEY_COLOR_DEFS].color : undefined;
       add(label(b), brushes.ITEM === b, label(b), () => (brushes.ITEM = b), color);
@@ -340,7 +342,7 @@ function use(t: Tool, x: number, y: number, recordUndo: boolean): void {
   }
 }
 
-/** Aplica la herramienta a todas las casillas del rectángulo como un solo paso de deshacer. */
+/** Applies the tool to every tile in the rectangle as a single undo step. */
 function applyRect(r: CellRect & { outline: boolean }): void {
   const before = JSON.stringify(doc.map);
   const cells = rectCells(r, r.outline);
@@ -359,7 +361,7 @@ function applyRect(r: CellRect & { outline: boolean }): void {
   redoStack.length = 0;
   const w = Math.abs(r.x1 - r.x0) + 1;
   const h = Math.abs(r.y1 - r.y0) + 1;
-  say(message ? `${w}×${h} aplicado; alguna casilla se quedó igual: ${message}` : `${w}×${h}: ${cells.length} casillas.`);
+  say(message ? `${w}×${h} applied; some tile stayed the same: ${message}` : `${w}×${h}: ${cells.length} tiles.`);
   changed();
 }
 
@@ -420,7 +422,7 @@ window.addEventListener('mouseup', () => {
   }
   if (!painting) return;
   painting = false;
-  // Un trazo que no cambió nada no deja entrada en el historial.
+  // A stroke that changed nothing leaves no entry in the history.
   if (undoStack[undoStack.length - 1] === JSON.stringify(doc.map)) undoStack.pop();
 });
 
@@ -461,21 +463,21 @@ window.addEventListener('beforeunload', (ev) => {
   if (doc.dirty) ev.preventDefault();
 });
 
-// --- Nombre y tamaño -------------------------------------------------------------
+// --- Name and size -------------------------------------------------------------
 $<HTMLInputElement>('title-input').addEventListener('input', (ev) => {
   doc.map.name = (ev.target as HTMLInputElement).value;
   doc.dirty = true;
   saveDraft();
   issues = lintDungeon(doc.map);
   renderIssues();
-  $('doc-status').textContent = $('doc-status').textContent?.replace(/( · cambios sin guardar)?$/, ' · cambios sin guardar') ?? '';
+  $('doc-status').textContent = $('doc-status').textContent?.replace(/( · unsaved changes)?$/, ' · unsaved changes') ?? '';
 });
 $('resize-btn').addEventListener('click', () => {
   const w = Number($<HTMLInputElement>('width-input').value);
   const h = Number($<HTMLInputElement>('height-input').value);
   if (!Number.isFinite(w) || !Number.isFinite(h)) return;
   if (w < MIN_SIZE || h < MIN_SIZE || w > MAX_SIZE || h > MAX_SIZE) {
-    say(`El tamaño debe estar entre ${MIN_SIZE} y ${MAX_SIZE}.`, 'error');
+    say(`The size must be between ${MIN_SIZE} and ${MAX_SIZE}.`, 'error');
     return;
   }
   pushUndo();
@@ -483,20 +485,20 @@ $('resize-btn').addEventListener('click', () => {
   changed();
 });
 
-// --- Mis mazmorras ---------------------------------------------------------------
+// --- My dungeons ---------------------------------------------------------------
 function confirmDiscard(): boolean {
-  return !doc.dirty || window.confirm('Hay cambios sin guardar. ¿Descartarlos?');
+  return !doc.dirty || window.confirm('You have unsaved changes. Discard them?');
 }
 
 function renderMyList(): void {
   const list = $('my-list');
   list.innerHTML = '';
   if (!loadSession()) {
-    list.innerHTML = '<div class="text-xs text-stone-500">Inicia sesión para ver y guardar tus mazmorras.</div>';
+    list.innerHTML = '<div class="text-xs text-stone-500">Sign in to view and save your dungeons.</div>';
     return;
   }
   if (myDungeons.length === 0) {
-    list.innerHTML = '<div class="text-xs text-stone-500">Aún no has guardado ninguna.</div>';
+    list.innerHTML = '<div class="text-xs text-stone-500">You have not saved any yet.</div>';
     return;
   }
   for (const d of myDungeons) {
@@ -508,8 +510,8 @@ function renderMyList(): void {
     name.textContent = d.title;
     const chip = document.createElement('span');
     chip.className = `ml-2 shrink-0 text-[10px] ${d.moderatedAt ? 'text-red-300' : d.isValidated ? 'text-emerald-300' : 'text-stone-400'}`;
-    chip.textContent = d.moderatedAt ? 'retirada' : d.isValidated ? 'publicada' : 'borrador';
-    if (d.moderatedAt) b.title = `Retirada por moderación: ${d.moderationReason ?? 'sin motivo'}`;
+    chip.textContent = d.moderatedAt ? 'removed' : d.isValidated ? 'published' : 'draft';
+    if (d.moderatedAt) b.title = `Removed by moderation: ${d.moderationReason ?? 'no reason given'}`;
     b.append(name, chip);
     b.addEventListener('click', () => void openDungeon(d.id));
     list.appendChild(b);
@@ -525,7 +527,7 @@ async function refreshMyDungeons(): Promise<void> {
   }
   try {
     myDungeons = await api.listMine();
-    // Si la mazmorra abierta se validó desde el juego, refleja su estado.
+    // If the open dungeon was validated from the game, reflect its state.
     const current = myDungeons.find((d) => d.id === doc.id);
     if (current && !doc.dirty) {
       doc.isValidated = current.isValidated;
@@ -550,7 +552,7 @@ async function openDungeon(id: string): Promise<void> {
     redoStack.length = 0;
     selected = null;
     saveDraft();
-    say(`Abierta «${rec.title}».`);
+    say(`Opened “${rec.title}”.`);
     refresh();
   } catch (err) {
     say(err instanceof ApiError ? err.message : String(err), 'error');
@@ -564,23 +566,23 @@ $('new-btn').addEventListener('click', () => {
   redoStack.length = 0;
   selected = null;
   saveDraft();
-  say('Mazmorra nueva.');
+  say('New dungeon.');
   refresh();
 });
 
-// --- Acciones ---------------------------------------------------------------------
+// --- Actions ---------------------------------------------------------------------
 $('save-btn').addEventListener('click', () => void save());
 async function save(): Promise<boolean> {
   if (!loadSession()) {
-    say('Inicia sesión para guardar.', 'error');
+    say('Sign in to save.', 'error');
     return false;
   }
   if (hasErrors(issues)) {
-    say('Corrige los errores antes de guardar.', 'error');
+    say('Fix the errors before saving.', 'error');
     return false;
   }
   if (doc.id && doc.isValidated && doc.dirty) {
-    if (!window.confirm('Esta mazmorra está publicada. Si guardas los cambios volverá a borrador hasta que la superes de nuevo. ¿Guardar?')) return false;
+    if (!window.confirm('This dungeon is published. If you save the changes it will go back to draft until you clear it again. Save?')) return false;
   }
   const btn = $<HTMLButtonElement>('save-btn');
   btn.disabled = true;
@@ -589,7 +591,7 @@ async function save(): Promise<boolean> {
     const rec = doc.id ? await api.update(doc.id, map) : await api.create(map);
     doc = { map: rec.map, id: rec.id, revision: rec.revision, isValidated: rec.isValidated, dirty: false };
     saveDraft();
-    say(rec.isValidated ? 'Guardada (sigue publicada: el mapa no cambió).' : 'Guardada como borrador. Pulsa «Validar online» y supérala para publicarla.', 'ok');
+    say(rec.isValidated ? 'Saved (still published: the map did not change).' : 'Saved as a draft. Click “Validate online” and clear it to publish it.', 'ok');
     await refreshMyDungeons();
     refresh();
     return true;
@@ -615,13 +617,13 @@ function gameUrl(extra: Record<string, string>): string {
 
 $('test-btn').addEventListener('click', () => {
   if (hasErrors(issues)) {
-    say('Corrige los errores antes de probar.', 'error');
+    say('Fix the errors before testing.', 'error');
     return;
   }
   try {
     localStorage.setItem(EDITOR_TEST_MAP_KEY, JSON.stringify(normalizeDungeonData(doc.map)));
   } catch {
-    say('No se pudo pasar el mapa al juego (almacenamiento lleno o bloqueado).', 'error');
+    say('Could not pass the map to the game (storage full or blocked).', 'error');
     return;
   }
   window.open(gameUrl({ mode: 'offline', testmap: '1', autostart: '1' }), '_blank');
@@ -632,21 +634,21 @@ $('validate-btn').addEventListener('click', () => {
     if (doc.dirty && !(await save())) return;
     if (!doc.id) return;
     if (doc.isValidated) {
-      say('Ya está publicada. Puedes jugarla desde el menú del juego.', 'ok');
+      say('Already published. You can play it from the game menu.', 'ok');
       return;
     }
     window.open(gameUrl({ mode: 'online', dungeon: doc.id }), '_blank');
-    say('Llega a la salida en la pestaña del juego para publicarla. Luego vuelve aquí.');
+    say('Reach the exit in the game tab to publish it. Then come back here.');
   })();
 });
-// Al volver de la pestaña del juego, refresca el estado (¿se ha publicado?).
+// When coming back from the game tab, refresh the state (was it published?).
 window.addEventListener('focus', () => void refreshMyDungeons());
 
 $('export-btn').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(normalizeDungeonData(doc.map), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${doc.map.name.trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').toLowerCase() || 'mazmorra'}.json`;
+  a.download = `${doc.map.name.trim().replace(/[^\p{L}\p{N}_-]+/gu, '-').toLowerCase() || 'dungeon'}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
 });
@@ -660,37 +662,37 @@ $<HTMLInputElement>('import-file').addEventListener('change', (ev) => {
   void file.text().then((text) => {
     try {
       const map = normalizeDungeonData(validateDungeonData(JSON.parse(text)));
-      if (map.width > MAX_SIZE || map.height > MAX_SIZE) throw new MapValidationError(`el editor admite hasta ${MAX_SIZE}×${MAX_SIZE}`);
+      if (map.width > MAX_SIZE || map.height > MAX_SIZE) throw new MapValidationError(`the editor supports up to ${MAX_SIZE}×${MAX_SIZE}`);
       doc = { map, id: null, revision: 0, isValidated: false, dirty: true };
       undoStack.length = 0;
       redoStack.length = 0;
       selected = null;
       saveDraft();
-      say('Mapa importado como mazmorra nueva.', 'ok');
+      say('Map imported as a new dungeon.', 'ok');
       refresh();
     } catch (err) {
-      say(`No se pudo importar: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      say(`Could not import: ${err instanceof Error ? err.message : String(err)}`, 'error');
     }
   });
 });
 $('delete-btn').addEventListener('click', () => {
   if (!doc.id) return;
-  if (!window.confirm(`¿Eliminar «${doc.map.name}» del servidor? No se puede deshacer.`)) return;
+  if (!window.confirm(`Delete “${doc.map.name}” from the server? This cannot be undone.`)) return;
   const id = doc.id;
   void api
     .remove(id)
     .then(async () => {
       doc = { ...doc, id: null, revision: 0, isValidated: false, dirty: true };
       saveDraft();
-      say('Eliminada del servidor. El mapa sigue abierto aquí por si quieres guardarlo de nuevo.', 'ok');
+      say('Deleted from the server. The map stays open here in case you want to save it again.', 'ok');
       await refreshMyDungeons();
       refresh();
     })
     .catch((err: unknown) => say(err instanceof ApiError ? err.message : String(err), 'error'));
 });
 
-// --- Arranque ------------------------------------------------------------------------
-// El editor trabaja contra el servidor: se vuelve al mapa en modo online.
+// --- Startup ------------------------------------------------------------------------
+// The editor works against the server: going back returns to the game in online mode.
 $<HTMLAnchorElement>('back-link').href = gameUrl({ mode: 'online' });
 mountAccountWidget($('account-box'), () => api);
 window.addEventListener('dungeon:session', () => void refreshMyDungeons());

@@ -1,4 +1,4 @@
-// Servidor autoritativo: HTTP (salud + API de cuentas y mazmorras) + WebSocket (salas).
+// Authoritative server: HTTP (health + accounts and dungeons API) + WebSocket (rooms).
 import { createServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { generateWorld, parseClientMessage, PROTOCOL_VERSION, TICK_RATE_HZ, type ServerMessage } from '@dungeon/shared';
@@ -29,9 +29,9 @@ async function openDatabase(): Promise<Db> {
 async function main(): Promise<void> {
   const db = await openDatabase();
   const applied = await migrate(db);
-  if (applied.length > 0) console.log(`[db] Migraciones aplicadas: ${applied.join(', ')}`);
+  if (applied.length > 0) console.log(`[db] Migrations applied: ${applied.join(', ')}`);
   const repo = new Repository(db);
-  if (await repo.seedWorld(generateWorld())) console.log('[db] Mundo sembrado');
+  if (await repo.seedWorld(generateWorld())) console.log('[db] World seeded');
   const notifier = createNotifier(() => rooms);
   const rooms = new RoomManager(repo, config.maxPlayersPerRoom, {
     onPlayerJoined: (n) => notifier?.playerJoined(n),
@@ -43,7 +43,7 @@ async function main(): Promise<void> {
     adminAccounts: config.adminAccounts,
     onDungeonModerated: (id) => rooms.closeDungeon(id),
   });
-  if (config.adminAccounts.length > 0) console.log(`[server] Administradores: ${config.adminAccounts.join(', ')}`);
+  if (config.adminAccounts.length > 0) console.log(`[server] Admins: ${config.adminAccounts.join(', ')}`);
 
   const http = createServer((req, res) => {
     if (req.url === '/health') {
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     };
 
     ws.on('message', (raw) => {
-      // Límite de mensajes por segundo (anti-spam / anti-speedhack burdo).
+      // Message rate limit per second (anti-spam / crude anti-speedhack).
       const now = Date.now();
       if (now - windowStart > 1000) {
         windowStart = now;
@@ -95,14 +95,14 @@ async function main(): Promise<void> {
       if (msg.type === 'JOIN') {
         if (joining || room) return;
         if (msg.protocol !== PROTOCOL_VERSION) {
-          fail(`Versión de protocolo incompatible (cliente ${msg.protocol}, servidor ${PROTOCOL_VERSION}). Recarga la página.`);
+          fail(`Incompatible protocol version (client ${msg.protocol}, server ${PROTOCOL_VERSION}). Reload the page.`);
           return;
         }
         joining = true;
         void (async () => {
           const account = msg.token ? await repo.findSessionAccount(hashToken(msg.token)) : null;
           if (closed) return;
-          // Tras un corte: recuperar el mismo jugador si la sala aún lo guarda.
+          // After a drop: recover the same player if the room still holds them.
           if (msg.resume) {
             const held = rooms.findResumable(msg.resume);
             if (held && held.info.dungeonId === (msg.dungeonId ?? null) && held.resume(ws, msg.resume, account)) {
@@ -114,16 +114,16 @@ async function main(): Promise<void> {
           const target = await rooms.open(msg.dungeonId, account, msg.party);
           if (closed) return;
           if ('error' in target) return fail(target.error);
-          // Las públicas y los grupos ya vienen con sitio; queda la validación duplicada.
-          if (target.isFull()) return fail(target.info.validationRun ? 'Ya estás validando esta mazmorra en otra pestaña.' : 'La instancia está llena.');
+          // Public rooms and parties already come with a free slot; what's left is the duplicate validation run.
+          if (target.isFull()) return fail(target.info.validationRun ? 'You are already validating this dungeon in another tab.' : 'The instance is full.');
           clearTimeout(joinTimer);
           room = target;
-          // El nombre del personaje es el que elige el jugador; la cuenta solo lo identifica.
+          // The character name is the one the player chooses; the account only identifies them.
           room.join(ws, msg.name, msg.characterClass, account);
         })()
           .catch((err) => {
-            console.error('[ws] error en JOIN:', err);
-            fail('Error interno del servidor.');
+            console.error('[ws] JOIN error:', err);
+            fail('Internal server error.');
           })
           .finally(() => {
             joining = false;
@@ -141,7 +141,7 @@ async function main(): Promise<void> {
     ws.on('error', (err) => console.warn('[ws] error:', err.message));
   });
 
-  // Detecta conexiones muertas.
+  // Detects dead connections.
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
       if (alive.get(ws) === false) {
@@ -152,12 +152,12 @@ async function main(): Promise<void> {
       ws.ping();
     }
   }, HEARTBEAT_MS);
-  // Limpieza de sesiones caducadas.
+  // Cleanup of expired sessions.
   const sweeper = setInterval(() => void repo.deleteExpiredSessions().catch(() => {}), 3600_000);
 
   http.listen(config.port, () => {
-    console.log(`[server] Dungeon server en ws://localhost:${config.port}  (tick ${TICK_RATE_HZ} Hz)`);
-    console.log(`[server] Base de datos: ${db.kind}${db.kind === 'pglite' ? ` (${config.pgliteDir})` : ''}`);
+    console.log(`[server] Dungeon server at ws://localhost:${config.port}  (tick ${TICK_RATE_HZ} Hz)`);
+    console.log(`[server] Database: ${db.kind}${db.kind === 'pglite' ? ` (${config.pgliteDir})` : ''}`);
   });
 
   const shutdown = () => {
@@ -173,14 +173,14 @@ async function main(): Promise<void> {
   process.on('SIGTERM', shutdown);
 }
 
-/** Avisos de entrada por Telegram si están configurados; si no, null. */
+/** Join notifications via Telegram if configured; otherwise null. */
 function createNotifier(rooms: () => RoomManager): JoinNotifier | null {
   const n = config.notify;
   if (!n.telegramBotToken || !n.telegramChatId) {
-    if (n.telegramBotToken || n.telegramChatId) console.warn('[notify] Faltan TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID: avisos desactivados.');
+    if (n.telegramBotToken || n.telegramChatId) console.warn('[notify] TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is missing: notifications disabled.');
     return null;
   }
-  console.log(`[notify] Avisos de entrada por Telegram activos (ignorando: ${n.ignoreAccounts.join(', ') || 'nadie'}).`);
+  console.log(`[notify] Telegram join notifications active (ignoring: ${n.ignoreAccounts.join(', ') || 'nobody'}).`);
   return new JoinNotifier({
     send: createTelegramSender({ botToken: n.telegramBotToken, chatId: n.telegramChatId, apiUrl: n.telegramApiUrl }),
     presence: (roomId) => rooms().presence(roomId),
@@ -192,6 +192,6 @@ function createNotifier(rooms: () => RoomManager): JoinNotifier | null {
 }
 
 main().catch((err) => {
-  console.error('[server] Error fatal:', err);
+  console.error('[server] Fatal error:', err);
   process.exit(1);
 });

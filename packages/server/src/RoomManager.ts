@@ -1,11 +1,11 @@
-// Instancias de mazmorra. Cada mazmorra jugable (la cripta de pruebas y cada
-// publicada) puede tener varias instancias, cada una con su simulación y hasta
-// `maxPlayers` jugadores:
-// - públicas: quien entra sin grupo va a la pública con sitio más llena, o a
-//   una nueva si todas están llenas;
-// - privadas: `party: 'new'` crea una con código de invitación; con ese código
-//   entran los demás.
-// Los borradores tienen además una sala privada de validación por autor.
+// Dungeon instances. Each playable dungeon (the test crypt and each published
+// one) can have several instances, each with its own simulation and up to
+// `maxPlayers` players:
+// - public: whoever joins without a party goes to the fullest public instance
+//   with space, or to a new one if all are full;
+// - private: `party: 'new'` creates one with an invite code; the others join
+//   with that code.
+// Drafts also have a private validation room per author.
 import { randomInt } from 'node:crypto';
 import { OFFICIAL_CRYPT_TILE, PARTY_CODE_ALPHABET, PARTY_CODE_LENGTH, TEST_DUNGEON, type DungeonMapData, type WorldPlot } from '@dungeon/shared';
 import type { Account, DungeonRecord, Repository } from './db/repository.js';
@@ -13,23 +13,23 @@ import type { JoinNotice, RoomPresence } from './notify.js';
 import { Room, type RoomHooks, type RoomOptions } from './Room.js';
 
 export const MAX_ROOMS = 50;
-export const MODERATED_MESSAGE = 'Esa mazmorra ha sido retirada por moderación.';
+export const MODERATED_MESSAGE = 'That dungeon has been removed by moderation.';
 
 export interface RoomManagerOptions {
-  /** Alguien ha entrado en una instancia pública (nunca privadas ni validaciones). */
+  /** Someone has joined a public instance (never private ones or validation runs). */
   onPlayerJoined?(notice: JoinNotice): void;
-  /** Expulsa a quien pase este tiempo sin enviar órdenes, en todas las salas. 0 = nunca. */
+  /** Kicks anyone who goes this long without sending commands, in all rooms. 0 = never. */
   idleMs?: number;
-  /** Tiempo que se guarda a un jugador desconectado por si vuelve. 0 = nada. */
+  /** How long a disconnected player is held in case they return. 0 = none. */
   reconnectGraceMs?: number;
 }
 
-/** Qué grupo pide el JOIN: ninguno (pública), uno nuevo o uno existente por código. */
+/** Which party the JOIN asks for: none (public), a new one, or an existing one by code. */
 export type PartyRequest = undefined | 'new' | string;
 
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
-  /** Código de invitación → instancia privada. */
+  /** Invite code → private instance. */
   private readonly parties = new Map<string, Room>();
   private nextInstance = 1;
 
@@ -39,7 +39,7 @@ export class RoomManager {
     private readonly options: RoomManagerOptions = {},
   ) {}
 
-  /** Estado de una sala para los avisos, o null si ya no existe. */
+  /** Room state for notifications, or null if it no longer exists. */
   presence(roomId: string): RoomPresence | null {
     const room = this.rooms.get(roomId);
     return room ? { players: room.size, maxPlayers: room.maxPlayers, accounts: room.accountNames } : null;
@@ -55,12 +55,12 @@ export class RoomManager {
     return this.rooms.size;
   }
 
-  /** Instancias abiertas de una mazmorra (null = cripta), validaciones aparte. */
+  /** Open instances of a dungeon (null = crypt), validation runs excluded. */
   instancesOf(dungeonId: string | null): Room[] {
     return [...this.rooms.values()].filter((r) => r.info.dungeonId === dungeonId && !r.info.validationRun);
   }
 
-  /** La sala que guarda al jugador de ese token de reanudación, si alguna. */
+  /** The room holding the player with that resume token, if any. */
   findResumable(token: string): Room | null {
     for (const room of this.rooms.values()) if (room.hasResumeToken(token)) return room;
     return null;
@@ -69,13 +69,13 @@ export class RoomManager {
   async open(dungeonId: string | undefined, account: Account | null, party?: PartyRequest): Promise<Room | { error: string }> {
     const room = await this.openRoom(dungeonId, account, party);
     if ('error' in room) return room;
-    // La salida lleva a la parcela de la mazmorra: se consulta en cada entrada
-    // porque el autor puede moverla mientras la instancia sigue abierta.
+    // The exit leads to the dungeon's plot: it is queried on every join
+    // because the author may move it while the instance is still open.
     room.setPlot(await this.plotOf(room.info.dungeonId).catch(logDbErrorNull));
     return room;
   }
 
-  /** Parcela y bioma de una mazmorra (null = la cripta, en el centro del mundo). */
+  /** Plot and biome of a dungeon (null = the crypt, at the center of the world). */
   private async plotOf(dungeonId: string | null): Promise<WorldPlot | null> {
     const at = dungeonId ? await this.repo.getDungeonPlot(dungeonId) : OFFICIAL_CRYPT_TILE;
     if (!at) return null;
@@ -87,7 +87,7 @@ export class RoomManager {
     let rec: DungeonRecord | null = null;
     if (dungeonId) {
       rec = await this.repo.getDungeon(dungeonId);
-      if (!rec) return { error: 'Esa mazmorra no existe.' };
+      if (!rec) return { error: 'That dungeon does not exist.' };
       if (rec.moderatedAt) return { error: MODERATED_MESSAGE };
       if (!rec.isValidated) return this.openValidation(rec, account);
     }
@@ -95,25 +95,25 @@ export class RoomManager {
 
     if (party && party !== 'new') {
       const room = this.parties.get(party);
-      if (!room) return { error: 'Ese grupo ya no existe: pide un código nuevo o entra sin grupo.' };
-      if (room.info.dungeonId !== key) return { error: 'Ese código de grupo es de otra mazmorra.' };
-      if (room.isFull()) return { error: `El grupo está lleno (máx. ${room.maxPlayers} jugadores).` };
+      if (!room) return { error: 'That party no longer exists: ask for a new code or join without a party.' };
+      if (room.info.dungeonId !== key) return { error: 'That party code belongs to another dungeon.' };
+      if (room.isFull()) return { error: `The party is full (max ${room.maxPlayers} players).` };
       return room;
     }
 
     if (party !== 'new') {
-      // Pública: la que tenga sitio y más gente, para que los jugadores coincidan.
+      // Public: the one with space and the most people, so players meet.
       const open = this.instancesOf(key)
         .filter((r) => r.info.party === null && !r.isFull())
         .sort((a, b) => b.size - a.size)[0];
       if (open) return open;
     }
 
-    if (this.rooms.size >= MAX_ROOMS) return { error: 'El servidor está lleno. Prueba más tarde.' };
+    if (this.rooms.size >= MAX_ROOMS) return { error: 'The server is full. Try again later.' };
     return this.createInstance(rec, party === 'new' ? this.newPartyCode() : null);
   }
 
-  /** Echa a todos de las salas de una mazmorra (p. ej., retirada por moderación). */
+  /** Kicks everyone out of a dungeon's rooms (e.g. removed by moderation). */
   closeDungeon(dungeonId: string, message = MODERATED_MESSAGE): void {
     const rooms = [...this.rooms.values()].filter((r) => r.info.dungeonId === dungeonId);
     for (const room of rooms) room.closeAll(message);
@@ -128,7 +128,7 @@ export class RoomManager {
         if (r.info.party) this.parties.delete(r.info.party);
       },
     };
-    // Los avisos invitan a unirse: solo tienen sentido en instancias públicas.
+    // Notifications invite people to join: they only make sense for public instances.
     if (party === null) {
       hooks.onJoin = (room, playerName, account) =>
         this.options.onPlayerJoined?.({
@@ -149,13 +149,13 @@ export class RoomManager {
     return room;
   }
 
-  /** Borrador: solo su autor, a solas (regla anti-troll: debe superarla él). */
+  /** Draft: only its author, alone (anti-troll rule: they must clear it themselves). */
   private openValidation(rec: DungeonRecord, account: Account | null): Room | { error: string } {
-    if (!account || account.id !== rec.ownerId) return { error: 'Esa mazmorra aún no está publicada.' };
+    if (!account || account.id !== rec.ownerId) return { error: 'That dungeon is not published yet.' };
     const key = `v:${rec.id}:${account.id}`;
     const existing = this.rooms.get(key);
-    if (existing) return existing; // isFull() la rechazará: un solo jugador.
-    if (this.rooms.size >= MAX_ROOMS) return { error: 'El servidor está lleno. Prueba más tarde.' };
+    if (existing) return existing; // isFull() will reject it: a single player.
+    if (this.rooms.size >= MAX_ROOMS) return { error: 'The server is full. Try again later.' };
     const room = new Room(key, rec.map, 1, { dungeonId: rec.id, validationRun: true, party: null }, {
       onCleared: (r, accountId) => {
         if (accountId !== rec.ownerId) return;
@@ -164,8 +164,8 @@ export class RoomManager {
           .then((ok) =>
             r.announce(
               ok
-                ? '¡Mazmorra validada! Ya está publicada para todos.'
-                : 'La mazmorra ha cambiado desde que entraste: vuelve a entrar para validarla.',
+                ? 'Dungeon validated! It is now published for everyone.'
+                : 'The dungeon has changed since you joined: join again to validate it.',
               ok ? 'success' : 'warn',
             ),
           )

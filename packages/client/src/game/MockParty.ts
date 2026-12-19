@@ -1,4 +1,4 @@
-// Compañeros simulados (solo modo offline) para visualizar el panel de grupo.
+// Simulated companions (offline mode only) to preview the party panel.
 import { CLASSES, type CharacterClass } from '@dungeon/shared';
 import type { PartyMember } from '../hud/Hud';
 
@@ -13,7 +13,7 @@ export class MockParty {
     const t = nowMs / 1000;
     return MOCKS.slice(0, Math.max(0, count)).map((m) => {
       const maxHp = CLASSES[m.cls].maxHp;
-      // Vida que oscila suavemente para que el panel "respire".
+      // Health that oscillates smoothly so the panel "breathes".
       const hp = Math.round(maxHp * (0.62 + 0.33 * Math.sin(t * 0.35 + m.phase)));
       return {
         id: m.id,

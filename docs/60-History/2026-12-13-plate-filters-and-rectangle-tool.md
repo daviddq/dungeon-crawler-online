@@ -23,10 +23,10 @@ Two requests from the user, in Spanish:
   - in game, filtered plates carry a glowing mark: blue footprints for players, red claw marks for enemies. A first version with dark marks could not be seen on the plates in the dim light.
   - The "enemies only" option was added for variety: a gate that only a monster can open, or a trap that a chasing enemy springs.
 - **Editor** (`afb513a`):
-  - the paint tools (Muro, Suelo, Foso) get a shape in the brush bar: freehand, filled rectangle or outline. `Shift` + drag always draws a filled rectangle;
+  - the paint tools (Wall, Floor, Pit) get a shape in the brush bar: freehand, filled rectangle or outline. `Shift` + drag always draws a filled rectangle;
   - Borrar can be dragged, and can clear a rectangle;
   - a dashed preview while dragging, `Esc` to cancel, and one undo step per rectangle;
-  - the inspector has a "La hunde" row for plates, and the canvas shows 👤 or 💀 on filtered plates.
+  - the inspector has a "Pressed by" row for plates, and the canvas shows 👤 or 💀 on filtered plates.
 - **Checked in the browser:** an outline and a Shift rectangle drawn with real and dispatched mouse events, a single undo, the plate inspector and lint warning, and the plate marks in game. No console errors.
 
 ## Decisions

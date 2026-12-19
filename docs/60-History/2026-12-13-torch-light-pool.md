@@ -8,7 +8,7 @@ commits: [bcfad36]
 
 ## Request
 
-"He añadido algunas antorchas y ahora no se muestra los muros".
+"I added some torches and now the walls are not shown".
 
 ## What was done
 

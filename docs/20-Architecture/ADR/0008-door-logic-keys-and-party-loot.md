@@ -8,7 +8,7 @@ date: 2026-12-12
 
 ## Context
 
-The user asked for more mechanics in the editor: "que las puertas puedan estar inicialmente abiertas para que, por ejemplo, al pisar una placa se cierre", "que abrir una puerta requiera de pisar dos placas y activar varias palancas", more monsters, treasure, and "diferentes tipos de llave que abren diferentes puertas". Doors already opened when *all* their triggers were active, but there was no way to express "closed when", initial state was ignored for linked doors, and there was no inventory at all.
+The user asked for more mechanics in the editor: "doors should be able to start open so that, for example, stepping on a plate closes them", "opening a door should require stepping on two plates and pulling several levers", more monsters, treasure, and "different kinds of key that open different doors". Doors already opened when *all* their triggers were active, but there was no way to express "closed when", initial state was ignored for linked doors, and there was no inventory at all.
 
 ## Decision
 

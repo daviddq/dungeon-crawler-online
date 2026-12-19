@@ -50,7 +50,7 @@ Any other close (a network drop, a heartbeat timeout) makes the server hold the 
 - rejects strings over 2048 characters and invalid JSON;
 - checks each enum against its list;
 - `sanitizeText` strips control characters and trims;
-- an empty name becomes "Aventurero".
+- an empty name becomes "Adventurer".
 
 It returns `null` for anything invalid, and the server ignores it silently.
 

@@ -8,7 +8,7 @@ commits: [066240e]
 
 ## Request
 
-"Quiero que me avises de alguna forma cuando alguien entre a una mazmorra, para poder conectarme y jugar con esa persona." The requirements:
+"I want you to notify me somehow when someone enters a dungeon, so I can connect and play with that person." The requirements:
 
 - ask for the channel first;
 - the server sends the notice;

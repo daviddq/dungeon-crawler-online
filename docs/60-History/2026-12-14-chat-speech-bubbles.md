@@ -8,7 +8,7 @@ commits: [2c97cef]
 
 ## Request
 
-"Cuando un jugador escribe algo en el chat, quiero que su personaje diga esa frase en un globo (bocadillo) sobre su cabeza en la vista 3D." The bubble should be readable and visible to everyone in the room. It should go away after a few seconds that depend on the length, be replaced by a new message, wrap long texts, and work online and offline.
+"When a player writes something in the chat, I want their character to say that phrase in a bubble (speech balloon) above their head in the 3D view." The bubble should be readable and visible to everyone in the room. It should go away after a few seconds that depend on the length, be replaced by a new message, wrap long texts, and work online and offline.
 
 ## What was done
 
@@ -18,7 +18,7 @@ commits: [2c97cef]
   - offline, the own bubble shows a long wrapped message;
   - online with two tabs, the speaker's bubble shows for the other player both next to them and 5 tiles down a corridor;
   - the speaker sees their own bubble;
-  - "¡Vamos!" replaces a long message and is gone after about 4 s;
+  - "Let's go!" replaces a long message and is gone after about 4 s;
   - no console errors.
 - No protocol change.
 

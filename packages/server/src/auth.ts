@@ -1,4 +1,4 @@
-// Contraseñas (scrypt) y tokens de sesión. Sin dependencias externas.
+// Passwords (scrypt) and session tokens. No external dependencies.
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 
 const scrypt = (password: string, salt: Buffer, keylen: number, opts: ScryptOptions) =>
@@ -14,7 +14,7 @@ export const USERNAME_RE = /^[A-Za-z0-9_-]{3,20}$/;
 export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 128;
 
-/** Formato: scrypt$N$r$p$salt$hash (base64). */
+/** Format: scrypt$N$r$p$salt$hash (base64). */
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   const key = await scrypt(password, salt, KEY_LEN, { N, r: R, p: P });

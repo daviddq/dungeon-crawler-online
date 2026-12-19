@@ -1,12 +1,12 @@
 // ============================================================================
-// Tipos centrales del juego. Puros: sin DOM ni Node.
+// Core game types. Pure: no DOM, no Node.
 // ============================================================================
 
-/** Orientación cardinal. N = -y, E = +x, S = +y, W = -x. */
+/** Cardinal orientation. N = -y, E = +x, S = +y, W = -x. */
 export type Direction = 'N' | 'E' | 'S' | 'W';
 export const DIRECTIONS: readonly Direction[] = ['N', 'E', 'S', 'W'];
 
-/** Movimiento relativo a la orientación actual. */
+/** Movement relative to the current orientation. */
 export type MoveDirection = 'FORWARD' | 'BACKWARD' | 'STRAFE_LEFT' | 'STRAFE_RIGHT';
 export type TurnDirection = 'LEFT' | 'RIGHT';
 
@@ -15,58 +15,58 @@ export type Biome = 'MOUNTAIN' | 'FOREST' | 'SNOW' | 'VOLCANIC' | 'COAST';
 export type WorldTileType = 'EMPTY' | 'OFFICIAL_DUNGEON' | 'PLAYER_PLOT';
 
 // ----------------------------------------------------------------------------
-// Casillas
+// Tiles
 // ----------------------------------------------------------------------------
 export type TileType = 'WALL' | 'FLOOR' | 'PIT';
 export type TrapType = 'SPIKES';
 export type PlateMode = 'HOLD' | 'LATCH';
-/** Quién puede hundir una placa: cualquier criatura, solo jugadores o solo enemigos. */
+/** Who can press a plate: any creature, players only or enemies only. */
 export type PlateFilter = 'ANY' | 'PLAYERS' | 'ENEMIES';
 export const PLATE_FILTERS: readonly PlateFilter[] = ['ANY', 'PLAYERS', 'ENEMIES'];
-/** Colores de llave: cada llave abre una puerta con cerradura del mismo color. */
+/** Key colors: each key opens a locked door of the same color. */
 export type KeyColor = 'RED' | 'BLUE' | 'GREEN' | 'GOLD';
 export const KEY_COLORS: readonly KeyColor[] = ['RED', 'BLUE', 'GREEN', 'GOLD'];
-/** Objetos sueltos que se recogen al pisarlos. */
+/** Loose items that are picked up by stepping on them. */
 export type ItemType = 'GOLD' | 'POTION' | 'KEY';
 export const ITEM_TYPES: readonly ItemType[] = ['GOLD', 'POTION', 'KEY'];
-/** Cómo combina una puerta sus condiciones: todas (ALL) o cualquiera (ANY). */
+/** How a door combines its conditions: all (ALL) or any (ANY). */
 export type DoorLogic = 'ALL' | 'ANY';
 /**
- * DOOR: hoja de madera (tapa la vista). PORTCULLIS: reja (deja ver).
- * WALL: muro móvil; parece un muro y solo lo mueven sus disparadores.
+ * DOOR: wooden leaf (blocks the view). PORTCULLIS: portcullis (see-through).
+ * WALL: moving wall; looks like a wall and only its triggers move it.
  */
 export type DoorKind = 'DOOR' | 'PORTCULLIS' | 'WALL';
 export const DOOR_KINDS: readonly DoorKind[] = ['DOOR', 'PORTCULLIS', 'WALL'];
-/** Lo que tarda un muro móvil en retroceder y hundirse; mientras, sigue bloqueando el paso. */
+/** How long a moving wall takes to recede and sink; meanwhile it keeps blocking the way. */
 export const MOVING_WALL_MS = 2600;
 
 export interface WallProps {
   hasTorch?: boolean;
-  /** Cara de la pared (dirección hacia la casilla de suelo) donde está la antorcha. */
+  /** Face of the wall (direction toward the floor tile) where the torch is. */
   torchFace?: Direction;
-  /** Palanca montada en esta pared. */
+  /** Lever mounted on this wall. */
   leverId?: string;
   leverFace?: Direction;
-  /** Id de la puerta/objetivo que acciona la palanca. */
+  /** Id of the door/target the lever operates. */
   targetId?: string;
-  /** Segundos tras los que la palanca vuelve sola a su sitio. */
+  /** Seconds after which the lever returns to its place by itself. */
   leverTimer?: number;
 }
 
 export interface FloorProps {
   plateId?: string;
   plateMode?: PlateMode;
-  /** Quién hunde la placa (por defecto, cualquiera). */
+  /** Who presses the plate (any by default). */
   plateBy?: PlateFilter;
-  /** Id del objetivo que acciona la placa. */
+  /** Id of the target the plate operates. */
   targetId?: string;
   trapType?: TrapType;
   isExit?: boolean;
-  /** Segundos que una placa HOLD sigue activa después de soltarla. */
+  /** Seconds a HOLD plate stays active after being released. */
   plateTimer?: number;
-  /** Cofre (bloquea el paso; se abre con F). */
+  /** Chest (blocks the way; opened with F). */
   chestId?: string;
-  /** Objeto suelto (se recoge al pisarlo). */
+  /** Loose item (picked up by stepping on it). */
   itemId?: string;
 }
 
@@ -85,9 +85,9 @@ export interface Item {
   x: number;
   y: number;
   type: ItemType;
-  /** Oro del montón (GOLD). */
+  /** Gold in the pile (GOLD). */
   amount: number;
-  /** Color de la llave (KEY). */
+  /** Key color (KEY). */
   key?: KeyColor;
 }
 
@@ -97,22 +97,22 @@ export interface Door {
   y: number;
   isOpen: boolean;
   /**
-   * Condiciones de apertura: ids de disparadores (palancas / placas). Un id con
-   * "!" delante exige que ese disparador esté INACTIVO (puertas que empiezan
-   * abiertas y se cierran al pisar una placa, combinaciones de palancas...).
-   * Vacío o ausente = puerta manual (se abre con F).
+   * Opening conditions: trigger ids (levers / plates). An id prefixed with
+   * "!" requires that trigger to be INACTIVE (doors that start open and close
+   * when a plate is stepped on, lever combinations...).
+   * Empty or absent = manual door (opened with F).
    */
   lockedBy?: string[];
-  /** ALL (por defecto): todas las condiciones; ANY: basta una. */
+  /** ALL (default): every condition; ANY: one is enough. */
   logic?: DoorLogic;
-  /** Cerradura: necesita una llave de este color (que se gasta). */
+  /** Lock: needs a key of this color (which is consumed). */
   key?: KeyColor;
-  /** La cerradura ya se abrió con su llave: desde entonces es manual. */
+  /** The lock has been opened with its key: from then on it is manual. */
   unlocked?: boolean;
   kind: DoorKind;
-  /** Muro móvil: dirección hacia la que retrocede al abrirse. */
+  /** Moving wall: direction it recedes toward when opening. */
   slide?: Direction;
-  /** Muro móvil abriéndose: hasta este instante (ms) sigue bloqueando el paso y la vista. */
+  /** Moving wall opening: until this instant (ms) it keeps blocking the way and the view. */
   movingUntil?: number;
 }
 
@@ -126,24 +126,24 @@ export interface Tile {
 }
 
 // ----------------------------------------------------------------------------
-// Datos serializados del mapa (lo que se guarda en dungeons.map_data JSONB)
+// Serialized map data (what is stored in dungeons.map_data JSONB)
 // ----------------------------------------------------------------------------
 export interface DungeonMapData {
   version: 1;
   name: string;
   width: number;
   height: number;
-  /** Una cadena por fila: '#' muro, '.' suelo, 'O' foso. */
+  /** One string per row: '#' wall, '.' floor, 'O' pit. */
   rows: string[];
   spawn: { x: number; y: number; facing: Direction };
   torches?: { x: number; y: number; face: Direction }[];
-  /** `timer`: segundos tras los que vuelve sola a su sitio (palanca temporizada). */
+  /** `timer`: seconds after which it returns to its place by itself (timed lever). */
   levers?: { id: string; x: number; y: number; face: Direction; targetId: string; timer?: number }[];
-  /** `timer` (solo HOLD): segundos que sigue activa tras soltarla. `by`: quién la hunde (por defecto ANY). */
+  /** `timer` (HOLD only): seconds it stays active after being released. `by`: who presses it (ANY by default). */
   plates?: { id: string; x: number; y: number; targetId: string; mode?: PlateMode; timer?: number; by?: PlateFilter }[];
   /**
-   * `isOpen`: estado inicial de una puerta manual (las enlazadas lo calculan).
-   * `lockedBy` admite "!id" (disparador inactivo). `key`: cerradura de color.
+   * `isOpen`: initial state of a manual door (linked ones compute it).
+   * `lockedBy` accepts "!id" (inactive trigger). `key`: colored lock.
    */
   doors?: {
     id: string;
@@ -154,19 +154,19 @@ export interface DungeonMapData {
     lockedBy?: string[];
     logic?: DoorLogic;
     key?: KeyColor;
-    /** Solo muros móviles: hacia dónde retroceden. Por defecto, lejos de su primer vecino abierto. */
+    /** Moving walls only: where they recede to. By default, away from their first open neighbor. */
     slide?: Direction;
   }[];
   traps?: { x: number; y: number; type: TrapType }[];
   exit?: { x: number; y: number };
   enemies?: { id: string; type: EnemyType; x: number; y: number; facing: Direction }[];
-  /** Cofres: bloquean la casilla y se abren con F. */
+  /** Chests: block the tile and are opened with F. */
   chests?: { id: string; x: number; y: number; facing: Direction; gold?: number; key?: KeyColor; potion?: boolean }[];
-  /** Objetos sueltos: se recogen al pisarlos. */
+  /** Loose items: picked up by stepping on them. */
   items?: { id: string; x: number; y: number; type: ItemType; amount?: number; key?: KeyColor }[];
 }
 
-/** Mapa parseado y listo para simular (mutable: puertas). */
+/** Parsed map, ready to simulate (mutable: doors). */
 export interface DungeonMap {
   name: string;
   width: number;
@@ -175,7 +175,7 @@ export interface DungeonMap {
   doors: Map<string, Door>;
   spawn: { x: number; y: number; facing: Direction };
   exit: { x: number; y: number } | null;
-  /** Ids de todas las placas (para el HUD de puzles). */
+  /** Ids of every plate (for the puzzle HUD). */
   plateIds: string[];
   leverIds: string[];
   chests: Map<string, Chest>;
@@ -183,12 +183,12 @@ export interface DungeonMap {
 }
 
 // ----------------------------------------------------------------------------
-// Entidades
+// Entities
 // ----------------------------------------------------------------------------
 export type EntityKind = 'PLAYER' | 'ENEMY';
 export type EnemyType = 'SKELETON' | 'RAT' | 'OGRE' | 'CULTIST';
 export const ENEMY_TYPES: readonly EnemyType[] = ['SKELETON', 'RAT', 'OGRE', 'CULTIST'];
-/** Habilidades: tres propias de cada clase y la poción común (ver SKILLS y CLASSES). */
+/** Skills: three per class plus the shared potion (see SKILLS and CLASSES). */
 export const SKILL_IDS = [
   'HEAVY_STRIKE', 'CHARGE', 'THROWN_AXE',
   'ARCANE_TOUCH', 'BLINK', 'ARCANE_BOLT',
@@ -201,9 +201,9 @@ export type SkillId = (typeof SKILL_IDS)[number];
 export interface CombatStats {
   attack: number;
   defense: number;
-  /** % de reducción de enfriamientos (0 = nada). */
+  /** % cooldown reduction (0 = none). */
   haste: number;
-  /** % de probabilidad de parar con el escudo un golpe que llega de frente. */
+  /** % chance to stop a frontal hit with the shield. */
   block: number;
 }
 
@@ -214,7 +214,7 @@ export interface EnemyAI {
   leashRange: number;
   nextMoveAt: number;
   nextAttackAt: number;
-  /** Momento del golpe (si está preparando un ataque). */
+  /** Moment of the strike (if winding up an attack). */
   windupUntil: number;
   windupStartedAt: number;
 }
@@ -229,39 +229,39 @@ export interface Entity {
   hp: number;
   maxHp: number;
   alive: boolean;
-  /** Enfriamiento global (GCD), timestamp en ms. */
+  /** Global cooldown (GCD), timestamp in ms. */
   cooldownUntil: number;
-  /** Enfriamiento por habilidad (timestamp en ms). */
+  /** Per-skill cooldown (timestamp in ms). */
   skillCooldowns: Partial<Record<SkillId, number>>;
-  /** No puede volver a moverse antes de este instante (ms). */
+  /** Cannot move again before this instant (ms). */
   moveReadyAt: number;
-  /** Bendecido (daño reducido) hasta este instante (ms). */
+  /** Blessed (reduced damage) until this instant (ms). */
   wardUntil: number;
   stats: CombatStats;
   characterClass?: CharacterClass;
   enemyType?: EnemyType;
   ai?: EnemyAI;
-  /** Jugadores muertos: instante de reaparición. */
+  /** Dead players: respawn instant. */
   respawnAt?: number;
-  /** Jugador sin conexión que el servidor guarda por si vuelve: los enemigos lo ignoran. */
+  /** Disconnected player the server keeps in case they return: enemies ignore them. */
   away?: boolean;
 }
 
 // ----------------------------------------------------------------------------
-// Estado y eventos
+// State and events
 // ----------------------------------------------------------------------------
 export interface GameSnapshot {
   tick: number;
-  /** Reloj de la simulación (ms) en el momento del snapshot. */
+  /** Simulation clock (ms) at the time of the snapshot. */
   now: number;
   entities: Entity[];
   doors: Record<string, boolean>;
   triggers: Record<string, boolean>;
-  /** Disparadores temporizados: instante (reloj de la simulación) en que se desactivan. */
+  /** Timed triggers: instant (simulation clock) at which they deactivate. */
   timers: Record<string, number>;
-  /** Cofres abiertos, objetos recogidos y cerraduras abiertas (ids). */
+  /** Opened chests, picked-up items and opened locks (ids). */
   used: string[];
-  /** Botín común del grupo. */
+  /** The party's shared loot. */
   loot: Loot;
   clearedBy: string[];
 }
@@ -277,16 +277,16 @@ export type GameEvent =
   | { type: 'LOG'; text: string; tone: LogTone; onlyFor?: string }
   | { type: 'CHAT'; fromId: string; name: string; text: string }
   | { type: 'DAMAGE'; targetId: string; sourceId?: string; amount: number; blocked: boolean; warded?: true; cause: 'MELEE' | 'SPELL' | 'TRAP' }
-  /** `sourceId`: quién cura (luz sagrada); sin él, una poción. */
+  /** `sourceId`: who heals (holy light); without it, a potion. */
   | { type: 'HEAL'; targetId: string; sourceId?: string; amount: number }
   | { type: 'SKILL_USED'; sourceId: string; skill: SkillId; targetId?: string; toX: number; toY: number }
   | { type: 'WINDUP'; sourceId: string; until: number; x: number; y: number }
-  /** Una embestida corta el golpe que preparaba un enemigo. */
+  /** A charge cuts off the strike an enemy was winding up. */
   | { type: 'INTERRUPT'; sourceId: string; targetId: string }
   | { type: 'MISS'; sourceId: string; x: number; y: number }
-  /** Proyectil enemigo (acólito): de la casilla de origen a la de impacto. */
+  /** Enemy projectile (acolyte): from the origin tile to the impact tile. */
   | { type: 'PROJECTILE'; sourceId: string; fromX: number; fromY: number; toX: number; toY: number; targetId?: string }
-  /** Botín: cofre abierto u objeto recogido (para efectos visuales y el registro). */
+  /** Loot: chest opened or item picked up (for visual effects and the log). */
   | { type: 'LOOT'; playerId: string; sourceId: string; gold: number; key?: KeyColor; potion?: number }
   | { type: 'UNLOCK'; doorId: string; key: KeyColor; playerId: string }
   | { type: 'DEATH'; entityId: string }

@@ -14,12 +14,12 @@ The user's own Windows has "Animation effects" turned off. Browsers report that 
 
 ## Decision
 
-- **The card is a popup anchored to its dungeon.** It opens on click, above the marker if it fits and below if not, and follows the map while it moves. It closes with ✕, Escape or a click on empty map. Until one is open, a hint says "Pulsa una mazmorra para entrar" and the markers pulse.
+- **The card is a popup anchored to its dungeon.** It opens on click, above the marker if it fits and below if not, and follows the map while it moves. It closes with ✕, Escape or a click on empty map. Until one is open, a hint says "Click a dungeon to enter" and the markers pulse.
 - **It starts open only when the link brings a destination:** a dungeon, an invite, or the way back from a portal. It also opens when entering fails, to show the reason. A dungeon without a plot gets the same popup, centred and without a beak.
 - **Choosing a dungeon flies the camera to it**, easing in and out, without changing the zoom. Dragging or using the wheel cancels the flight.
 - **Any point of the world can be centred.** The view used to stop at the edge of the world, so dungeons near the coast could not be centred. Now the rule is that the centre of the screen stays inside the world, and the sea beyond the coast has waves.
 - **The ambience is a function of time, without state** (`mapAmbience.ts`), drawn under the markers so names always read.
-- **Motion is a setting** in ⚙ ("Animaciones del menú"). It follows the system until the player chooses, and covers the map, the popup and the CSS. The dungeon itself is not affected.
+- **Motion is a setting** in ⚙ ("Menu animations"). It follows the system until the player chooses, and covers the map, the popup and the CSS. The dungeon itself is not affected.
 
 ## Consequences
 

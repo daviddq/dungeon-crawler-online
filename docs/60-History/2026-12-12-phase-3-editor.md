@@ -8,7 +8,7 @@ commits: c6d17fe, 339f56d, cbeb01c, fefe576, 3ee966f
 
 ## Request
 
-"Adelante con la fase 3" (go ahead with phase 3), right after ADR-0007 was accepted.
+"Go ahead with phase 3", right after ADR-0007 was accepted.
 
 ## What was done
 

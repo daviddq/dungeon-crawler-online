@@ -1,4 +1,4 @@
-// Dibujo del mapa en el canvas del editor (vista cenital).
+// Map drawing on the editor canvas (top-down view).
 import {
   conditionsMet,
   defaultWallSlide,
@@ -11,13 +11,13 @@ import {
 } from '@dungeon/shared';
 import { tileAt, type Selection } from './model';
 
-/** Icono de cada enemigo en la vista cenital (y en la barra de pinceles). */
+/** Icon of each enemy in the top-down view (and in the brush bar). */
 export const ENEMY_ICONS: Record<EnemyType, string> = { SKELETON: '💀', RAT: '🐀', OGRE: '👹', CULTIST: '🧙' };
 
-/** ¿Empieza abierta la puerta? (las enlazadas, con todos los disparadores inactivos). */
-/** Flecha de la dirección en la que retrocede un muro móvil. */
+/** Arrow for the direction in which a moving wall slides back. */
 const SLIDE_ARROWS: Record<Direction, string> = { N: '↑', E: '→', S: '↓', W: '←' };
 
+/** Does the door start open? (linked ones, with all triggers inactive). */
 export function startsOpen(d: NonNullable<DungeonMapData['doors']>[number]): boolean {
   if (d.key) return false;
   if (d.lockedBy && d.lockedBy.length > 0) return conditionsMet(d.lockedBy, d.logic, {});
@@ -30,9 +30,9 @@ export interface DrawOptions {
   selected: Selection | null;
   issues: DungeonIssue[];
   hover: { x: number; y: number } | null;
-  /** Casilla resaltada al pulsar un problema de la lista. */
+  /** Tile highlighted when an issue in the list is clicked. */
   flash: { x: number; y: number } | null;
-  /** Vista previa de un rectángulo que se está arrastrando. */
+  /** Preview of a rectangle being dragged. */
   preview?: { cells: { x: number; y: number }[]; color: string } | null;
 }
 
@@ -48,7 +48,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
   const cx = (x: number) => x * c + c / 2;
   const cy = (y: number) => y * c + c / 2;
 
-  // --- Casillas -------------------------------------------------------------
+  // --- Tiles -------------------------------------------------------------
   for (let y = 0; y < m.height; y++) {
     for (let x = 0; x < m.width; x++) {
       const t = tileAt(m, x, y);
@@ -80,14 +80,14 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     ctx.lineTo(W, y * c + 0.5);
   }
   ctx.stroke();
-  // Tinte de la casilla bajo el ratón: debajo de los objetos, para no tapar
-  // detalles pequeños como el punto que marca el frente de un cofre.
+  // Tint of the tile under the mouse: below the objects, so it does not hide
+  // small details such as the dot that marks the front of a chest.
   if (o.hover) {
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(o.hover.x * c, o.hover.y * c, c, c);
   }
 
-  // --- Objetos de suelo -------------------------------------------------------
+  // --- Floor objects -------------------------------------------------------
   for (const t of m.traps ?? []) {
     ctx.fillStyle = '#c9c4bd';
     for (let i = 0; i < 3; i++) {
@@ -123,7 +123,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     ctx.lineWidth = Math.max(2, c * 0.07);
     ctx.stroke();
   }
-  // Cofres y objetos sueltos
+  // Chests and loose items
   for (const ch of m.chests ?? []) {
     const x0 = ch.x * c;
     const y0 = ch.y * c;
@@ -152,7 +152,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     const selected = o.selected?.kind === 'door' && d.id === o.selected.id;
     const open = startsOpen(d);
     if (d.kind === 'WALL') {
-      // Muro móvil: bloque de muro (o su hueco si empieza abierto) con borde discontinuo y flecha.
+      // Moving wall: wall block (or its gap if it starts open) with a dashed border and an arrow.
       if (!open) {
         ctx.fillStyle = '#3b2a1c';
         ctx.fillRect(d.x * c, d.y * c, c, c);
@@ -177,7 +177,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
       ctx.stroke();
       ctx.globalAlpha = 1;
     } else if (open) {
-      // Empieza abierta: solo el contorno de la hoja.
+      // Starts open: only the outline of the leaf.
       ctx.strokeStyle = selected ? '#ffd27a' : '#c98a3a';
       ctx.lineWidth = Math.max(1.5, c * 0.06);
       ctx.setLineDash([Math.max(2, c * 0.1), Math.max(2, c * 0.08)]);
@@ -190,7 +190,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
       ctx.fillRect(d.x * c + c * 0.62, d.y * c + c * 0.45, c * 0.08, c * 0.1);
     }
     if (d.key) {
-      // Cerradura de color
+      // Colored lock
       ctx.fillStyle = KEY_COLOR_DEFS[d.key].color;
       ctx.strokeStyle = '#000';
       ctx.lineWidth = 1;
@@ -209,7 +209,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     }
   }
 
-  // --- Objetos de muro (en la cara que da al suelo) --------------------------
+  // --- Wall objects (on the face that looks onto the floor) --------------------------
   const facePoint = (x: number, y: number, face: Direction, inset: number) => {
     const [dx, dy] = DIR_VEC[face];
     return [cx(x) + dx * c * (0.5 - inset), cy(y) + dy * c * (0.5 - inset)] as const;
@@ -241,7 +241,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     ctx.lineCap = 'butt';
   }
 
-  // --- Entrada y enemigos --------------------------------------------------------
+  // --- Entrance and enemies --------------------------------------------------------
   const arrow = (x: number, y: number, facing: Direction, fill: string) => {
     const [dx, dy] = DIR_VEC[facing];
     const px = -dy;
@@ -273,7 +273,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     ctx.stroke();
   }
 
-  // --- Enlaces disparador → puerta ---------------------------------------------
+  // --- Trigger → door links ---------------------------------------------
   const triggers = new Map<string, { x: number; y: number }>();
   for (const lv of m.levers ?? []) triggers.set(lv.id, lv);
   for (const p of m.plates ?? []) triggers.set(p.id, p);
@@ -284,7 +284,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
       const { id, negated } = parseCondition(cond);
       const t = triggers.get(id);
       if (!t) continue;
-      // Amarillo: debe estar activo. Rojo: debe estar inactivo.
+      // Yellow: must be active. Red: must be inactive.
       const rgb = negated ? '255,110,90' : '255,210,122';
       ctx.strokeStyle = `rgba(${rgb},${sel ? 0.95 : 0.4})`;
       ctx.lineWidth = sel ? 2.5 : 1.5;
@@ -301,7 +301,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
   }
   ctx.setLineDash([]);
 
-  // Selección (cualquier objeto)
+  // Selection (any object)
   if (o.selected && o.selected.kind !== 'door') {
     const lists = { lever: m.levers, plate: m.plates, chest: m.chests, item: m.items, enemy: m.enemies } as const;
     const obj = (lists[o.selected.kind] ?? []).find((x) => x.id === o.selected?.id);
@@ -312,7 +312,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     }
   }
 
-  // --- Problemas, foco y cursor ----------------------------------------------------
+  // --- Issues, focus and cursor ----------------------------------------------------
   for (const i of o.issues) {
     if (i.x === undefined || i.y === undefined) continue;
     ctx.strokeStyle = i.level === 'error' ? '#ff4a4a' : '#ffb23a';
@@ -325,13 +325,13 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
     ctx.strokeRect(o.flash.x * c - 2, o.flash.y * c - 2, c + 4, c + 4);
   }
   if (o.hover) {
-    // Encima solo un borde: el contenido de la casilla sigue a la vista.
+    // Only a border on top: the tile's contents stay visible.
     ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth = 1;
     ctx.strokeRect(o.hover.x * c + 0.5, o.hover.y * c + 0.5, c - 1, c - 1);
   }
-  // Frente de los cofres: lo último, para que ni la selección, ni los
-  // problemas, ni el cursor tapen el punto que indica hacia dónde mira.
+  // Front of the chests: drawn last, so that neither the selection, nor the
+  // issues, nor the cursor hide the dot that shows which way it faces.
   for (const ch of m.chests ?? []) {
     const [dx, dy] = DIR_VEC[ch.facing];
     ctx.fillStyle = '#ffd27a';
@@ -353,7 +353,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, m: DungeonMapData, o: Dra
   }
 }
 
-/** Etiqueta pequeña (temporizadores, lógica, enlaces invertidos). */
+/** Small label (timers, logic, inverted links). */
 function badge(ctx: CanvasRenderingContext2D, x: number, y: number, c: number, text: string, color: string): void {
   const size = Math.max(8, Math.round(c * 0.3));
   ctx.font = `bold ${size}px sans-serif`;
@@ -366,7 +366,7 @@ function badge(ctx: CanvasRenderingContext2D, x: number, y: number, c: number, t
   ctx.fillText(text, x, y + 0.5);
 }
 
-/** Llave de color vista desde arriba. */
+/** Colored key seen from above. */
 export function drawKey(ctx: CanvasRenderingContext2D, x: number, y: number, c: number, color: string): void {
   ctx.strokeStyle = '#000';
   ctx.fillStyle = color;

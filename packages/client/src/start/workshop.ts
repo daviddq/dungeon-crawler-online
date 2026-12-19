@@ -1,5 +1,5 @@
-// «Crear»: lo que solo interesa a quien hace mazmorras. El editor, la cuenta y
-// las mazmorras propias, con su estado y su parcela.
+// “Create”: what only matters to someone making dungeons. The editor, the
+// account and your own dungeons, with their status and plot.
 import { ApiError, loadSession, type DungeonSummary } from '../net/api';
 import { mountAccountWidget } from '../ui/account';
 import type { Catalog } from './catalog';
@@ -7,7 +7,7 @@ import { $, el, wireDialog } from './dom';
 import { params } from './prefs';
 
 interface Callbacks {
-  /** Jugar un borrador a solas: llegar a la salida lo publica. */
+  /** Play a draft solo: reaching the exit publishes it. */
   onValidate(id: string): void;
   onShow(id: string): void;
   onPickPlot(id: string): void;
@@ -27,7 +27,7 @@ export class Workshop {
     $('workshop-btn').addEventListener('click', () => {
       this.say('');
       this.dialog.showModal();
-      // Puede haber cambiado algo en el editor, abierto en otra pestaña.
+      // Something may have changed in the editor, open in another tab.
       void this.catalog.refresh();
     });
   }
@@ -39,10 +39,10 @@ export class Workshop {
     if (!session) return;
     const { mine, loading } = this.catalog;
     box.replaceChildren(
-      el('div', { class: 'section-label', text: 'Tus mazmorras' }),
+      el('div', { class: 'section-label', text: 'Your dungeons' }),
       mine.length > 0
         ? el('ul', { class: 'space-y-2' }, ...mine.map((d) => this.row(d)))
-        : el('p', { class: 'text-sm text-stone-400', text: loading ? 'Cargando…' : 'Aún no has guardado ninguna. Empieza una en el editor.' }),
+        : el('p', { class: 'text-sm text-stone-400', text: loading ? 'Loading…' : 'You have not saved any yet. Start one in the editor.' }),
     );
   }
 
@@ -55,19 +55,19 @@ export class Workshop {
     const actions: HTMLElement[] = [];
     let state: string;
     if (d.moderatedAt) {
-      state = `Retirada por moderación: ${d.moderationReason ?? 'sin motivo'}.`;
+      state = `Removed by moderation: ${d.moderationReason ?? 'no reason given'}.`;
     } else if (!d.isValidated) {
-      state = 'Borrador: llega tú a la salida para publicarla.';
-      actions.push(action('Jugar y publicar', closeAnd(this.cb.onValidate)));
+      state = 'Draft: reach the exit yourself to publish it.';
+      actions.push(action('Play and publish', closeAnd(this.cb.onValidate)));
     } else if (d.tileX === null) {
-      state = 'Publicada, pero sin parcela: no sale en el mapa.';
-      actions.push(action('Elegir parcela', closeAnd(this.cb.onPickPlot)));
+      state = 'Published, but without a plot: it does not appear on the map.';
+      actions.push(action('Pick a plot', closeAnd(this.cb.onPickPlot)));
     } else {
-      state = `Publicada en la parcela (${d.tileX}, ${d.tileY}).`;
+      state = `Published on plot (${d.tileX}, ${d.tileY}).`;
       actions.push(
-        action('Ver en el mapa', closeAnd(this.cb.onShow)),
-        action('Cambiar de parcela', closeAnd(this.cb.onPickPlot)),
-        action('Dejar la parcela', () => void this.leavePlot(d)),
+        action('View on map', closeAnd(this.cb.onShow)),
+        action('Change plot', closeAnd(this.cb.onPickPlot)),
+        action('Leave plot', () => void this.leavePlot(d)),
       );
     }
     return el(
@@ -80,7 +80,7 @@ export class Workshop {
   }
 
   private async leavePlot(d: DungeonSummary): Promise<void> {
-    if (!window.confirm(`¿Dejar la parcela de «${d.title}»? Desaparecerá del mapa hasta que elijas otra.`)) return;
+    if (!window.confirm(`Leave the plot of “${d.title}”? It will disappear from the map until you pick another.`)) return;
     try {
       await this.catalog.api.clearPlot(d.id);
       this.say('');

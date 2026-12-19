@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dungeon Crawler Online</title>
-    <!-- CSS enlazado (no importado desde JS) para que bloquee el render y no haya flash sin estilos. -->
+    <!-- CSS linked (not imported from JS) so it blocks rendering and there is no flash of unstyled content. -->
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕯️</text></svg>" />
   </head>
@@ -13,17 +13,17 @@
 
     <!-- ===================== HUD ===================== -->
     <div id="hud" class="pointer-events-none fixed inset-0 hidden">
-      <!-- Viñeta de daño -->
+      <!-- Damage vignette -->
       <div id="vignette" class="absolute inset-0 opacity-0 transition-opacity duration-300"></div>
-      <!-- Resplandor de la bendición -->
+      <!-- Blessing glow -->
       <div id="ward-glow" class="absolute inset-0 opacity-0 transition-opacity duration-300"></div>
-      <!-- Tajo de ataque -->
+      <!-- Attack slash -->
       <div id="slash" class="absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 opacity-0"></div>
 
-      <!-- Arriba izquierda: minimapa -->
+      <!-- Top left: minimap -->
       <div class="panel absolute left-4 top-4 p-2">
         <div class="mb-1 flex items-center justify-between gap-3 px-1 text-xs uppercase tracking-widest text-amber-200/80">
-          <span id="dungeon-name">Mazmorra</span>
+          <span id="dungeon-name">Dungeon</span>
           <span id="compass" class="font-bold text-amber-300">N</span>
         </div>
         <canvas id="minimap" width="192" height="192" class="block rounded-sm"></canvas>
@@ -33,44 +33,44 @@
         </div>
         <button
           id="party-badge"
-          title="Copiar el enlace de invitación"
+          title="Copy the invite link"
           class="pointer-events-auto mt-1 hidden w-full rounded-sm border border-amber-800/70 bg-black/50 px-1.5 py-0.5 text-left text-[11px] text-amber-200 hover:border-amber-500"
         ></button>
       </div>
 
-      <!-- Arriba centro: pista de interacción / objetivo -->
+      <!-- Top center: interaction hint / target -->
       <div class="absolute left-1/2 top-4 -translate-x-1/2 text-center">
         <div id="target-frame" class="panel hidden min-w-56 px-3 py-1.5">
           <div class="flex items-center justify-between gap-3 text-sm">
-            <span id="target-name" class="font-bold text-red-300">Enemigo</span>
+            <span id="target-name" class="font-bold text-red-300">Enemy</span>
             <span id="target-hp-text" class="text-xs text-stone-400"></span>
           </div>
           <div class="mt-1 h-2 overflow-hidden rounded-sm bg-black/70">
             <div id="target-hp" class="h-full bg-gradient-to-r from-red-800 to-red-500 transition-[width] duration-200"></div>
           </div>
-          <div id="target-windup" class="mt-1 hidden text-xs font-bold tracking-wider text-orange-400">¡PREPARA UN GOLPE!</div>
+          <div id="target-windup" class="mt-1 hidden text-xs font-bold tracking-wider text-orange-400">WINDING UP A STRIKE!</div>
         </div>
         <div id="hint" class="mt-2 text-sm text-amber-100/90 drop-shadow"></div>
       </div>
 
-      <!-- Arriba derecha: grupo -->
+      <!-- Top right: party -->
       <div id="party" class="absolute right-4 top-4 flex w-64 flex-col gap-2"></div>
 
-      <!-- Abajo izquierda: log de combate + chat -->
+      <!-- Bottom left: combat log + chat -->
       <div class="panel pointer-events-auto absolute bottom-4 left-4 flex w-[26rem] max-w-[38vw] flex-col p-2">
         <div class="mb-1 flex gap-3 px-1 text-[11px] uppercase tracking-widest text-amber-200/70">
-          <span>Registro</span><span class="text-stone-500">Intro: chatear</span>
+          <span>Log</span><span class="text-stone-500">Enter: chat</span>
         </div>
         <div id="log" class="log h-44 space-y-0.5 overflow-y-auto pr-1 text-[13px] leading-snug"></div>
         <input
           id="chat-input"
           maxlength="140"
-          placeholder="Pulsa Intro para hablar…"
+          placeholder="Press Enter to talk…"
           class="mt-2 w-full rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1 text-sm text-stone-100 placeholder-stone-500 outline-none focus:border-amber-500"
         />
       </div>
 
-      <!-- Abajo centro: controles + habilidades -->
+      <!-- Bottom center: controls + skills -->
       <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-end gap-4">
         <div id="dpad" class="panel pointer-events-auto grid grid-cols-3 gap-1 p-2"></div>
         <div class="panel pointer-events-auto p-2">
@@ -79,43 +79,43 @@
         </div>
       </div>
 
-      <!-- Abajo derecha: estado de puzles -->
+      <!-- Bottom right: puzzle state -->
       <div id="puzzle" class="panel absolute bottom-4 right-4 w-64 p-3 text-sm"></div>
 
-      <!-- Muerte / victoria -->
+      <!-- Death / victory -->
       <div id="death-overlay" class="absolute inset-0 hidden items-center justify-center bg-red-950/50">
         <div class="text-center">
-          <div class="text-5xl font-bold tracking-widest text-red-300 drop-shadow-lg">HAS CAÍDO</div>
-          <div id="respawn-timer" class="mt-3 text-lg text-stone-300">Reapareciendo…</div>
+          <div class="text-5xl font-bold tracking-widest text-red-300 drop-shadow-lg">YOU HAVE FALLEN</div>
+          <div id="respawn-timer" class="mt-3 text-lg text-stone-300">Respawning…</div>
         </div>
       </div>
       <div id="victory" class="absolute left-1/2 top-1/3 hidden -translate-x-1/2 text-center">
-        <div class="text-4xl font-bold tracking-widest text-amber-300 drop-shadow-lg">¡MAZMORRA SUPERADA!</div>
+        <div class="text-4xl font-bold tracking-widest text-amber-300 drop-shadow-lg">DUNGEON CLEARED!</div>
         <div id="victory-sub" class="mt-2 text-stone-300"></div>
       </div>
     </div>
 
-    <!-- ===================== Pantalla de inicio ===================== -->
-    <!-- La primera visita ve #welcome (solo el personaje); después el menú es el mapa. -->
+    <!-- ===================== Start screen ===================== -->
+    <!-- A first visit sees #welcome (character only); after that the menu is the map. -->
     <div id="start-screen" class="fixed inset-0 bg-black">
-      <!-- m-auto en lugar de items-center: centra si cabe y deja desplazarse si no. -->
+      <!-- m-auto instead of items-center: centers if it fits and lets it scroll if not. -->
       <div id="welcome" hidden class="absolute inset-0 flex overflow-y-auto bg-[radial-gradient(ellipse_at_center,#2a1a0e_0%,#000_70%)] p-4 pt-16 sm:pt-4">
         <form id="welcome-form" class="panel enter-top relative m-auto w-[30rem] max-w-full p-6">
           <h1 class="text-center text-3xl font-bold tracking-[0.15em] text-amber-300">DUNGEON CRAWLER</h1>
-          <p class="mb-6 mt-1 text-center text-sm text-stone-300">Explora mazmorras con otros jugadores</p>
+          <p class="mb-6 mt-1 text-center text-sm text-stone-300">Explore dungeons with other players</p>
           <div id="welcome-character" class="mb-5"></div>
-          <button type="submit" class="cta">Jugar</button>
+          <button type="submit" class="cta">Play</button>
           <p id="welcome-target" class="mt-2 min-h-4 text-center text-xs text-stone-400"></p>
           <div data-role="start-status" class="start-status" aria-live="polite"></div>
-          <button type="button" id="welcome-login" class="link-btn mt-3">Ya tengo cuenta</button>
+          <button type="button" id="welcome-login" class="link-btn mt-3">I already have an account</button>
         </form>
       </div>
 
       <div id="map-screen" hidden class="absolute inset-0">
-        <h1 class="sr-only">Dungeon Crawler: elige una mazmorra</h1>
-        <canvas id="world-map" class="absolute inset-0 block h-full w-full touch-none" aria-label="Mapa del mundo. La lista de mazmorras ofrece lo mismo."></canvas>
+        <h1 class="sr-only">Dungeon Crawler: pick a dungeon</h1>
+        <canvas id="world-map" class="absolute inset-0 block h-full w-full touch-none" aria-label="World map. The dungeon list offers the same."></canvas>
 
-        <button type="button" id="character-btn" title="Cambiar de personaje" class="panel enter-left press absolute left-3 top-3 flex items-center gap-2 px-3 py-1.5 text-left hover:border-amber-500">
+        <button type="button" id="character-btn" title="Change character" class="panel enter-left press absolute left-3 top-3 flex items-center gap-2 px-3 py-1.5 text-left hover:border-amber-500">
           <span id="character-icon" class="text-xl"></span>
           <span>
             <span id="character-name" class="block max-w-32 truncate text-sm font-bold leading-tight text-amber-100 sm:max-w-none"></span>
@@ -126,54 +126,54 @@
         <div id="pick-banner" hidden class="panel enter-top absolute left-1/2 top-16 w-80 max-w-[92vw] -translate-x-1/2 p-3 text-center">
           <div id="pick-title" class="font-bold text-amber-200"></div>
           <div id="pick-hint" class="my-1 min-h-4 text-xs text-stone-300"></div>
-          <button type="button" id="pick-cancel" class="small-btn">Cancelar</button>
+          <button type="button" id="pick-cancel" class="small-btn">Cancel</button>
         </div>
 
         <div class="enter-bottom absolute bottom-3 left-3 flex gap-2">
-          <button type="button" id="list-btn" class="map-btn px-3">☰ Ver como lista</button>
-          <button type="button" id="zoom-out" class="map-btn w-9" aria-label="Alejar">−</button>
-          <button type="button" id="zoom-in" class="map-btn w-9" aria-label="Acercar">+</button>
+          <button type="button" id="list-btn" class="map-btn px-3">☰ View as list</button>
+          <button type="button" id="zoom-out" class="map-btn w-9" aria-label="Zoom out">−</button>
+          <button type="button" id="zoom-in" class="map-btn w-9" aria-label="Zoom in">+</button>
         </div>
 
-        <!-- En móvil, encima de los botones; en pantallas anchas, a su altura. -->
+        <!-- On mobile, above the buttons; on wide screens, level with them. -->
         <div class="pointer-events-none absolute inset-x-3 bottom-15 flex flex-col items-center gap-2 text-center sm:bottom-3">
           <div id="map-error" hidden class="panel enter-bottom pointer-events-auto max-w-80 px-3 py-2 text-xs text-red-300">
             <p id="map-error-text"></p>
-            <button type="button" id="map-retry" class="link-btn mt-1">Reintentar</button>
+            <button type="button" id="map-retry" class="link-btn mt-1">Retry</button>
           </div>
           <div id="map-hint" class="panel enter-bottom max-w-80 px-4 py-2 text-sm text-amber-100" style="--wait: 500ms">
-            Pulsa una mazmorra para entrar
+            Click a dungeon to enter
             <div data-role="start-status" class="start-status !mt-1" aria-live="polite"></div>
           </div>
         </div>
 
-        <!-- Globo de la mazmorra elegida: mapScreen.ts lo pega a su marcador. -->
+        <!-- Bubble of the chosen dungeon: mapScreen.ts attaches it to its marker. -->
         <div id="dungeon-card" hidden class="absolute left-0 top-0 w-72 max-w-[calc(100vw-1rem)]">
           <div id="card-bubble" class="relative">
             <div class="panel max-h-[calc(100dvh-7rem)] overflow-y-auto !bg-[#0f0b08] p-4">
               <div id="card-body"></div>
               <div data-role="start-status" class="start-status" aria-live="polite"></div>
             </div>
-            <button type="button" id="card-close" class="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-sm text-stone-400 transition hover:text-amber-200" aria-label="Cerrar">✕</button>
+            <button type="button" id="card-close" class="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-sm text-stone-400 transition hover:text-amber-200" aria-label="Close">✕</button>
             <span class="beak" aria-hidden="true"></span>
           </div>
         </div>
       </div>
 
       <div class="enter-right absolute right-3 top-3 flex gap-2">
-        <button type="button" id="workshop-btn" hidden class="map-btn group gap-1.5 px-3"><span class="hammer">🔨</span> Crear</button>
-        <button type="button" id="settings-btn" class="map-btn w-9" aria-label="Ajustes" title="Ajustes"><span class="gear">⚙</span></button>
+        <button type="button" id="workshop-btn" hidden class="map-btn group gap-1.5 px-3"><span class="hammer">🔨</span> Create</button>
+        <button type="button" id="settings-btn" class="map-btn w-9" aria-label="Settings" title="Settings"><span class="gear">⚙</span></button>
       </div>
 
       <dialog id="character-dialog" class="dialog panel" aria-labelledby="character-title">
         <div class="p-5">
           <div class="mb-4 flex items-center justify-between gap-3">
-            <h2 id="character-title" class="text-lg font-bold text-amber-300">Tu personaje</h2>
-            <button type="button" data-close class="map-btn w-9" aria-label="Cerrar">✕</button>
+            <h2 id="character-title" class="text-lg font-bold text-amber-300">Your character</h2>
+            <button type="button" data-close class="map-btn w-9" aria-label="Close">✕</button>
           </div>
           <form id="character-form">
             <div id="character-fields" class="mb-5"></div>
-            <button type="submit" class="cta">Guardar</button>
+            <button type="submit" class="cta">Save</button>
           </form>
         </div>
       </dialog>
@@ -181,14 +181,14 @@
       <dialog id="settings-dialog" class="dialog panel" aria-labelledby="settings-title">
         <div class="p-5">
           <div class="mb-4 flex items-center justify-between gap-3">
-            <h2 id="settings-title" class="text-lg font-bold text-amber-300">Ajustes</h2>
-            <button type="button" data-close class="map-btn w-9" aria-label="Cerrar">✕</button>
+            <h2 id="settings-title" class="text-lg font-bold text-amber-300">Settings</h2>
+            <button type="button" data-close class="map-btn w-9" aria-label="Close">✕</button>
           </div>
-          <div class="section-label">Gráficos</div>
+          <div class="section-label">Graphics</div>
           <div id="quality-picker" class="mb-4 grid grid-cols-2 gap-2"></div>
-          <div class="section-label">Animaciones del menú</div>
+          <div class="section-label">Menu animations</div>
           <div id="motion-picker" class="mb-4 grid grid-cols-2 gap-2"></div>
-          <div class="section-label">Controles</div>
+          <div class="section-label">Controls</div>
           <div id="scheme-picker" class="mb-3 grid grid-cols-2 gap-2"></div>
           <p id="controls-hint" class="text-xs leading-relaxed text-stone-400"></p>
         </div>
@@ -197,8 +197,8 @@
       <dialog id="list-dialog" class="dialog panel" aria-labelledby="list-title">
         <div class="p-5">
           <div class="mb-4 flex items-center justify-between gap-3">
-            <h2 id="list-title" class="text-lg font-bold text-amber-300">Mazmorras</h2>
-            <button type="button" data-close class="map-btn w-9" aria-label="Cerrar">✕</button>
+            <h2 id="list-title" class="text-lg font-bold text-amber-300">Dungeons</h2>
+            <button type="button" data-close class="map-btn w-9" aria-label="Close">✕</button>
           </div>
           <div id="dungeon-list" class="space-y-2"></div>
         </div>
@@ -207,8 +207,8 @@
       <dialog id="account-dialog" class="dialog panel" aria-labelledby="account-title">
         <div class="p-5">
           <div class="mb-4 flex items-center justify-between gap-3">
-            <h2 id="account-title" class="text-lg font-bold text-amber-300">Tu cuenta</h2>
-            <button type="button" data-close class="map-btn w-9" aria-label="Cerrar">✕</button>
+            <h2 id="account-title" class="text-lg font-bold text-amber-300">Your account</h2>
+            <button type="button" data-close class="map-btn w-9" aria-label="Close">✕</button>
           </div>
           <div id="welcome-account-box"></div>
         </div>
@@ -217,14 +217,14 @@
       <dialog id="workshop-dialog" class="dialog panel" aria-labelledby="workshop-title">
         <div class="p-5">
           <div class="mb-4 flex items-center justify-between gap-3">
-            <h2 id="workshop-title" class="text-lg font-bold text-amber-300">Crea tu mazmorra</h2>
-            <button type="button" data-close class="map-btn w-9" aria-label="Cerrar">✕</button>
+            <h2 id="workshop-title" class="text-lg font-bold text-amber-300">Create your dungeon</h2>
+            <button type="button" data-close class="map-btn w-9" aria-label="Close">✕</button>
           </div>
-          <p class="mb-3 text-sm text-stone-300">Dibújala, supérala tú para publicarla y colócala en el mapa.</p>
-          <a id="editor-link" href="editor.html" class="cta mb-5 block">Abrir el editor</a>
+          <p class="mb-3 text-sm text-stone-300">Draw it, clear it yourself to publish it, and place it on the map.</p>
+          <a id="editor-link" href="editor.html" class="cta mb-5 block">Open the editor</a>
           <div id="my-dungeons" hidden class="mb-5"></div>
           <p id="workshop-error" class="mb-2 text-xs text-red-300 empty:hidden"></p>
-          <div class="section-label">Cuenta</div>
+          <div class="section-label">Account</div>
           <div id="account-box"></div>
         </div>
       </dialog>

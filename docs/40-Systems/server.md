@@ -39,7 +39,7 @@ Each playable dungeon (the test crypt and every published dungeon) runs as **ins
 - A room creates a **new simulation** when its first player joins, and stops its 20 Hz timer when the last one leaves. Every room is deleted when it empties, and a private one frees its code.
 - There are at most 50 rooms (`MAX_ROOMS`), instances and validation runs together.
 - **A dropped player is held** for `RECONNECT_GRACE_SECONDS` (60 by default) when the socket closes with any code other than 1000 or 1001. The entity stays in its tile and keeps its slot, marked `away`, and enemies ignore it. A `JOIN` with that player's `resume` token, and the same account, gets it back with `WELCOME.resumed = true`; if the old socket still looks open, it is closed with 4002. Players who do not come back in time leave the room. A clean close (1000 or 1001: leaving the page) frees the slot at once. See [[0015-resume-after-a-drop]].
-- **Idle players are kicked** after `IDLE_TIMEOUT_MINUTES` without sending any command (15 by default, in every room). The player gets a log line and an `ERROR`, so the client stops reconnecting and asks to reload. The others see "X se ha desconectado por inactividad." The heartbeat cannot catch this case: a forgotten tab still answers pings, and after a server restart it reconnects on its own. See [[0014-idle-kick]].
+- **Idle players are kicked** after `IDLE_TIMEOUT_MINUTES` without sending any command (15 by default, in every room). The player gets a log line and an `ERROR`, so the client stops reconnecting and asks to reload. The others see "X was disconnected for inactivity." The heartbeat cannot catch this case: a forgotten tab still answers pings, and after a server restart it reconnects on its own. See [[0014-idle-kick]].
 - **Published rooms** record `clear` and `death` stats.
 - **Moderation:** an admin (a username in `ADMIN_ACCOUNTS`) can unpublish a dungeon with a reason. `RoomManager.closeDungeon` sends everyone in its rooms an `ERROR` and closes them with 4003, and `open` refuses it for everyone, its owner included, until an admin restores it. See [[0016-dungeon-moderation]].
 - **Validation rooms:** when the author reaches the exit, the server runs `markValidated(id, revision)` and announces the result in the log. It only succeeds if the map has not changed since the room was opened. Validation runs do not count stats.
@@ -48,7 +48,7 @@ Each playable dungeon (the test crypt and every published dungeon) runs as **ins
 
 ## HTTP API
 
-All routes are under `/api/`. JSON in and out, with errors as `{ error, issues? }` and messages in Spanish. Authentication is `Authorization: Bearer <token>`.
+All routes are under `/api/`. JSON in and out, with errors as `{ error, issues? }` and messages in English. Authentication is `Authorization: Bearer <token>`.
 
 | Method and path | Auth | What it does |
 |---|---|---|

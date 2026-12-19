@@ -1,4 +1,4 @@
-// Ajustes (⚙): gráficos, animaciones y teclas. Nada de esto hace falta para empezar a jugar.
+// Settings (⚙): graphics, animations and keys. None of this is needed to start playing.
 import { controlsSummary, KEY_SCHEMES, loadKeyScheme, saveKeyScheme, type KeyScheme } from '../game/controls';
 import type { Quality } from '../render/textures';
 import { motionOn, setMotion } from '../ui/motion';
@@ -6,13 +6,13 @@ import { $, el, picker, wireDialog } from './dom';
 import { loadQuality, saveQuality } from './prefs';
 
 const QUALITIES: Record<Quality, { label: string; description: string }> = {
-  high: { label: 'Alta', description: 'piedra con relieve real' },
-  low: { label: 'Baja', description: 'para equipos modestos' },
+  high: { label: 'High', description: 'stone with real relief' },
+  low: { label: 'Low', description: 'for modest hardware' },
 };
 
 const MOTION = {
-  on: { label: 'Sí', description: 'nubes, vuelos y transiciones' },
-  off: { label: 'No', description: 'mapa y menús quietos' },
+  on: { label: 'On', description: 'clouds, flights and transitions' },
+  off: { label: 'Off', description: 'static map and menus' },
 };
 
 const option = (o: { label: string; description: string }) => [
@@ -57,7 +57,7 @@ export function mountSettings(onQuality: (q: Quality) => void): void {
         render();
       },
     );
-    $('controls-hint').textContent = `${controlsSummary(scheme)} · F o clic interactuar · 1-4 habilidades · Intro chat · M sonido`;
+    $('controls-hint').textContent = `${controlsSummary(scheme)} · F or click interact · 1-4 skills · Enter chat · M sound`;
   };
   render();
   $('settings-btn').addEventListener('click', () => dialog.showModal());

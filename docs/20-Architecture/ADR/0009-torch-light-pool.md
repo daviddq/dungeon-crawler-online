@@ -8,7 +8,7 @@ date: 2026-12-13
 
 ## Context
 
-The user reported: "He añadido algunas antorchas y ahora no se muestra los muros". Each torch had its own `PointLight` with a cube shadow map. Every shadow map takes one texture unit in the fragment shader, and the stone material already uses three (colour, normal, roughness). WebGL guarantees only 16, so with more than about 13 torches the stone shader failed to compile ("FRAGMENT shader texture image units count exceeds MAX_TEXTURE_IMAGE_UNITS(16)"): walls, floor and ceiling vanished and only the sprites were left. The map format puts no limit on torches, and the editor lets anyone place dozens.
+The user reported: "I added some torches and now the walls are not shown". Each torch had its own `PointLight` with a cube shadow map. Every shadow map takes one texture unit in the fragment shader, and the stone material already uses three (colour, normal, roughness). WebGL guarantees only 16, so with more than about 13 torches the stone shader failed to compile ("FRAGMENT shader texture image units count exceeds MAX_TEXTURE_IMAGE_UNITS(16)"): walls, floor and ceiling vanished and only the sprites were left. The map format puts no limit on torches, and the editor lets anyone place dozens.
 
 ## Decision
 

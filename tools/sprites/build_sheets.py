@@ -1,22 +1,23 @@
-"""Monta las hojas de sprites de personajes a partir de tiras generadas con IA.
+"""Builds the character sprite sheets from AI-generated strips.
 
-Cada personaje tiene 4 tiras 16:9 (frente, perfil, espaldas, acciones) con 4
-figuras sobre fondo magenta (#FF00FF). Este script:
+Each character has 4 16:9 strips (front, side, back, actions) with 4
+figures on a magenta background (#FF00FF). This script:
 
-1. Quita el fondo magenta con un canal alfa suave y elimina el halo (despill).
-2. Separa las 4 figuras de cada tira por componentes conexas (no por columnas
-   fijas), así que da igual que no estén perfectamente espaciadas.
-3. Normaliza la escala de cada tira con un fotograma de referencia (el reposo)
-   y apoya los pies de todas las figuras en la misma línea base.
-4. Las coloca en un atlas de 4x4 celdas y lo guarda en WebP con transparencia.
+1. Removes the magenta background with a soft alpha channel and removes the
+   halo (despill).
+2. Splits the 4 figures of each strip by connected components (not by fixed
+   columns), so it does not matter if they are not perfectly spaced.
+3. Normalises the scale of each strip with a reference frame (the idle pose)
+   and rests the feet of all figures on the same baseline.
+4. Places them in a 4x4 cell atlas and saves it as WebP with transparency.
 
-Uso (desde la raíz del repo):
-    python tools/sprites/build_sheets.py            # todos los personajes
-    python tools/sprites/build_sheets.py skeleton   # solo uno
+Usage (from the repo root):
+    python tools/sprites/build_sheets.py            # all characters
+    python tools/sprites/build_sheets.py skeleton   # just one
 
-Las tiras originales se leen de art/raw/ (no se versionan) y el resultado va a
-packages/client/public/sprites/<nombre>.webp. La disposición de filas/columnas
-que espera el cliente está en packages/client/src/render/spriteSheets.ts.
+The original strips are read from art/raw/ (not versioned) and the output goes
+to packages/client/public/sprites/<name>.webp. The row/column layout the client
+expects is in packages/client/src/render/spriteSheets.ts.
 """
 
 from __future__ import annotations
@@ -44,23 +45,23 @@ def smoothstep(lo: float, hi: float, x: np.ndarray) -> np.ndarray:
 
 
 def key_out_magenta(rgb: np.ndarray, glow_tint: list[int] | None = None, despill_edges_only: bool = False) -> np.ndarray:
-    """Devuelve RGBA float [0,1] con el magenta convertido en transparencia.
+    """Returns float RGBA [0,1] with the magenta turned into transparency.
 
-    glow_tint: color de los resplandores cálidos del personaje (p. ej. dorado).
-    Un brillo cálido semitransparente sobre magenta sale rosa y no se distingue
-    de un rosa real; con esta opción, los píxeles de borde contaminados de
-    magenta y con R claramente por encima de B se recolorean con ese tono,
-    conservando su brillo. Los bordes neutros (R≈B: armadura, tela blanca) no
-    se tocan.
-    despill_edges_only: solo quita el tinte magenta en los píxeles
-    semitransparentes del borde. Para figuras moradas o rosas, que el despill
-    completo volvería grises.
+    glow_tint: colour of the character's warm glows (e.g. gold).
+    A semi-transparent warm glow over magenta comes out pink and is
+    indistinguishable from a real pink; with this option, edge pixels
+    contaminated with magenta and with R clearly above B are recoloured with
+    that tint, keeping their brightness. Neutral edges (R≈B: armour, white
+    cloth) are left untouched.
+    despill_edges_only: only removes the magenta tint on the semi-transparent
+    edge pixels. For purple or pink figures, which a full despill would turn
+    grey.
     """
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-    # Cuánto "magenta" hay: R y B por encima de G. En el fondo ~255, en la figura <= 0.
+    # How much "magenta" there is: R and B above G. ~255 on the background, <= 0 on the figure.
     magentaness = np.minimum(r, b) - g
     alpha = 1.0 - smoothstep(40.0, 130.0, magentaness)
-    # Despill: retira el exceso de R/B sobre G que deja el fondo en los bordes.
+    # Despill: removes the excess of R/B over G that the background leaves on the edges.
     excess = np.clip(magentaness, 0, None)
     if despill_edges_only:
         excess = excess * (alpha < 0.999)
@@ -77,19 +78,19 @@ def key_out_magenta(rgb: np.ndarray, glow_tint: list[int] | None = None, despill
 
 
 def split_frames(alpha: np.ndarray) -> list[np.ndarray]:
-    """Separa la tira en FRAMES_PER_ROW máscaras, ordenadas de izquierda a derecha."""
+    """Splits the strip into FRAMES_PER_ROW masks, ordered left to right."""
     solid = alpha > 0.5
     labels, n = ndimage.label(solid, structure=np.ones((3, 3)))
     if n == 0:
-        raise ValueError("tira vacía")
+        raise ValueError("empty strip")
     idx = np.arange(1, n + 1)
     areas = ndimage.sum(solid, labels, idx)
     centers = np.array([c[1] for c in ndimage.center_of_mass(solid, labels, idx)])
-    keep = areas >= 40  # motas de ruido JPEG fuera
+    keep = areas >= 40  # drop JPEG noise specks
     idx, areas, centers = idx[keep], areas[keep], centers[keep]
 
-    # k-means 1D (ponderado por área) sobre la x de cada componente, empezando
-    # en el centro de cada columna teórica.
+    # 1D k-means (area-weighted) on the x of each component, starting
+    # at the centre of each theoretical column.
     w = alpha.shape[1]
     k = (np.arange(FRAMES_PER_ROW) + 0.5) * w / FRAMES_PER_ROW
     for _ in range(20):
@@ -104,8 +105,8 @@ def split_frames(alpha: np.ndarray) -> list[np.ndarray]:
     for j in np.argsort(k):
         comp = np.isin(labels, idx[assign == j])
         if not comp.any():
-            raise ValueError(f"no se encontró la figura {j + 1}")
-        # Incluye el borde suave (alfa < 0.5) que rodea a la figura.
+            raise ValueError(f"figure {j + 1} not found")
+        # Includes the soft edge (alpha < 0.5) around the figure.
         masks.append(ndimage.binary_dilation(comp, iterations=4))
     return masks
 
@@ -114,7 +115,7 @@ def measure(mask: np.ndarray) -> dict:
     ys, xs = np.nonzero(mask)
     top, bottom = ys.min(), ys.max()
     h = bottom - top + 1
-    # Centro del cuerpo: mediana de x en la banda del torso (ignora armas y zancadas).
+    # Body centre: median x in the torso band (ignores weapons and strides).
     band = (ys >= top + 0.15 * h) & (ys <= top + 0.6 * h)
     cx = float(np.median(xs[band])) if band.any() else float(np.median(xs))
     return {"top": int(top), "bottom": int(bottom), "left": int(xs.min()), "right": int(xs.max()), "h": int(h), "cx": cx}
@@ -135,7 +136,7 @@ def build(name: str, spec: dict, cfg: dict) -> None:
         ref = metrics[strip.get("ref", 0)]
         scale = stand_px * strip.get("refHeight", 1.0) / ref["h"]
         flips = set(strip.get("flip", []))
-        print(f"{name} fila {row} ({strip['src']}): escala {scale:.3f}, alturas {[m['h'] for m in metrics]}")
+        print(f"{name} row {row} ({strip['src']}): scale {scale:.3f}, heights {[m['h'] for m in metrics]}")
 
         for col, (mask, m) in enumerate(zip(masks, metrics)):
             frame = rgba.copy()
@@ -152,7 +153,7 @@ def build(name: str, spec: dict, cfg: dict) -> None:
             y = round(feet_y - nh)
             over = [v for v in (-x, -y, x + nw - cw, y + nh - ch) if v > 0]
             if over:
-                print(f"  ! fotograma {col}: se sale de la celda {max(over)} px")
+                print(f"  ! frame {col}: overflows the cell by {max(over)} px")
             cell = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
             cell.alpha_composite(img, (max(0, x), max(0, y)), (max(0, -x), max(0, -y)))
             atlas.alpha_composite(cell, (col * cw, row * ch))
@@ -162,7 +163,7 @@ def build(name: str, spec: dict, cfg: dict) -> None:
     atlas.save(out, "WEBP", quality=88, method=6, exact=False)
     print(f"-> {out.relative_to(ROOT)} ({out.stat().st_size // 1024} KB)")
 
-    # Vista previa sobre piedra oscura para revisar a ojo.
+    # Preview over dark stone to check by eye.
     PREVIEW.mkdir(parents=True, exist_ok=True)
     bg = Image.new("RGBA", atlas.size, (38, 32, 27, 255))
     bg.alpha_composite(atlas)

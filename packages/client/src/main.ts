@@ -1,9 +1,9 @@
-// Pantalla de inicio. Cada responsabilidad vive en su módulo de `start/`:
-// quién juegas (character), adónde vas y con quién (mapScreen), crear mazmorras
-// (workshop), ajustes (settings) y el paso al juego (launch). Aquí se conectan.
+// Start screen. Each responsibility lives in its own module under `start/`:
+// who you play (character), where you go and with whom (mapScreen), creating dungeons
+// (workshop), settings (settings) and the step into the game (launch). Here they are wired together.
 //
-// Quien llega por primera vez ve la bienvenida (solo el personaje) y entra
-// directo a jugar; después, el menú es el mapa.
+// Someone arriving for the first time sees the welcome (character only) and goes
+// straight into playing; afterwards, the menu is the map.
 import { CLASSES } from '@dungeon/shared';
 import { ApiClient, loadSession } from './net/api';
 import { defaultServerUrl } from './net/config';
@@ -27,7 +27,7 @@ const catalog = new Catalog(new ApiClient(serverUrl), online, () => {
   renderWelcomeTarget();
 });
 const launcher = new Launcher(serverUrl, loadQuality(), (message) => {
-  // También tras la bienvenida: desde el mapa se puede probar otra mazmorra.
+  // Also after the welcome: from the map you can try another dungeon.
   showMap();
   mapScreen.reopen();
   setStatus(message, 'error');
@@ -46,11 +46,11 @@ mountSettings((q) => launcher.setQuality(q));
 function showMap(): void {
   $('welcome').hidden = true;
   $('map-screen').hidden = false;
-  // Sin servidor no hay cuentas ni mazmorras que publicar.
+  // Without a server there are no accounts or dungeons to publish.
   $('workshop-btn').hidden = !online;
 }
 
-// --- Personaje: en la bienvenida y, después, en la esquina del mapa ---------------
+// --- Character: on the welcome screen and, afterwards, in the corner of the map ---------------
 const welcomeForm = new CharacterForm($('welcome-character'));
 const characterForm = new CharacterForm($('character-fields'));
 const characterDialog = $<HTMLDialogElement>('character-dialog');
@@ -82,14 +82,14 @@ $('character-form').addEventListener('submit', (ev) => {
   characterDialog.close();
 });
 
-/** A quien llega con un enlace se le dice adónde va a entrar. */
+/** Someone arriving with a link is told where they are about to enter. */
 function renderWelcomeTarget(): void {
   const name = mapScreen.destinationName;
-  if (linkedParty) $('welcome-target').textContent = `Te han invitado a un grupo${name ? ` en «${name}»` : ''}.`;
-  else $('welcome-target').textContent = name ? `Entrarás en «${name}».` : '';
+  if (linkedParty) $('welcome-target').textContent = `You've been invited to a party${name ? ` in “${name}”` : ''}.`;
+  else $('welcome-target').textContent = name ? `You will enter “${name}”.` : '';
 }
 
-// --- Cuenta -------------------------------------------------------------------------
+// --- Account -------------------------------------------------------------------------
 const accountDialog = $<HTMLDialogElement>('account-dialog');
 wireDialog(accountDialog);
 mountAccountWidget($('welcome-account-box'), () => catalog.api);
@@ -97,7 +97,7 @@ $('welcome-login').addEventListener('click', () => accountDialog.showModal());
 
 function renderSession(): void {
   const session = loadSession();
-  $('welcome-login').textContent = session ? `Sesión iniciada: ${session.username}` : 'Ya tengo cuenta';
+  $('welcome-login').textContent = session ? `Logged in: ${session.username}` : 'I already have an account';
   if (session && accountDialog.open) accountDialog.close();
 }
 window.addEventListener('dungeon:session', () => {
@@ -105,7 +105,7 @@ window.addEventListener('dungeon:session', () => {
   void catalog.refresh();
 });
 
-// --- Arranque ---------------------------------------------------------------------
+// --- Startup ---------------------------------------------------------------------
 const autostart = params.has('autostart');
 welcomeForm.value = character;
 renderChip();
@@ -115,6 +115,6 @@ if (hasCharacter || autostart) showMap();
 else $('welcome').hidden = false;
 void catalog.refresh();
 if (params.has('testmap') && !editorTestMap) {
-  setStatus('El mapa de prueba del editor no es válido; se usará la cripta de pruebas.', 'error');
+  setStatus('The editor test map is not valid; the test crypt will be used.', 'error');
 }
 if (autostart) void launcher.start(character, mapScreen.destination);

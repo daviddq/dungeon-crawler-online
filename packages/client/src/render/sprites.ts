@@ -1,4 +1,4 @@
-// Sprites 2D dibujados proceduralmente en canvas (billboards).
+// 2D sprites drawn procedurally on canvas (billboards).
 import * as THREE from 'three';
 import type { CharacterClass } from '@dungeon/shared';
 
@@ -15,7 +15,7 @@ function tex(c: HTMLCanvasElement): THREE.CanvasTexture {
   return t;
 }
 
-/** Esqueleto con espada oxidada (256x512). */
+/** Skeleton with a rusty sword (256x512). */
 export function skeletonTexture(): THREE.CanvasTexture {
   const [c, g] = canvas(256, 512);
   const bone = '#ddd3b8';
@@ -34,7 +34,7 @@ export function skeletonTexture(): THREE.CanvasTexture {
     stroke(w, bone, pts);
     stroke(Math.max(1, w * 0.3), '#fffbe9', pts.map(([x, y]) => [x - w * 0.18, y - 1]));
   };
-  // Piernas
+  // Legs
   boneLine(11, [[108, 300], [100, 395], [104, 490]]);
   boneLine(11, [[148, 300], [158, 395], [154, 490]]);
   boneLine(9, [[104, 490], [84, 500]]);
@@ -47,9 +47,9 @@ export function skeletonTexture(): THREE.CanvasTexture {
   g.ellipse(128, 292, 34, 18, 0, 0, Math.PI * 2);
   g.fill();
   g.stroke();
-  // Columna
+  // Spine
   boneLine(9, [[128, 282], [126, 150]]);
-  // Costillas
+  // Ribs
   for (let i = 0; i < 5; i++) {
     const y = 160 + i * 20;
     const w = 46 - i * 4;
@@ -62,16 +62,16 @@ export function skeletonTexture(): THREE.CanvasTexture {
     g.lineWidth = 5;
     g.stroke();
   }
-  // Clavículas y brazos (el derecho sostiene la espada)
+  // Collarbones and arms (the right one holds the sword)
   boneLine(9, [[82, 150], [174, 150]]);
   boneLine(9, [[82, 152], [66, 225], [72, 290]]);
   boneLine(9, [[174, 152], [196, 215], [214, 250]]);
-  // Espada oxidada
+  // Rusty sword
   stroke(14, '#2a241a', [[214, 250], [236, 70]]);
   stroke(9, '#7d6a55', [[214, 250], [236, 70]]);
   stroke(3, '#b59c7a', [[212, 248], [233, 72]]);
   stroke(10, '#3a2a1a', [[196, 262], [234, 240]]);
-  // Cráneo
+  // Skull
   const grd = g.createRadialGradient(118, 80, 8, 128, 96, 60);
   grd.addColorStop(0, '#fffbe9');
   grd.addColorStop(1, boneDark);
@@ -82,7 +82,7 @@ export function skeletonTexture(): THREE.CanvasTexture {
   g.ellipse(128, 92, 42, 48, 0, 0, Math.PI * 2);
   g.fill();
   g.stroke();
-  // Mandíbula
+  // Jaw
   g.beginPath();
   g.roundRect(104, 120, 48, 28, 8);
   g.fill();
@@ -95,7 +95,7 @@ export function skeletonTexture(): THREE.CanvasTexture {
     g.lineTo(108 + i * 8, 142);
     g.stroke();
   }
-  // Cuencas con brillo
+  // Glowing sockets
   for (const ex of [110, 146]) {
     g.fillStyle = '#0b0705';
     g.beginPath();
@@ -110,7 +110,7 @@ export function skeletonTexture(): THREE.CanvasTexture {
     g.arc(ex, 94, 9, 0, Math.PI * 2);
     g.fill();
   }
-  // Nariz
+  // Nose
   g.fillStyle = '#0b0705';
   g.beginPath();
   g.moveTo(128, 104);
@@ -127,11 +127,11 @@ const CLASS_COLORS: Record<CharacterClass, string> = {
   CLERIC: '#c9b26a',
 };
 
-/** Aventurero encapuchado (otros jugadores en modo online). */
+/** Hooded adventurer (other players in online mode). */
 export function adventurerTexture(cls: CharacterClass): THREE.CanvasTexture {
   const [c, g] = canvas(256, 512);
   const color = CLASS_COLORS[cls];
-  // Capa
+  // Cloak
   const cloak = g.createLinearGradient(0, 100, 0, 500);
   cloak.addColorStop(0, color);
   cloak.addColorStop(1, '#120c08');
@@ -147,7 +147,7 @@ export function adventurerTexture(cls: CharacterClass): THREE.CanvasTexture {
   g.bezierCurveTo(192, 130, 186, 50, 128, 40);
   g.fill();
   g.stroke();
-  // Rostro en sombra
+  // Shadowed face
   g.fillStyle = '#0d0907';
   g.beginPath();
   g.ellipse(128, 120, 30, 38, 0, 0, Math.PI * 2);
@@ -157,7 +157,7 @@ export function adventurerTexture(cls: CharacterClass): THREE.CanvasTexture {
   g.arc(117, 120, 3.5, 0, Math.PI * 2);
   g.arc(139, 120, 3.5, 0, Math.PI * 2);
   g.fill();
-  // Cinturón
+  // Belt
   g.fillStyle = '#3b2412';
   g.fillRect(70, 290, 116, 14);
   g.fillStyle = '#c9a24a';
@@ -165,7 +165,7 @@ export function adventurerTexture(cls: CharacterClass): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** Destello radial aditivo (llamas, proyectiles, runas). */
+/** Additive radial flash (flames, projectiles, runes). */
 export function glowTexture(inner = '#fff6d0', outer = 'rgba(255,120,20,0)'): THREE.CanvasTexture {
   const [c, g] = canvas(128, 128);
   const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -177,7 +177,7 @@ export function glowTexture(inner = '#fff6d0', outer = 'rgba(255,120,20,0)'): TH
   return tex(c);
 }
 
-/** Llama con forma de gota. */
+/** Teardrop-shaped flame. */
 export function flameTexture(): THREE.CanvasTexture {
   const [c, g] = canvas(64, 128);
   const grd = g.createRadialGradient(32, 92, 2, 32, 80, 60);
@@ -195,7 +195,7 @@ export function flameTexture(): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** Barra de vida flotante; devuelve una función para redibujarla. */
+/** Floating health bar; returns a function to redraw it. */
 export function createHealthBar(): { sprite: THREE.Sprite; set(fraction: number, windup: boolean): void } {
   const [c, g] = canvas(128, 20);
   const texture = tex(c);
@@ -222,7 +222,7 @@ export function createHealthBar(): { sprite: THREE.Sprite; set(fraction: number,
   return { sprite, set };
 }
 
-/** Texto flotante (números de daño, avisos). */
+/** Floating text (damage numbers, notices). */
 export function textSprite(text: string, color: string, size = 64): THREE.Sprite {
   const [c, g] = canvas(256, 96);
   g.font = `bold ${size}px Georgia, serif`;
@@ -242,8 +242,8 @@ export function textSprite(text: string, color: string, size = 64): THREE.Sprite
 export type LootIcon = 'GOLD' | 'KEY' | 'POTION' | 'EMPTY';
 
 /**
- * Etiqueta de botín que sale de un cofre: icono dibujado y texto con contorno.
- * Devuelve el tamaño del lienzo para escalar el sprite sin deformarlo.
+ * Loot label that comes out of a chest: drawn icon and outlined text.
+ * Returns the canvas size so the sprite can be scaled without distortion.
  */
 export function lootTagTexture(icon: LootIcon, text: string, color: string): { texture: THREE.CanvasTexture; width: number; height: number } {
   const font = 'bold 44px Georgia, serif';
@@ -314,7 +314,7 @@ export function lootTagTexture(icon: LootIcon, text: string, color: string): { t
   return { texture: tex(c), width, height };
 }
 
-/** Bocadillo de chat: medidas del lienzo (px). */
+/** Chat bubble: canvas measurements (px). */
 const BUBBLE_FONT = 30;
 const BUBBLE_LINE = 38;
 const BUBBLE_MAX_TEXT_W = 420;
@@ -323,7 +323,7 @@ const BUBBLE_PAD_Y = 14;
 const BUBBLE_TAIL = 18;
 const BUBBLE_MAX_LINES = 6;
 
-/** Parte el texto en líneas que caben en `maxWidth`; corta también las palabras demasiado largas. */
+/** Splits the text into lines that fit in `maxWidth`; also breaks words that are too long. */
 export function wrapText(g: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
   const lines: string[] = [];
   let line = '';
@@ -336,7 +336,7 @@ export function wrapText(g: CanvasRenderingContext2D, text: string, maxWidth: nu
     }
     if (line) push(line);
     line = '';
-    // Palabra más ancha que la línea: se trocea letra a letra.
+    // Word wider than the line: split letter by letter.
     let rest = word;
     while (g.measureText(rest).width > maxWidth) {
       let n = rest.length - 1;
@@ -358,8 +358,8 @@ export function wrapText(g: CanvasRenderingContext2D, text: string, maxWidth: nu
 }
 
 /**
- * Bocadillo de pergamino con el texto ajustado en varias líneas y el pico
- * abajo en el centro. Devuelve la textura y su tamaño en píxeles.
+ * Parchment bubble with the text wrapped over several lines and the tail
+ * at the bottom center. Returns the texture and its size in pixels.
  */
 export function speechBubbleTexture(text: string): { texture: THREE.CanvasTexture; width: number; height: number } {
   const font = `${BUBBLE_FONT}px Georgia, serif`;
@@ -369,11 +369,11 @@ export function speechBubbleTexture(text: string): { texture: THREE.CanvasTextur
   const textW = Math.max(...lines.map((l) => probe.measureText(l).width), BUBBLE_FONT);
   const boxW = Math.ceil(textW + BUBBLE_PAD_X * 2);
   const boxH = lines.length * BUBBLE_LINE + BUBBLE_PAD_Y * 2;
-  const m = 4; // margen para el trazo
+  const m = 4; // margin for the stroke
   const width = boxW + m * 2;
   const height = boxH + BUBBLE_TAIL + m * 2;
   const [c, g] = canvas(width, height);
-  // Globo con pico
+  // Bubble with tail
   const x0 = m;
   const y0 = m;
   const r = 16;
@@ -397,7 +397,7 @@ export function speechBubbleTexture(text: string): { texture: THREE.CanvasTextur
   g.lineWidth = 4;
   g.strokeStyle = '#4a3218';
   g.stroke();
-  // Texto
+  // Text
   g.font = font;
   g.fillStyle = '#2a1a0c';
   g.textAlign = 'center';
@@ -406,7 +406,7 @@ export function speechBubbleTexture(text: string): { texture: THREE.CanvasTextur
   return { texture: tex(c), width, height };
 }
 
-/** Tiempo en pantalla de un bocadillo: más largo cuanto más texto (ms). */
+/** On-screen time of a bubble: longer the more text (ms). */
 export function speechDurationMs(text: string): number {
   return Math.min(10000, Math.max(3500, 2500 + text.length * 60));
 }

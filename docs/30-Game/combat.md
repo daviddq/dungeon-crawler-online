@@ -13,10 +13,10 @@ Each class has 3 skills of its own and the common potion, on keys `1` to `4` (`C
 
 | Class | `1` / Space | `2` (answer) | `3` | `4` |
 |---|---|---|---|---|
-| Guerrero | `HEAVY_STRIKE` Golpe fuerte | `CHARGE` Embestida | `THROWN_AXE` Hacha | `POTION` |
-| Mago | `ARCANE_TOUCH` Toque arcano | `BLINK` Salto | `ARCANE_BOLT` Rayo arcano | `POTION` |
-| Explorador | `DAGGER` Daga | `STEP_BACK` Paso atrás | `LONG_SHOT` Disparo largo | `POTION` |
-| Clérigo | `MACE` Maza | `BLESSING` Bendición | `HOLY_LIGHT` Luz sagrada | `POTION` |
+| Warrior | `HEAVY_STRIKE` Heavy Strike | `CHARGE` Charge | `THROWN_AXE` Axe | `POTION` |
+| Mage | `ARCANE_TOUCH` Arcane Touch | `BLINK` Blink | `ARCANE_BOLT` Arcane Bolt | `POTION` |
+| Ranger | `DAGGER` Dagger | `STEP_BACK` Step Back | `LONG_SHOT` Long Shot | `POTION` |
+| Cleric | `MACE` Mace | `BLESSING` Blessing | `HOLY_LIGHT` Holy Light | `POTION` |
 
 | Id | Kind | Cooldown | GCD | Effect |
 |---|---|---|---|---|
@@ -45,10 +45,10 @@ Each class has 3 skills of its own and the common potion, on keys `1` to `4` (`C
 
 | Class | Label | HP | Attack | Defense | Haste | Block |
 |---|---|---|---|---|---|---|
-| `WARRIOR` | Guerrero | 130 | 12 | 4 | 0 | 25 % |
-| `MAGE` | Mago | 85 | 20 | 1 | 15 | — |
-| `RANGER` | Explorador | 100 | 16 | 2 | 10 | — |
-| `CLERIC` | Clérigo | 110 | 9 | 3 | 5 | 15 % |
+| `WARRIOR` | Warrior | 130 | 12 | 4 | 0 | 25 % |
+| `MAGE` | Mage | 85 | 20 | 1 | 15 | — |
+| `RANGER` | Ranger | 100 | 16 | 2 | 10 | — |
+| `CLERIC` | Cleric | 110 | 9 | 3 | 5 | 15 % |
 
 ## Passive block
 

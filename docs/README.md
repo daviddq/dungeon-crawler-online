@@ -56,6 +56,7 @@ This vault and the code together are the **source of truth** for the project. Th
 | [[0021-the-map-is-the-menu]] | The start screen is the world map with a card to enter; a first visit only asks for name and class |
 | [[0022-living-map-and-dungeon-popup]] | The map is animated, the enter card is a popup on the clicked dungeon, the camera flies to it, and motion is a setting |
 | [[0023-progression-levels-and-rewards]] | 30 levels on one curve for players and enemies, dungeons with a level, epics for 4, rewards computed by the server, passive block |
+| [[0024-english-everywhere]] | Everything in the repository, the game's texts included, is in English; Spanish only in the chat |
 
 ## Game
 
@@ -86,4 +87,4 @@ This vault and the code together are the **source of truth** for the project. Th
 | Server tick | 20 Hz |
 | Players per instance | 4 (1 in validation runs). Every playable dungeon runs as public instances and private ones by invite code |
 | Persistence | PostgreSQL (PGlite in development). Production still runs phase 2, with no database |
-| In-game language | Spanish (UI texts and log messages) |
+| In-game language | English (see [[0024-english-everywhere]]) |

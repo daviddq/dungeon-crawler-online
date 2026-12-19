@@ -47,7 +47,7 @@ Synthetic `KeyboardEvent`s on `window` do not always reach `Input`. To drive the
 ### `ssh vm-core` → "Host key verification failed"
 Seen on 2026-12-12 and fixed the same day. `known_hosts` only had the VM's Tailscale IP, while the name `vm-core` resolved through Tailscale and so had no known key. The fix is a `Host vm-core` block in `~/.ssh/config` with `HostName 100.124.162.77` and `User david`. It works from both Git Bash and Windows OpenSSH. On a new machine, add the same block.
 
-### "¿Está el servidor arrancado?" with the server up
+### "Could not reach the server." with the server up
 Right after DNS records are created, resolvers may cache the "does not exist" answer for up to 30 min (negative TTL). The user's ISP (Digi) also advertises its own **IPv6** DNS servers through RA, so changing the IPv4 DNS on the router is not enough. Options:
 
 - turn on "secure DNS" in the browser (no admin rights needed);
@@ -61,7 +61,7 @@ The Cloudflare record has to be **DNS only**, not proxied.
 
 ## Game
 
-- Validation rooms hold one player. Opening the validation link in two tabs makes the second one fail with "Ya estás validando esta mazmorra en otra pestaña".
+- Validation rooms hold one player. Opening the validation link in two tabs makes the second one fail with "You are already validating this dungeon in another tab."
 - If the editor is used while signed out, a saved document's status can be stale (it shows a draft that was meanwhile published). Signing in refreshes it.
 
 - Instances hold 4 players; when one empties, it closes and the next player gets a reset dungeon. Players who join without a party are matched into the fullest public instance with room, with no say in which one.

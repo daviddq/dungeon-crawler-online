@@ -1,4 +1,4 @@
-# Dependencias
+# Dependencies
 node_modules/
 .pnpm-store/
 
@@ -7,7 +7,7 @@ dist/
 build/
 *.tsbuildinfo
 
-# Entorno / secretos (nunca commitear claves reales)
+# Environment / secrets (never commit real keys)
 .env
 .env.*
 !.env.example
@@ -17,7 +17,7 @@ build/
 npm-debug.log*
 logs/
 
-# Editor / SO
+# Editor / OS
 .vscode/*
 !.vscode/extensions.json
 .idea/
@@ -28,18 +28,18 @@ Thumbs.db
 .vite/
 packages/client/.vite/
 
-# Arte fuente de sprites (tiras originales y vistas previas; ver tools/sprites)
+# Source sprite art (original strips and previews; see tools/sprites)
 art/
 
-# Obsidian (bóveda docs/): estado local del editor
+# Obsidian (docs/ vault): local editor state
 docs/.obsidian/workspace*.json
 docs/.obsidian/cache
 docs/.trash/
 
-# Claude Code: configuración local de la vista previa y permisos personales
+# Claude Code: local preview configuration and personal permissions
 .claude/launch.json
 .claude/settings.local.json
 
-# Base de datos local de desarrollo (PGlite)
+# Local development database (PGlite)
 .data/
 __pycache__/

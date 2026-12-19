@@ -1,11 +1,11 @@
-// Generador procedural de sillería realista (estilo dungeon crawler clásico de
-// alta fidelidad): bloques irregulares con aristas desconchadas, picaduras,
-// grietas, mortero hundido, suciedad/humedad y musgo. Produce un mapa de
-// alturas del que se derivan color, normales, rugosidad y desplazamiento.
+// Procedural generator of realistic ashlar masonry (classic high-fidelity
+// dungeon crawler style): irregular blocks with chipped edges, pitting,
+// cracks, sunken mortar, dirt/damp and moss. Produces a height
+// map from which color, normals, roughness and displacement are derived.
 //
-// Todas las texturas tienen junta de mortero en los bordes (u=0/1, v=0/1):
-// así variantes distintas encajan entre sí y el desplazamiento es 0 en los
-// bordes, por lo que no se abren grietas en las esquinas de la geometría.
+// All textures have a mortar joint at the edges (u=0/1, v=0/1):
+// this way different variants fit together and displacement is 0 at the
+// edges, so no cracks open at the corners of the geometry.
 
 export type RGB = [number, number, number];
 
@@ -21,9 +21,9 @@ export function mulberry32(seed: number): () => number {
 }
 
 /**
- * Campo de ruido fBm precalculado (W x H). Cada octava interpola una rejilla
- * aleatoria de cellsX x cellsY celdas con interpolación suave. Precalcular
- * índices por fila/columna hace el bucle interno muy barato (~10 ops/px).
+ * Precomputed fBm noise field (W x H). Each octave interpolates a random
+ * grid of cellsX x cellsY cells with smooth interpolation. Precomputing
+ * row/column indices makes the inner loop very cheap (~10 ops/px).
  */
 function noiseField(seed: number, W: number, H: number, cellsX: number, cellsY: number, octaves: number): Float32Array {
   const out = new Float32Array(W * H);
@@ -72,7 +72,7 @@ function noiseField(seed: number, W: number, H: number, cellsX: number, cellsY: 
   return out;
 }
 
-/** Campo constante (para efectos desactivados, sin coste). */
+/** Constant field (for disabled effects, no cost). */
 function flatField(W: number, H: number, value: number): Float32Array {
   return new Float32Array(W * H).fill(value);
 }
@@ -86,23 +86,23 @@ export interface StoneOptions {
   width: number;
   height: number;
   seed: number;
-  /** Alturas relativas de las hileras, de arriba (imagen y=0) a abajo. */
+  /** Relative heights of the courses, from top (image y=0) to bottom. */
   rows: number[];
-  /** Ancho de bloque como fracción del ancho total. */
+  /** Block width as a fraction of the total width. */
   blockWidth: [number, number];
-  /** Ancho de la junta en px. */
+  /** Joint width in px. */
   joint: number;
   palette: RGB[];
   mortar: RGB;
-  /** Suciedad / humedad en la parte baja (paredes). */
+  /** Dirt / damp in the lower part (walls). */
   grimeBottom: number;
-  /** Chorreones verticales de humedad desde arriba. */
+  /** Vertical damp streaks from the top. */
   streaks: number;
   moss: number;
-  /** Fuerza del relieve en el mapa de normales. */
+  /** Strength of the relief in the normal map. */
   normalStrength: number;
   roughness: [number, number];
-  /** Brillo húmedo (reduce rugosidad en zonas sucias/húmedas). */
+  /** Damp sheen (reduces roughness in dirty/damp areas). */
   wetness: number;
   crackChance: number;
 }
@@ -177,27 +177,27 @@ function layout(o: StoneOptions, rnd: () => number): { blocks: Block[]; rowOf: I
   return { blocks, rowOf, colOf };
 }
 
-/** Genera todos los mapas de una superficie de piedra. */
+/** Generates all the maps of a stone surface. */
 export function generateStone(o: StoneOptions): StoneMaps {
   const W = o.width;
   const H = o.height;
   const N = W * H;
   const rnd = mulberry32(o.seed);
   const { blocks, rowOf, colOf } = layout(o, rnd);
-  const s = W / 1024; // escala de detalles relativa a 1024 px
+  const s = W / 1024; // detail scale relative to 1024 px
 
-  // Campos de ruido (proporción del lienzo: celdas en X e Y).
+  // Noise fields (canvas aspect ratio: cells in X and Y).
   const nChipA = noiseField(o.seed + 11, W, H, 48, 48, 3);
   const nChipB = noiseField(o.seed + 13, W, H, 12, 12, 2);
   const nSurf = noiseField(o.seed + 17, W, H, 6, 6, 4);
   const nFine = noiseField(o.seed + 19, W, H, 96, 96, 2);
-  // Relieve medio: bultos de cincel que dan volumen a cada bloque.
+  // Medium relief: chisel bumps that give volume to each block.
   const nMid = noiseField(o.seed + 43, W, H, 20, 20, 3);
   const nPit = noiseField(o.seed + 23, W, H, 72, 72, 2);
   const nCrack = o.crackChance > 0 ? noiseField(o.seed + 29, W, H, 9, 7, 3) : flatField(W, H, 0);
   const nCrackMask = o.crackChance > 0 ? noiseField(o.seed + 47, W, H, 4, 4, 2) : flatField(W, H, 0);
   const nGrime = o.grimeBottom > 0 ? noiseField(o.seed + 31, W, H, 5, 5, 3) : flatField(W, H, 0);
-  // Chorreones: varían rápido en horizontal y despacio en vertical.
+  // Streaks: vary fast horizontally and slowly vertically.
   const nStreak = o.streaks > 0 ? noiseField(o.seed + 37, W, H, 40, 3, 2) : flatField(W, H, 0);
   const nMoss = o.moss > 0 ? noiseField(o.seed + 41, W, H, 14, 14, 3) : flatField(W, H, 0);
 
@@ -209,11 +209,11 @@ export function generateStone(o: StoneOptions): StoneMaps {
   for (let y = 0; y < H; y++) {
     const row = rowOf[y] as number;
     const cols = colOf[row] as Int16Array;
-    const vy = y / H; // 0 arriba, 1 abajo
+    const vy = y / H; // 0 at top, 1 at bottom
     for (let x = 0; x < W; x++) {
       const b = blocks[cols[x] as number] as Block;
       const i = y * W + x;
-      // Distancia interior a un rectángulo redondeado.
+      // Inner distance to a rounded rectangle.
       const qx = Math.min(x - b.x0, b.x1 - 1 - x) - b.inset;
       const qy = Math.min(y - b.y0, b.y1 - 1 - y) - b.inset;
       let inside: number;
@@ -223,7 +223,7 @@ export function generateStone(o: StoneOptions): StoneMaps {
         inside = b.radius - Math.sqrt(ex * ex + ey * ey);
       }
       else inside = Math.min(qx, qy);
-      // Aristas desconchadas e irregulares.
+      // Chipped, irregular edges.
       inside += (((nChipA[i] as number) - 0.5) * 9 + ((nChipB[i] as number) - 0.5) * 12) * b.chip * s;
       const edge = smoothstep(0, b.bevel * s, inside);
 
@@ -234,11 +234,11 @@ export function generateStone(o: StoneOptions): StoneMaps {
       const mid = nMid[i] as number;
       let stone =
         b.base + b.tiltX * cx * 4 + b.tiltY * cy * 4 + (surf - 0.5) * 0.3 + (mid - 0.5) * 0.34 + (fine - 0.5) * 0.07;
-      // Picaduras: agrupadas en zonas (no repartidas como pimienta).
+      // Pitting: clustered in zones (not scattered like pepper).
       const pitZone = smoothstep(0.5, 0.68, nChipB[i] as number);
       const pit = nPit[i] as number;
       if (pit > 0.7 && pitZone > 0) stone -= (pit - 0.7) * 1.6 * pitZone;
-      // Grietas: pocas, finas y solo en algunas zonas del bloque.
+      // Cracks: few, thin and only in some zones of the block.
       let crack = 0;
       if (b.cracked) {
         const c = Math.abs((nCrack[i] as number) - 0.5);
@@ -258,7 +258,7 @@ export function generateStone(o: StoneOptions): StoneMaps {
       r = b.color[0] * shade;
       g = b.color[1] * shade;
       bl = b.color[2] * shade;
-      // Los cantos redondeados se oscurecen al caer hacia la junta.
+      // Rounded edges darken as they fall toward the joint.
       const lip = 0.62 + 0.38 * smoothstep(0.15, 1, edge);
       r *= lip;
       g *= lip;
@@ -267,14 +267,14 @@ export function generateStone(o: StoneOptions): StoneMaps {
       r = r * edge + o.mortar[0] * mk * inMortar;
       g = g * edge + o.mortar[1] * mk * inMortar;
       bl = bl * edge + o.mortar[2] * mk * inMortar;
-      // Suciedad y humedad abajo + chorreones desde arriba.
+      // Dirt and damp at the bottom + streaks from the top.
       const grime = o.grimeBottom * smoothstep(0.55, 1, vy) * (0.6 + (nGrime[i] as number) * 0.8);
       const streak = o.streaks * smoothstep(0.55, 0.8, (nStreak[i] as number)) * (1 - vy * 0.6);
       const dirt = Math.min(0.75, grime + streak * 0.5 + inMortar * 0.15);
       r *= 1 - dirt * 0.55;
       g *= 1 - dirt * 0.52;
       bl *= 1 - dirt * 0.48;
-      // Musgo en juntas y zonas bajas.
+      // Moss on joints and low areas.
       const mossAmt = o.moss * smoothstep(0.58, 0.75, (nMoss[i] as number)) * (inMortar * 0.9 + smoothstep(0.7, 1, vy) * 0.5);
       if (mossAmt > 0) {
         const m = Math.min(1, mossAmt);
@@ -290,7 +290,7 @@ export function generateStone(o: StoneOptions): StoneMaps {
     }
   }
 
-  // ---- oclusión de cavidades (altura difuminada - altura) para oscurecer huecos
+  // ---- cavity occlusion (blurred height - height) to darken hollows
   const blur = boxBlur(height, W, H, Math.round(10 * s));
   const color = new Uint8ClampedArray(N * 4);
   const rghOut = new Uint8ClampedArray(N * 4);
@@ -306,7 +306,7 @@ export function generateStone(o: StoneOptions): StoneMaps {
     const rg = Math.max(0.2, (rough[i] as number) - (wet[i] as number) * 0.45);
     rghOut[i * 4] = rghOut[i * 4 + 1] = rghOut[i * 4 + 2] = rg * 255;
     rghOut[i * 4 + 3] = 255;
-    // Desplazamiento: el mortero queda en 0 (bordes sin grietas).
+    // Displacement: the mortar stays at 0 (edges without cracks).
     const d = Math.max(0, (h - 0.16) / 0.84);
     dispOut[i * 4] = dispOut[i * 4 + 1] = dispOut[i * 4 + 2] = d * 255;
     dispOut[i * 4 + 3] = 255;
@@ -315,7 +315,7 @@ export function generateStone(o: StoneOptions): StoneMaps {
   return { width: W, height: H, color, normal: normalsFromHeight(height, W, H, o.normalStrength * s), roughness: rghOut, displacement: dispOut };
 }
 
-/** Desenfoque de caja separable (bordes en modo clamp). */
+/** Separable box blur (edges in clamp mode). */
 function boxBlur(src: Float32Array, W: number, H: number, r: number): Float32Array {
   const tmp = new Float32Array(src.length);
   const out = new Float32Array(src.length);
@@ -340,9 +340,9 @@ function boxBlur(src: Float32Array, W: number, H: number, r: number): Float32Arr
 }
 
 /**
- * Mapa de normales en espacio tangente (convención OpenGL, +Y arriba) a partir
- * de la altura. La imagen tiene y hacia abajo y la textura se voltea (flipY),
- * por eso dh/dv = -(dh/dy).
+ * Normal map in tangent space (OpenGL convention, +Y up) from
+ * the height. The image has y pointing down and the texture is flipped (flipY),
+ * hence dh/dv = -(dh/dy).
  */
 function normalsFromHeight(h: Float32Array, W: number, H: number, strength: number): Uint8ClampedArray {
   const out = new Uint8ClampedArray(W * H * 4);

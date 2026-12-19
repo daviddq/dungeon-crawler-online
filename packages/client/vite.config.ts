@@ -3,11 +3,11 @@ import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
-  // Lee VITE_* del .env de la raíz del monorepo.
+  // Reads VITE_* from the .env at the monorepo root.
   envDir: '../..',
   plugins: [tailwindcss()],
   resolve: {
-    // Consume @dungeon/shared desde su código fuente (HMR sin compilar shared).
+    // Consumes @dungeon/shared from its source code (HMR without building shared).
     conditions: ['source', ...defaultClientConditions],
   },
   server: {
@@ -16,7 +16,7 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    // Dos páginas: el juego y el editor de mazmorras.
+    // Two pages: the game and the dungeon editor.
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),

@@ -43,7 +43,7 @@ NOTIFY_IGNORE_ACCOUNTS=<your username in the game>
 
 Done on 2026-12-14 (`azure` commit `58bb25e`); the three values are in the VM `.env`, with a copy of the previous file in `.env.bak-20261214`.
 
-**3. Check.** After `docker compose up -d --build`, `docker logs dungeon` shows `[notify] Avisos de entrada por Telegram activos (ignorando: …)`. Join as a guest from another browser, and the message should arrive about 20 s later.
+**3. Check.** After `docker compose up -d --build`, `docker logs dungeon` shows `[notify] Telegram join notifications active (ignoring: …)`. Join as a guest from another browser, and the message should arrive about 20 s later.
 
 ## Moderators and reconnection
 
@@ -52,7 +52,7 @@ Since 2026-12-15 the server reads two more variables. Both are optional:
 - `ADMIN_ACCOUNTS`: game usernames that may unpublish and restore dungeons (see [[0016-dungeon-moderation]]). Empty means nobody can moderate.
 - `RECONNECT_GRACE_SECONDS`: how long a dropped player is held (60 by default, see [[0015-resume-after-a-drop]]).
 
-**Set in production on 2026-12-15:** `ADMIN_ACCOUNTS=daviddq` in `/opt/services/dungeon/.env` on vm-core (previous file kept as `.env.bak-20261215`), and `ADMIN_ACCOUNTS: "${ADMIN_ACCOUNTS:-}"` under `environment:` in the `azure` repo's `services/dungeon/docker-compose.yml` (`azure` commit `ac0b53d`). The server logs `[server] Administradores: …` at startup. `RECONNECT_GRACE_SECONDS` is not set, so it uses the default.
+**Set in production on 2026-12-15:** `ADMIN_ACCOUNTS=daviddq` in `/opt/services/dungeon/.env` on vm-core (previous file kept as `.env.bak-20261215`), and `ADMIN_ACCOUNTS: "${ADMIN_ACCOUNTS:-}"` under `environment:` in the `azure` repo's `services/dungeon/docker-compose.yml` (`azure` commit `ac0b53d`). The server logs `[server] Admins: …` at startup. `RECONNECT_GRACE_SECONDS` is not set, so it uses the default.
 
 The server also applies **migration 2** (`dungeon_moderation`) on its first start after this change: two nullable columns, no data changes.
 

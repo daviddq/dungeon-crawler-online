@@ -1,5 +1,5 @@
-// Simulación autoritativa de una instancia de mazmorra. Se usa tal cual en el
-// servidor (modo online) y dentro del navegador (modo offline).
+// Authoritative simulation of a dungeon instance. Used as-is on the server
+// (online mode) and inside the browser (offline mode).
 import type {
   CharacterClass,
   DungeonMap,
@@ -51,7 +51,7 @@ import { KEY_COLOR_DEFS, keyName, POTION_HEAL } from './loot.js';
 export const TICK_RATE_HZ = 20;
 export const TICK_MS = 1000 / TICK_RATE_HZ;
 const TRAP_DAMAGE = 8;
-/** Tolerancia de red: aceptamos pasos que llegan un poco antes de tiempo. */
+/** Network tolerance: we accept steps that arrive slightly early. */
 const MOVE_TOLERANCE_MS = 40;
 const TURN_COOLDOWN_MS = 120;
 
@@ -74,9 +74,9 @@ export class DungeonSimulation implements AIContext {
   readonly map: DungeonMap;
   readonly triggers: TriggerState;
   readonly timers: TriggerTimers = {};
-  /** Cofres abiertos, objetos recogidos y cerraduras abiertas. */
+  /** Opened chests, picked-up items and opened locks. */
   readonly used = new Set<string>();
-  /** Botín común del grupo (oro y llaves). */
+  /** The party's shared loot (gold and keys). */
   readonly loot: Loot = { gold: 0, keys: {} };
   readonly clearedBy = new Set<string>();
   private readonly entityMap = new Map<string, Entity>();
@@ -96,7 +96,7 @@ export class DungeonSimulation implements AIContext {
     recomputeDoors(this.map, this.triggers, this.entities);
   }
 
-  // ---------------------------------------------------------------- entidades
+  // ---------------------------------------------------------------- entities
   get entities(): Entity[] {
     return [...this.entityMap.values()];
   }
@@ -136,7 +136,7 @@ export class DungeonSimulation implements AIContext {
     });
   }
 
-  /** Casilla libre más cercana al punto de aparición (BFS sobre terreno). */
+  /** Free tile nearest to the spawn point (BFS over terrain). */
   private findFreeSpawn(): { x: number; y: number } {
     const { spawn } = this.map;
     const seen = new Set<string>();
@@ -174,7 +174,7 @@ export class DungeonSimulation implements AIContext {
       characterClass,
     };
     this.entityMap.set(id, player);
-    this.emit({ type: 'LOG', tone: 'system', text: `${name} entra en ${this.map.name}.` });
+    this.emit({ type: 'LOG', tone: 'system', text: `${name} enters ${this.map.name}.` });
     this.markDirty();
     return player;
   }
@@ -189,13 +189,13 @@ export class DungeonSimulation implements AIContext {
         e.ai.state = 'IDLE';
       }
     }
-    this.emit({ type: 'LOG', tone: 'system', text: `${p.name} abandona la mazmorra.` });
+    this.emit({ type: 'LOG', tone: 'system', text: `${p.name} leaves the dungeon.` });
     this.markDirty();
   }
 
   /**
-   * Marca a un jugador como ausente (conexión perdida) o presente. Sigue en su
-   * casilla y ocupa su plaza, pero los enemigos dejan de perseguirlo.
+   * Marks a player as away (connection lost) or present. They stay on their
+   * tile and keep their slot, but enemies stop chasing them.
    */
   setPlayerAway(id: string, away: boolean): void {
     const p = this.entityMap.get(id);
@@ -211,7 +211,7 @@ export class DungeonSimulation implements AIContext {
     } else {
       delete p.away;
     }
-    this.emit({ type: 'LOG', tone: 'system', text: away ? `${p.name} ha perdido la conexión.` : `${p.name} ha vuelto.` });
+    this.emit({ type: 'LOG', tone: 'system', text: away ? `${p.name} lost the connection.` : `${p.name} is back.` });
     this.markDirty();
   }
 
@@ -241,7 +241,7 @@ export class DungeonSimulation implements AIContext {
   dealDamage(source: Entity, target: Entity, power: number, cause: 'MELEE' | 'SPELL'): void {
     const blocked = rollBlock(target, source, this.rng);
     const warded = isWarded(target, this.now);
-    // Escudo y bendición no se suman: cuenta el que más protege.
+    // Shield and blessing do not stack: the one that protects most counts.
     const mitigation = Math.max(blocked ? BLOCK_MITIGATION : 0, warded ? (SKILLS.BLESSING.mitigation ?? 0) : 0);
     const amount = computeDamage({
       power,
@@ -251,7 +251,7 @@ export class DungeonSimulation implements AIContext {
       rng: this.rng,
     });
     this.applyDamageTo(target, amount, { blocked, warded }, cause, source);
-    // Un enemigo atacado fija como objetivo a su agresor.
+    // An attacked enemy targets its aggressor.
     if (target.ai && target.alive && source.kind === 'PLAYER' && target.ai.state === 'IDLE') {
       target.ai.state = 'CHASE';
       target.ai.targetId = source.id;
@@ -274,12 +274,12 @@ export class DungeonSimulation implements AIContext {
       this.emit({ type: 'DEATH', entityId: target.id });
       if (target.kind === 'PLAYER') {
         target.respawnAt = this.now + PLAYER_RESPAWN_MS;
-        this.emit({ type: 'LOG', tone: 'warn', text: `${target.name} ha caído.` });
+        this.emit({ type: 'LOG', tone: 'warn', text: `${target.name} has fallen.` });
       } else if (target.enemyType) {
         const def = ENEMIES[target.enemyType];
         this.loot.gold += def.gold;
         this.emit({ type: 'LOOT', playerId: source?.id ?? '', sourceId: target.id, gold: def.gold });
-        this.emit({ type: 'LOG', tone: 'success', text: `${target.name} ${def.deathText}${def.gold > 0 ? ` (+${def.gold} de oro)` : ''}` });
+        this.emit({ type: 'LOG', tone: 'success', text: `${target.name} ${def.deathText}${def.gold > 0 ? ` (+${def.gold} gold)` : ''}` });
       }
     }
   }
@@ -288,7 +288,7 @@ export class DungeonSimulation implements AIContext {
     const tile = getTile(this.map, entity.x, entity.y);
     if (!tile?.floor) return;
     if (tile.floor.trapType === 'SPIKES') {
-      this.emit({ type: 'LOG', tone: 'warn', text: `¡Unas púas brotan del suelo bajo ${entity.name}!` });
+      this.emit({ type: 'LOG', tone: 'warn', text: `Spikes burst from the floor beneath ${entity.name}!` });
       this.applyDamageTo(entity, TRAP_DAMAGE, { blocked: false, warded: false }, 'TRAP');
     }
     if (tile.floor.plateId) this.processTriggers();
@@ -296,7 +296,7 @@ export class DungeonSimulation implements AIContext {
     if (tile.floor.isExit && entity.kind === 'PLAYER' && entity.alive && !this.clearedBy.has(entity.id)) {
       this.clearedBy.add(entity.id);
       this.emit({ type: 'CLEARED', playerId: entity.id });
-      this.emit({ type: 'LOG', tone: 'success', text: `¡${entity.name} ha superado ${this.map.name}!` });
+      this.emit({ type: 'LOG', tone: 'success', text: `${entity.name} has cleared ${this.map.name}!` });
     }
   }
 
@@ -305,57 +305,57 @@ export class DungeonSimulation implements AIContext {
     for (const e of recomputeDoors(this.map, this.triggers, this.entities, this.now)) this.emit(e);
   }
 
-  /** Recoge un objeto suelto al pisarlo. */
+  /** Picks up a loose item when stepped on. */
   private pickUp(player: Entity, itemId: string): void {
     const item = this.map.items.get(itemId);
     if (!item || this.used.has(itemId)) return;
     if (item.type === 'POTION') {
       if (player.hp >= player.maxHp) {
-        this.emit({ type: 'LOG', tone: 'info', text: 'Una poción de salud. Ahora no la necesitas.', onlyFor: player.id });
+        this.emit({ type: 'LOG', tone: 'info', text: 'A health potion. You do not need it right now.', onlyFor: player.id });
         return;
       }
       this.used.add(itemId);
       const healed = applyHeal(player, POTION_HEAL);
       this.emit({ type: 'LOOT', playerId: player.id, sourceId: itemId, gold: 0, potion: healed });
       this.emit({ type: 'HEAL', targetId: player.id, amount: healed });
-      this.emit({ type: 'LOG', tone: 'success', text: `${player.name} bebe una poción del suelo (+${healed} PV).` });
+      this.emit({ type: 'LOG', tone: 'success', text: `${player.name} drinks a potion from the floor (+${healed} HP).` });
       return;
     }
     this.used.add(itemId);
     if (item.type === 'GOLD') {
       this.loot.gold += item.amount;
       this.emit({ type: 'LOOT', playerId: player.id, sourceId: itemId, gold: item.amount });
-      this.emit({ type: 'LOG', tone: 'success', text: `${player.name} recoge ${item.amount} monedas de oro.` });
+      this.emit({ type: 'LOG', tone: 'success', text: `${player.name} picks up ${item.amount} gold coins.` });
     } else if (item.key) {
       this.loot.keys[item.key] = (this.loot.keys[item.key] ?? 0) + 1;
       this.emit({ type: 'LOOT', playerId: player.id, sourceId: itemId, gold: 0, key: item.key });
-      this.emit({ type: 'LOG', tone: 'success', text: `${player.name} recoge una ${keyName(item.key)}.` });
+      this.emit({ type: 'LOG', tone: 'success', text: `${player.name} picks up a ${keyName(item.key)}.` });
     }
     this.markDirty();
   }
 
-  /** Abre un cofre: su contenido va al grupo (la poción, a quien lo abre). */
+  /** Opens a chest: its contents go to the party (the potion, to whoever opens it). */
   private openChest(player: Entity, chestId: string, tell: (t: string, tone?: 'info' | 'warn') => void): void {
     const chest = this.map.chests.get(chestId);
     if (!chest) return;
     if (this.used.has(chestId)) {
-      tell('El cofre está vacío.');
+      tell('The chest is empty.');
       return;
     }
     this.used.add(chestId);
     const parts: string[] = [];
     if (chest.gold > 0) {
       this.loot.gold += chest.gold;
-      parts.push(`${chest.gold} monedas de oro`);
+      parts.push(`${chest.gold} gold coins`);
     }
     if (chest.key) {
       this.loot.keys[chest.key] = (this.loot.keys[chest.key] ?? 0) + 1;
-      parts.push(`una ${keyName(chest.key)}`);
+      parts.push(`a ${keyName(chest.key)}`);
     }
     let healed = 0;
     if (chest.potion) {
       healed = applyHeal(player, POTION_HEAL);
-      parts.push('una poción');
+      parts.push('a potion');
     }
     this.emit({
       type: 'LOOT',
@@ -366,12 +366,12 @@ export class DungeonSimulation implements AIContext {
       ...(chest.potion ? { potion: healed } : {}),
     });
     if (healed > 0) this.emit({ type: 'HEAL', targetId: player.id, amount: healed });
-    const list = parts.length === 0 ? 'nada más que polvo' : parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
-    this.emit({ type: 'LOG', tone: parts.length > 0 ? 'success' : 'info', text: `${player.name} abre un cofre: ${list}.` });
+    const list = parts.length === 0 ? 'nothing but dust' : parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+    this.emit({ type: 'LOG', tone: parts.length > 0 ? 'success' : 'info', text: `${player.name} opens a chest: ${list}.` });
     this.markDirty();
   }
 
-  // ---------------------------------------------------------------- comandos
+  // ---------------------------------------------------------------- commands
   handleCommand(playerId: string, cmd: PlayerCommand, now: number): void {
     this.now = Math.max(this.now, now);
     const player = this.entityMap.get(playerId);
@@ -399,14 +399,14 @@ export class DungeonSimulation implements AIContext {
         const check = canMoveTo(this.map, this.entities, target.x, target.y, player.id);
         if (!check.ok) {
           this.emit({ type: 'BUMP', entityId: playerId, reason: check.reason });
-          if (check.reason === 'DOOR_CLOSED') tell('El paso está cerrado.');
-          if (check.reason === 'PIT') tell('Un foso sin fondo te corta el paso.', 'warn');
+          if (check.reason === 'DOOR_CLOSED') tell('The way is shut.');
+          if (check.reason === 'PIT') tell('A bottomless pit blocks your way.', 'warn');
           return;
         }
         player.moveReadyAt = now + MOVE_COOLDOWN_MS;
         const from = { x: player.x, y: player.y };
         this.moveEntity(player, target.x, target.y);
-        // Al salir de una placa HOLD puede desactivarse.
+        // Leaving a HOLD plate may deactivate it.
         if (getTile(this.map, from.x, from.y)?.floor?.plateId) this.processTriggers();
         return;
       }
@@ -431,7 +431,7 @@ export class DungeonSimulation implements AIContext {
     const tile = getTile(this.map, front.x, front.y);
     if (tile?.type === 'WALL' && tile.wall?.leverId) {
       if (tile.wall.leverFace !== opposite(player.facing)) {
-        tell('La palanca está al otro lado del muro.');
+        tell('The lever is on the other side of the wall.');
         return;
       }
       const id = tile.wall.leverId;
@@ -443,14 +443,14 @@ export class DungeonSimulation implements AIContext {
       this.emit({
         type: 'LOG',
         tone: 'info',
-        text: `${player.name} acciona una palanca (${active ? 'arriba' : 'abajo'}).${active && timer ? ` Empieza un tictac: ${timer} s.` : ''}`,
+        text: `${player.name} pulls a lever (${active ? 'up' : 'down'}).${active && timer ? ` A ticking starts: ${timer} s.` : ''}`,
       });
       this.processTriggers();
       return;
     }
     if (tile?.door?.kind === 'WALL') {
-      // Un muro móvil cerrado se comporta como cualquier otro muro.
-      tell(tile.door.isOpen ? 'No hay nada con lo que interactuar.' : 'Solo es piedra... ¿o no?');
+      // A closed moving wall behaves like any other wall.
+      tell(tile.door.isOpen ? 'There is nothing to interact with.' : 'Just stone... or is it?');
       return;
     }
     if (tile?.door) {
@@ -459,7 +459,7 @@ export class DungeonSimulation implements AIContext {
         const color = door.key;
         const have = this.loot.keys[color] ?? 0;
         if (have <= 0) {
-          tell(`Una cerradura con un engaste de ${KEY_COLOR_DEFS[color].gem}. Necesitas una ${keyName(color)}.`, 'warn');
+          tell(`A lock set with a ${KEY_COLOR_DEFS[color].gem}. You need a ${keyName(color)}.`, 'warn');
           return;
         }
         this.loot.keys[color] = have - 1;
@@ -468,19 +468,19 @@ export class DungeonSimulation implements AIContext {
         this.used.add(door.id);
         this.emit({ type: 'UNLOCK', doorId: door.id, key: color, playerId: player.id });
         this.emit({ type: 'DOOR', id: door.id, isOpen: true });
-        this.emit({ type: 'LOG', tone: 'success', text: `${player.name} abre la cerradura con la ${keyName(color)}.` });
+        this.emit({ type: 'LOG', tone: 'success', text: `${player.name} unlocks the lock with the ${keyName(color)}.` });
         return;
       }
       if (door.lockedBy && door.lockedBy.length > 0) {
         tell(
           door.kind === 'PORTCULLIS'
-            ? 'La reja no cede. Algún mecanismo la controla.'
-            : 'La puerta no tiene picaporte. Quizá una palanca cercana...',
+            ? 'The portcullis will not budge. Some mechanism controls it.'
+            : 'The door has no handle. Perhaps a lever nearby...',
         );
         return;
       }
       const evs = toggleManualDoor(this.map, this.entities, front.x, front.y);
-      if (evs.length === 0) tell('Algo bloquea la puerta.');
+      if (evs.length === 0) tell('Something is blocking the door.');
       for (const e of evs) this.emit(e);
       return;
     }
@@ -488,16 +488,16 @@ export class DungeonSimulation implements AIContext {
       this.openChest(player, tile.floor.chestId, tell);
       return;
     }
-    tell('No hay nada con lo que interactuar.');
+    tell('There is nothing to interact with.');
   }
 
   private useSkill(player: Entity, skillId: SkillId, now: number, tell: (t: string, tone?: 'info' | 'warn') => void) {
-    // Cada clase solo tiene las suyas: el cliente no elige cuáles.
+    // Each class only has its own: the client does not choose which.
     if (!CLASSES[player.characterClass ?? 'WARRIOR'].skills.includes(skillId)) return;
     const def = SKILLS[skillId];
     const check = canUseSkill(player, skillId, now);
     if (!check.ok) {
-      if (check.reason === 'COOLDOWN') tell(`${def.name} aún se está recargando.`);
+      if (check.reason === 'COOLDOWN') tell(`${def.name} is still recharging.`);
       return;
     }
     const used = (to: { x: number; y: number }, target?: Entity) =>
@@ -523,7 +523,7 @@ export class DungeonSimulation implements AIContext {
           if (!terrain.ok && terrain.reason !== 'PIT') break;
           pos = next;
           const there = entityAt(this.entities, pos.x, pos.y);
-          // La luz que cura atraviesa a los compañeros que no la necesitan.
+          // The healing light passes through allies who do not need it.
           if (there && def.heal && there.kind === 'PLAYER' && there.hp >= there.maxHp) continue;
           hit = there;
           if (hit) break;
@@ -536,9 +536,9 @@ export class DungeonSimulation implements AIContext {
       case 'CHARGE': {
         const from = { x: player.x, y: player.y };
         const target = this.dash(player, player.facing, def.range ?? 1);
-        if (!player.alive) return; // unas púas en el camino
+        if (!player.alive) return; // spikes on the way
         if (!target && player.x === from.x && player.y === from.y) {
-          tell('No tienes sitio para embestir.');
+          tell('There is no room to charge.');
           return;
         }
         applySkillCooldowns(player, skillId, now);
@@ -553,7 +553,7 @@ export class DungeonSimulation implements AIContext {
         this.dash(player, opposite(player.facing), def.range ?? 1);
         if (!player.alive) return;
         if (player.x === from.x && player.y === from.y) {
-          tell('No tienes sitio para retroceder.');
+          tell('There is no room to step back.');
           return;
         }
         applySkillCooldowns(player, skillId, now);
@@ -561,7 +561,7 @@ export class DungeonSimulation implements AIContext {
         return;
       }
       case 'BLINK': {
-        // La casilla más lejana que esté libre; las criaturas de en medio no estorban.
+        // The farthest free tile; creatures in between do not get in the way.
         let to: { x: number; y: number } | null = null;
         for (let i = 1; i <= (def.range ?? 1); i++) {
           const next = step(player.x, player.y, player.facing, i);
@@ -569,7 +569,7 @@ export class DungeonSimulation implements AIContext {
           if (!entityAt(this.entities, next.x, next.y)) to = next;
         }
         if (!to) {
-          tell('No hay dónde caer.');
+          tell('There is nowhere to land.');
           return;
         }
         applySkillCooldowns(player, skillId, now);
@@ -588,7 +588,7 @@ export class DungeonSimulation implements AIContext {
       }
       case 'HEAL': {
         if (player.hp >= player.maxHp) {
-          tell('Ya tienes la salud al máximo.');
+          tell('Your health is already full.');
           return;
         }
         applySkillCooldowns(player, skillId, now);
@@ -601,8 +601,8 @@ export class DungeonSimulation implements AIContext {
   }
 
   /**
-   * Desplaza a un jugador casilla a casilla (placas, trampas y objetos cuentan)
-   * hasta `tiles` o el primer obstáculo. Devuelve el enemigo que lo ha parado.
+   * Moves a player tile by tile (plates, traps and items count) up to `tiles`
+   * or the first obstacle. Returns the enemy that stopped them.
    */
   private dash(player: Entity, dir: Entity['facing'], tiles: number): Entity | undefined {
     for (let i = 0; ; i++) {
@@ -615,7 +615,7 @@ export class DungeonSimulation implements AIContext {
     }
   }
 
-  /** Mueve a un jugador fuera de un paso normal y suelta la placa que pisaba. */
+  /** Moves a player outside a normal step and releases the plate they were on. */
   private relocate(player: Entity, to: { x: number; y: number }): void {
     const from = getTile(this.map, player.x, player.y);
     player.moveReadyAt = this.now + MOVE_COOLDOWN_MS;
@@ -623,7 +623,7 @@ export class DungeonSimulation implements AIContext {
     if (from?.floor?.plateId) this.processTriggers();
   }
 
-  /** Corta el golpe que prepara un enemigo y retrasa el siguiente. */
+  /** Cuts off the strike an enemy is winding up and delays the next one. */
   private interrupt(source: Entity, target: Entity): void {
     const ai = target.ai;
     if (!ai || !target.alive) return;
@@ -631,14 +631,14 @@ export class DungeonSimulation implements AIContext {
       ai.state = 'CHASE';
       ai.windupUntil = 0;
       this.emit({ type: 'INTERRUPT', sourceId: source.id, targetId: target.id });
-      this.emit({ type: 'LOG', tone: 'success', text: `${source.name} interrumpe a ${target.name}.` });
+      this.emit({ type: 'LOG', tone: 'success', text: `${source.name} interrupts ${target.name}.` });
     }
     ai.nextAttackAt = Math.max(ai.nextAttackAt, this.now + INTERRUPT_MS);
     this.markDirty();
   }
 
-  // ---------------------------------------------------------------- bucle
-  /** Avanza la simulación hasta `now` (ms). Llamar a ~20 Hz. */
+  // ---------------------------------------------------------------- loop
+  /** Advances the simulation up to `now` (ms). Call at ~20 Hz. */
   update(now: number): void {
     this.now = Math.max(this.now, now);
     this.tick++;
@@ -657,7 +657,7 @@ export class DungeonSimulation implements AIContext {
         e.wardUntil = 0;
         delete e.respawnAt;
         this.emit({ type: 'RESPAWN', entityId: e.id });
-        this.emit({ type: 'LOG', tone: 'system', text: `${e.name} reaparece en la entrada.` });
+        this.emit({ type: 'LOG', tone: 'system', text: `${e.name} respawns at the entrance.` });
       }
     }
 
@@ -665,20 +665,20 @@ export class DungeonSimulation implements AIContext {
       if (e.kind === 'ENEMY') updateEnemy(this, e, this.now);
     }
 
-    // Palancas temporizadas que vuelven solas.
+    // Timed levers that return on their own.
     for (const e of expireLevers(this.map, this.triggers, this.timers, this.now)) this.emit(e);
-    // Placas con cuenta atrás y puertas que esperaban a que se despejara la casilla.
+    // Plates with a countdown and doors that were waiting for the tile to clear.
     this.processTriggers();
   }
 
-  /** Devuelve y vacía los eventos pendientes. */
+  /** Returns and empties the pending events. */
   drainEvents(): GameEvent[] {
     const out = this.pending;
     this.pending = [];
     return out;
   }
 
-  /** true si algo cambió desde la última llamada. */
+  /** true if something changed since the last call. */
   consumeDirty(): boolean {
     const d = this.dirty;
     this.dirty = false;

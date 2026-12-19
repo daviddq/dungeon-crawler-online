@@ -1,9 +1,9 @@
-// Teclado: movimiento con repetición mientras se mantiene la tecla y un
-// comando en cola para que las pulsaciones rápidas no se pierdan.
+// Keyboard: movement with repeat while the key is held and a
+// queued command so that rapid key presses aren't lost.
 import { MOVE_COOLDOWN_MS, type PlayerCommand } from '@dungeon/shared';
 import { movementBindings, type KeyScheme } from './controls';
 
-/** Hueco de la barra de habilidades (0 a 3) de cada tecla; qué habilidad es depende de la clase. */
+/** Skill bar slot (0 to 3) of each key; which skill it is depends on the class. */
 const SKILL_SLOTS: Record<string, number> = {
   Digit1: 0,
   Numpad1: 0,
@@ -16,7 +16,7 @@ const SKILL_SLOTS: Record<string, number> = {
   Numpad4: 3,
 };
 
-/** Pausa entre pasos enviados (algo mayor que el enfriamiento del servidor). */
+/** Pause between sent steps (slightly longer than the server's cooldown). */
 const STEP_INTERVAL_MS = MOVE_COOLDOWN_MS + 10;
 const TURN_INTERVAL_MS = 140;
 const MAX_QUEUE = 3;
@@ -24,22 +24,22 @@ const MAX_QUEUE = 3;
 export interface InputCallbacks {
   isTyping(): boolean;
   focusChat(): void;
-  /** M: activa o silencia el sonido. */
+  /** M: toggles or mutes the sound. */
   toggleSound(): void;
   sendMovement(cmd: PlayerCommand): void;
   sendAction(cmd: PlayerCommand): void;
-  /** Tecla de habilidad: hueco 0 a 3. */
+  /** Skill key: slot 0 to 3. */
   useSkillSlot(slot: number): void;
 }
 
 export class Input {
   private held: string[] = [];
-  /** Cola corta: pulsaciones rápidas (girar + avanzar) no se pierden. */
+  /** Short queue: rapid key presses (turn + advance) aren't lost. */
   private queued: PlayerCommand[] = [];
   private nextAt = 0;
   private moveKeys: Record<string, PlayerCommand>;
 
-  /** `signal`: al abortarlo deja de escuchar (la partida no llegó a empezar). */
+  /** `signal`: aborting it stops listening (the game never got to start). */
   constructor(private readonly cb: InputCallbacks, canvas: HTMLCanvasElement, scheme: KeyScheme, signal: AbortSignal) {
     this.moveKeys = movementBindings(scheme);
     window.addEventListener('keydown', (e) => this.onKeyDown(e), { signal });
@@ -59,7 +59,7 @@ export class Input {
     this.held = [];
   }
 
-  /** Encola un comando de movimiento (teclado o d-pad). */
+  /** Queues a movement command (keyboard or d-pad). */
   queue(cmd: PlayerCommand): void {
     if (this.queued.length >= MAX_QUEUE) this.queued.shift();
     this.queued.push(cmd);
@@ -97,7 +97,7 @@ export class Input {
     }
   }
 
-  /** Llamar en cada frame. */
+  /** Call every frame. */
   update(now: number): void {
     if (this.cb.isTyping()) {
       this.held = [];

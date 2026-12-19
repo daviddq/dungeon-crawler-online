@@ -42,7 +42,7 @@
   }
 }
 
-/* Pantalla de inicio */
+/* Start screen */
 @layer components {
   .cta {
     @apply relative w-full overflow-hidden transition active:scale-[0.98] rounded-sm border border-amber-600 bg-gradient-to-b from-amber-700 to-amber-900 px-3 py-2.5 text-center font-bold tracking-widest text-amber-50 shadow-lg hover:from-amber-600 hover:to-amber-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300/70;
@@ -73,9 +73,9 @@
   }
 }
 
-/* Pantalla de inicio: movimiento. `data-motion` lo pone ui/motion.ts: lo elegido en ⚙ o lo que pida el sistema. */
+/* Start screen: motion. `data-motion` is set by ui/motion.ts: what was chosen in ⚙ or what the system asks for. */
 :root[data-motion='on'] {
-  /* Cada pieza entra desde su borde. Con `display: none` la animación vuelve a empezar al mostrarla. */
+  /* Each piece enters from its edge. With `display: none` the animation restarts when it is shown. */
   .enter-left,
   .enter-right,
   .enter-top,
@@ -104,7 +104,7 @@
     scale: 0.97;
   }
 
-  /* Reflejo que cruza el botón principal al pasar por encima. */
+  /* Glint that sweeps across the main button on hover. */
   .cta::after {
     content: '';
     position: absolute;
@@ -133,7 +133,7 @@
     animation: hammer 500ms ease-in-out;
   }
 
-  /* Los diálogos aparecen y se van con un fundido (también su fondo). */
+  /* Dialogs fade in and out (their backdrop too). */
   .dialog,
   .dialog::backdrop {
     opacity: 0;
@@ -161,7 +161,7 @@
     }
   }
 
-  /* La bienvenida está a la luz de una vela. */
+  /* The welcome screen is lit by candlelight. */
   #welcome::before {
     content: '';
     position: fixed;
@@ -210,7 +210,7 @@
   }
 }
 
-/* Pico del globo: medio cuadrado girado que asoma por el lado de la mazmorra. */
+/* Bubble beak: a rotated half-square that peeks out on the dungeon's side. */
 .beak {
   position: absolute;
   left: calc(var(--beak, 50%) - 9px);
@@ -324,7 +324,7 @@
   }
 }
 
-/* Editor de mazmorras */
+/* Dungeon editor */
 @layer components {
   .ed-btn {
     @apply rounded-sm border border-amber-800/80 bg-stone-900/80 px-2 py-1.5 text-xs font-bold tracking-wide text-amber-100 transition hover:border-amber-500 hover:bg-amber-950/60 disabled:cursor-not-allowed disabled:opacity-40;

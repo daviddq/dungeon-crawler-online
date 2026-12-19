@@ -1,17 +1,17 @@
-// Portal de salida: una espiral de magia que flota sobre la casilla y, en su
-// centro, una vista del lugar al que lleva (prado, mina, castillo nevado,
-// volcán, playa) según el bioma de la parcela: una ilustración de
-// public/portals/, con una versión pintada en canvas de reserva.
+// Exit portal: a spiral of magic floating above the tile and, at its
+// center, a view of the place it leads to (meadow, mine, snowy castle,
+// volcano, beach) according to the plot's biome: an illustration from
+// public/portals/, with a canvas-painted fallback version.
 import * as THREE from 'three';
 import type { Biome } from '@dungeon/shared';
 
-/** Colores del portal según el bioma al que lleva. */
+/** Portal colors according to the biome it leads to. */
 export interface PortalPalette {
-  /** Borde interior de la espiral, casi blanco. */
+  /** Inner edge of the spiral, almost white. */
   core: string;
-  /** Brazos de la espiral, el anillo del suelo y la luz. */
+  /** Spiral arms, the floor ring and the light. */
   edge: string;
-  /** Chispas que la espiral absorbe hacia el centro. */
+  /** Sparks the spiral absorbs toward the center. */
   mote: string;
 }
 
@@ -24,9 +24,9 @@ export const PORTAL_PALETTES: Record<Biome, PortalPalette> = {
 };
 
 /**
- * Proporciones del portal respecto al lado de la espiral: el hueco donde se
- * ve el destino y el tamaño de la vista (algo mayor que el hueco, para que su
- * borde difuminado quede bajo los brazos).
+ * Portal proportions relative to the spiral's side: the hole where
+ * destination shows and the size of the view (slightly larger than the hole, so its
+ * blurred edge sits under the arms).
  */
 export const PORTAL_HOLE = 0.32;
 export const PORTAL_VIEW = 0.72;
@@ -47,7 +47,7 @@ function tex(c: HTMLCanvasElement): THREE.CanvasTexture {
   return t;
 }
 
-/** Aleatorio determinista: la misma vista en cada partida. */
+/** Deterministic random: the same view in every game. */
 function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -60,9 +60,9 @@ function rng(seed: number): () => number {
 }
 
 /**
- * Espiral de magia (256x256) con el centro vacío: brazos que nacen del borde
- * del hueco y se abren hacia fuera, chispas y un halo. `dir` invierte el
- * sentido de los brazos para la segunda capa, que gira al revés.
+ * Magic spiral (256x256) with an empty center: arms that start at the edge
+ * of the hole and open outward, sparks and a halo. `dir` reverses the
+ * direction of the arms for the second layer, which spins the other way.
  */
 export function portalSpiralTexture(p: PortalPalette, dir: 1 | -1, seed: number): THREE.CanvasTexture {
   const [c, g] = canvas();
@@ -100,7 +100,7 @@ export function portalSpiralTexture(p: PortalPalette, dir: 1 | -1, seed: number)
       prev = pt;
     }
   }
-  // Chispas sueltas entre los brazos.
+  // Loose sparks between the arms.
   const rand = rng(seed);
   g.fillStyle = p.core;
   for (let i = 0; i < 40; i++) {
@@ -111,7 +111,7 @@ export function portalSpiralTexture(p: PortalPalette, dir: 1 | -1, seed: number)
     g.arc(C + Math.cos(a) * r, C + Math.sin(a) * r, 0.8 + rand() * 1.6, 0, Math.PI * 2);
     g.fill();
   }
-  // Borde del hueco, el más brillante.
+  // Edge of the hole, the brightest.
   g.globalAlpha = 1;
   for (const [w, color, alpha] of [[9, p.edge, 0.6], [3.5, p.core, 1]] as const) {
     g.globalAlpha = alpha;
@@ -125,7 +125,7 @@ export function portalSpiralTexture(p: PortalPalette, dir: 1 | -1, seed: number)
   return tex(c);
 }
 
-// ------------------------------------------------------------ vistas de destino
+// ------------------------------------------------------------ destination views
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -158,7 +158,7 @@ function cloud(g: Ctx, x: number, y: number, s: number, color = 'rgba(255,255,25
   }
 }
 
-/** Una línea de colinas o montañas suaves, rellena hasta abajo. */
+/** A line of soft hills or mountains, filled down to the bottom. */
 function hills(g: Ctx, base: number, amp: number, fill: string | CanvasGradient, rand: () => number, freq = 1): void {
   const k1 = rand() * 6;
   const k2 = rand() * 6;
@@ -174,7 +174,7 @@ function hills(g: Ctx, base: number, amp: number, fill: string | CanvasGradient,
   g.fill();
 }
 
-/** Picos dentados con nieve en la cima. */
+/** Jagged peaks with snow on top. */
 function peaks(g: Ctx, base: number, pts: [number, number][], rock: string, snow: string | null): void {
   g.fillStyle = rock;
   g.beginPath();
@@ -245,7 +245,7 @@ function roundTree(g: Ctx, x: number, y: number, r: number, leaf: string, light:
   g.fill();
 }
 
-/** Prado: cielo azul, colinas, una arboleda y flores junto a un camino. */
+/** Meadow: blue sky, hills, a grove and flowers beside a path. */
 function meadow(g: Ctx): void {
   const rand = rng(11);
   sky(g, '#4f9de6', '#d4ecff', 150);
@@ -261,7 +261,7 @@ function meadow(g: Ctx): void {
   meadowGrd.addColorStop(0, '#79c34e');
   meadowGrd.addColorStop(1, '#3f8f2e');
   hills(g, 178, 6, meadowGrd, rand, 0.6);
-  // Camino de tierra hacia la arboleda.
+  // Dirt path toward the grove.
   g.fillStyle = '#d9c08a';
   g.beginPath();
   g.moveTo(104, SIZE);
@@ -280,14 +280,14 @@ function meadow(g: Ctx): void {
   }
 }
 
-/** Mina enana: montañas al atardecer y una bocamina con vigas y raíles. */
+/** Dwarven mine: mountains at dusk and a mine entrance with beams and rails. */
 function mine(g: Ctx): void {
   const rand = rng(23);
   sky(g, '#34405f', '#e9a46a', 140);
   sun(g, 70, 118, 10, '#ffd8a0', 'rgba(255,190,120,0.6)');
   peaks(g, 150, [[0, 120], [30, 92], [58, 118], [92, 70], [124, 110], [160, 64], [200, 104], [232, 84], [256, 112]], '#6c7390', '#eef1f8');
   peaks(g, 175, [[0, 150], [40, 132], [80, 148], [128, 112], [176, 144], [220, 128], [256, 150]], '#5b5048', null);
-  // Ladera de roca y la bocamina.
+  // Rocky hillside and the mine entrance.
   const rock = g.createLinearGradient(0, 130, 0, SIZE);
   rock.addColorStop(0, '#6a5c50');
   rock.addColorStop(1, '#3e342c');
@@ -316,7 +316,7 @@ function mine(g: Ctx): void {
   g.lineTo(mx + 28, bottom);
   g.closePath();
   g.fill();
-  // Luz de farol al fondo.
+  // Lantern light in the background.
   const lamp = g.createRadialGradient(mx + 4, top + 34, 1, mx + 4, top + 34, 22);
   lamp.addColorStop(0, 'rgba(255,210,120,0.9)');
   lamp.addColorStop(1, 'rgba(255,160,60,0)');
@@ -328,7 +328,7 @@ function mine(g: Ctx): void {
   g.fillRect(mx - 40, top + 2, 80, 9);
   g.fillStyle = '#5a3a1e';
   g.fillRect(mx - 40, top + 9, 80, 2);
-  // Raíles que salen de la mina.
+  // Rails coming out of the mine.
   g.strokeStyle = '#4a3220';
   g.lineWidth = 3;
   for (let i = 0; i < 7; i++) {
@@ -350,14 +350,14 @@ function mine(g: Ctx): void {
   }
 }
 
-/** Castillo en tierras nevadas: torres con tejados cónicos y ventanas encendidas. */
+/** Castle in snowy lands: towers with conical roofs and lit windows. */
 function castle(g: Ctx): void {
   const rand = rng(37);
   sky(g, '#7d9fca', '#eef4fb', 150);
   cloud(g, 60, 70, 0.9, 'rgba(255,255,255,0.75)');
   peaks(g, 150, [[0, 118], [44, 86], [86, 120], [130, 78], [176, 116], [214, 90], [256, 120]], '#b7c7dc', '#f7fbff');
   hills(g, 162, 8, '#e9f0f8', rand, 0.7);
-  // Colina del castillo.
+  // Castle hill.
   g.fillStyle = '#f6f9fd';
   g.beginPath();
   g.moveTo(40, 200);
@@ -391,7 +391,7 @@ function castle(g: Ctx): void {
     g.fillStyle = win;
     g.fillRect(x - 2, base - h + 8, 4, 6);
   };
-  // Muralla almenada.
+  // Crenellated wall.
   g.fillStyle = stone;
   g.fillRect(84, base - 26, 88, 26);
   for (let x = 84; x < 172; x += 8) g.fillRect(x, base - 31, 5, 5);
@@ -410,7 +410,7 @@ function castle(g: Ctx): void {
   tower(170, 16, 46);
   g.fillStyle = win;
   for (const x of [100, 112, 144, 156]) g.fillRect(x, base - 18, 3, 5);
-  // Primer plano nevado con abetos.
+  // Snowy foreground with firs.
   const snowGrd = g.createLinearGradient(0, 190, 0, SIZE);
   snowGrd.addColorStop(0, '#ffffff');
   snowGrd.addColorStop(1, '#d6e2f0');
@@ -426,14 +426,14 @@ function castle(g: Ctx): void {
   g.globalAlpha = 1;
 }
 
-/** Volcán en erupción: cielo rojizo, ríos de lava y rocas negras. */
+/** Erupting volcano: reddish sky, rivers of lava and black rocks. */
 function volcano(g: Ctx): void {
   const rand = rng(41);
   sky(g, '#3a0e08', '#f06a2a', 170);
-  // Humo.
+  // Smoke.
   for (let i = 0; i < 9; i++) cloud(g, 104 + i * 9 - rand() * 20, 70 - i * 6 + rand() * 10, 0.7 + i * 0.08, 'rgba(60,45,45,0.55)');
   hills(g, 170, 8, '#5a2a1c', rand, 0.7);
-  // Cono.
+  // Cone.
   const cone = g.createLinearGradient(60, 0, 200, 0);
   cone.addColorStop(0, '#6a3a2a');
   cone.addColorStop(1, '#2e1a14');
@@ -445,7 +445,7 @@ function volcano(g: Ctx): void {
   g.lineTo(236, 214);
   g.closePath();
   g.fill();
-  // Resplandor del cráter y erupción.
+  // Glow from the crater and eruption.
   const crater = g.createRadialGradient(128, 102, 2, 128, 102, 46);
   crater.addColorStop(0, 'rgba(255,230,120,1)');
   crater.addColorStop(0.35, 'rgba(255,120,30,0.7)');
@@ -458,7 +458,7 @@ function volcano(g: Ctx): void {
     g.arc(128 + (rand() - 0.5) * 50, 100 - rand() * 46, 1 + rand() * 2.5, 0, Math.PI * 2);
     g.fill();
   }
-  // Ríos de lava ladera abajo.
+  // Rivers of lava down the hillside.
   g.lineCap = 'round';
   g.shadowColor = '#ff7a20';
   g.shadowBlur = 8;
@@ -474,7 +474,7 @@ function volcano(g: Ctx): void {
     g.stroke();
   }
   g.shadowBlur = 0;
-  // Rocas negras con grietas encendidas.
+  // Black rocks with glowing cracks.
   hills(g, 222, 9, '#140c0a', rand, 1.2);
   g.strokeStyle = '#ff5a14';
   g.lineWidth = 1.5;
@@ -500,14 +500,14 @@ function volcano(g: Ctx): void {
   g.globalAlpha = 1;
 }
 
-/** Playa: mar turquesa, olas con espuma, arena y una palmera. */
+/** Beach: turquoise sea, foamy waves, sand and a palm tree. */
 function beach(g: Ctx): void {
   const rand = rng(53);
   sky(g, '#3fa9e6', '#dff5ff', 132);
   sun(g, 74, 66, 14, '#fffbe0', 'rgba(255,250,210,0.7)');
   cloud(g, 170, 54, 1);
   cloud(g, 214, 92, 0.6);
-  // Isla lejana.
+  // Distant island.
   g.fillStyle = '#5f8f86';
   g.beginPath();
   g.ellipse(196, 134, 30, 7, 0, Math.PI, 0);
@@ -527,7 +527,7 @@ function beach(g: Ctx): void {
     g.lineTo(x + 4 + rand() * 8, y);
     g.stroke();
   }
-  // Arena y la orilla con espuma.
+  // Sand and the shore with foam.
   const sand = g.createLinearGradient(0, 184, 0, SIZE);
   sand.addColorStop(0, '#f4dfa8');
   sand.addColorStop(1, '#dcb874');
@@ -547,7 +547,7 @@ function beach(g: Ctx): void {
     g.ellipse(rand() * SIZE, 205 + rand() * 50, 1.5 + rand() * 2, 1 + rand(), 0, 0, Math.PI * 2);
     g.fill();
   }
-  // Palmera.
+  // Palm tree.
   g.strokeStyle = '#8a5a30';
   g.lineWidth = 7;
   g.lineCap = 'round';
@@ -584,10 +584,10 @@ const SCENES: Record<Biome, (g: Ctx) => void> = {
   COAST: beach,
 };
 
-/** Lado de la textura de la vista: las ilustraciones se ven hasta unos 250 px en pantalla. */
+/** Side of the view texture: the illustrations are seen up to about 250 px on screen. */
 const VIEW_SIZE = 512;
 
-/** Ilustraciones de cada destino (tools/portals/build_portals.py), ya decodificadas. */
+/** Illustrations of each destination (tools/portals/build_portals.py), already decoded. */
 const viewImages = new Map<Biome, Promise<HTMLImageElement>>();
 
 function loadViewImage(biome: Biome): Promise<HTMLImageElement> {
@@ -604,7 +604,7 @@ function loadViewImage(biome: Biome): Promise<HTMLImageElement> {
   return p;
 }
 
-/** Recorta lo pintado en un círculo de borde difuminado. */
+/** Clips what was painted into a circle with a blurred edge. */
 function circleMask(g: Ctx): void {
   const h = VIEW_SIZE / 2;
   const mask = g.createRadialGradient(h, h, 0, h, h, h);
@@ -618,9 +618,9 @@ function circleMask(g: Ctx): void {
 }
 
 /**
- * Vista del destino, recortada en un círculo. Es la ilustración del bioma
- * (generada con Gemini); mientras carga, o si no carga, se ve la versión
- * pintada en canvas.
+ * View of the destination, clipped into a circle. It is the biome's
+ * illustration (generated with Gemini); while it loads, or if it fails to load,
+ * canvas-painted version is shown.
  */
 export function portalViewTexture(biome: Biome): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -641,7 +641,7 @@ export function portalViewTexture(biome: Biome): THREE.CanvasTexture {
       t.needsUpdate = true;
     })
     .catch(() => {
-      /* sin ilustración: queda la vista pintada */
+      /* no illustration: the painted view remains */
     });
   return t;
 }

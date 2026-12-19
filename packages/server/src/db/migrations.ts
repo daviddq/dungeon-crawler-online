@@ -1,5 +1,5 @@
-// Migraciones SQL numeradas. Se aplican al arrancar, en orden, una sola vez
-// (tabla schema_migrations). Nunca edites una ya publicada: añade otra.
+// Numbered SQL migrations. Applied at startup, in order, exactly once
+// (schema_migrations table). Never edit one already published: add another.
 import type { Db } from './db.js';
 
 export const MIGRATIONS: { id: number; name: string; sql: string }[] = [
@@ -18,7 +18,7 @@ begin
 end;
 $$;
 
--- Cuentas propias (ADR-0007): usuario + contraseña con hash scrypt.
+-- Own accounts (ADR-0007): username + scrypt-hashed password.
 create table accounts (
   id            uuid primary key default gen_random_uuid(),
   username      text not null check (char_length(username) between 3 and 20 and username ~ '^[A-Za-z0-9_-]+$'),
@@ -27,7 +27,7 @@ create table accounts (
 );
 create unique index accounts_username_lower_idx on accounts (lower(username));
 
--- Sesiones: solo se guarda el hash SHA-256 del token.
+-- Sessions: only the SHA-256 hash of the token is stored.
 create table sessions (
   token_hash text primary key,
   account_id uuid not null references accounts (id) on delete cascade,
@@ -36,7 +36,7 @@ create table sessions (
 );
 create index sessions_account_idx on sessions (account_id);
 
--- Personajes persistentes (fase 5; aún sin uso).
+-- Persistent characters (phase 5; not used yet).
 create table characters (
   id         uuid primary key default gen_random_uuid(),
   account_id uuid not null references accounts (id) on delete cascade,
@@ -55,7 +55,7 @@ create table characters (
 create trigger characters_set_updated_at before update on characters
   for each row execute function set_updated_at();
 
--- Mapa del mundo (fase 4; aún sin uso).
+-- World map (phase 4; not used yet).
 create table world_tiles (
   x          integer not null,
   y          integer not null,
@@ -68,11 +68,11 @@ create index world_tiles_point_gist_idx on world_tiles using gist (point(x, y));
 create trigger world_tiles_set_updated_at before update on world_tiles
   for each row execute function set_updated_at();
 
--- Mazmorras creadas en el editor. Solo se publican tras validarse
--- (su autor la supera online). La parcela del mundo llega en la fase 4.
+-- Dungeons created in the editor. Only published once validated
+-- (its author clears it online). The world plot arrives in phase 4.
 create table dungeons (
   id                uuid primary key default gen_random_uuid(),
-  owner_id          uuid references accounts (id) on delete cascade, -- null = oficial
+  owner_id          uuid references accounts (id) on delete cascade, -- null = official
   title             text not null check (char_length(title) between 3 and 48),
   map_data          jsonb not null check (jsonb_typeof(map_data) = 'object'),
   revision          integer not null default 1,
@@ -94,7 +94,7 @@ create index dungeons_published_idx on dungeons (is_validated, updated_at desc);
 create trigger dungeons_set_updated_at before update on dungeons
   for each row execute function set_updated_at();
 
--- Anti-troll: cualquier cambio del mapa sube la revisión y despublica.
+-- Anti-troll: any map change bumps the revision and unpublishes.
 create function dungeons_invalidate_on_edit() returns trigger language plpgsql as $$
 begin
   if new.map_data is distinct from old.map_data then
@@ -112,8 +112,8 @@ create trigger dungeons_invalidate_on_edit before update on dungeons
     id: 2,
     name: 'dungeon_moderation',
     sql: /* sql */ `
--- Moderación: una mazmorra retirada no se lista ni se juega, aunque siga
--- validada. Solo un administrador la retira o la restaura.
+-- Moderation: a removed dungeon is neither listed nor playable, even if still
+-- validated. Only an admin removes or restores it.
 alter table dungeons
   add column moderated_at      timestamptz,
   add column moderation_reason text check (moderation_reason is null or char_length(moderation_reason) <= 200);
@@ -128,7 +128,7 @@ export async function migrate(db: Db): Promise<number[]> {
   const applied: number[] = [];
   for (const m of MIGRATIONS) {
     if (done.has(m.id)) continue;
-    // Una transacción por migración (el protocolo simple ejecuta todo en una conexión).
+    // One transaction per migration (the simple protocol runs everything on one connection).
     await db.exec(`begin;\n${m.sql}\ninsert into schema_migrations (id, name) values (${m.id}, '${m.name}');\ncommit;`);
     applied.push(m.id);
   }

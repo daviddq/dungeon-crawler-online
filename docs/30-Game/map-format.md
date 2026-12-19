@@ -10,7 +10,7 @@ The same JSON serves the test map (`shared/src/maps/test-dungeon.json`) and the 
 ```jsonc
 {
   "version": 1,
-  "name": "Cripta de Pruebas",
+  "name": "Test Crypt",
   "width": 12, "height": 12,          // 3..128 (MIN_MAP_SIZE..MAX_MAP_SIZE)
   "rows": ["############", "#..#....", ...], // '#' wall · '.' floor · 'O' pit
   "spawn": { "x": 1, "y": 1, "facing": "S" },

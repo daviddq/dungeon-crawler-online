@@ -8,7 +8,7 @@ commits: [4d97f81, c9a603e, 9b338c3, 4015743]
 
 ## Request
 
-"Siguientes pasos?", then "Haz 2, 3 y 4, por orden. Ve añadiendo tests": reconnection without losing your place, account management plus a moderation tool, and the first step of phase 4 (one instance per party).
+"Next steps?", then "Do 2, 3 and 4, in order. Add tests as you go": reconnection without losing your place, account management plus a moderation tool, and the first step of phase 4 (one instance per party).
 
 ## What was done
 
@@ -16,16 +16,16 @@ commits: [4d97f81, c9a603e, 9b338c3, 4015743]
   - `WELCOME` carries a `resumeToken`, and the client sends it back as `JOIN.resume`.
   - The room holds a dropped player for `RECONNECT_GRACE_SECONDS` (60), marked `away`; enemies ignore it.
   - Clean closes (1000/1001) still leave at once, and a half-open old socket is replaced with 4002.
-  - The party panel shows "📡 sin conexión".
+  - The party panel shows "📡 offline".
 - **Account management** (`c9a603e`):
   - `POST /api/auth/password` closes every session and issues a new one.
   - `DELETE /api/me` asks for the password and cascades.
-  - A *Cuenta* panel in the account widget, on the start screen and in the editor.
+  - A *Account* panel in the account widget, on the start screen and in the editor.
 - **Moderation** (`9b338c3`, [[0016-dungeon-moderation]]):
   - `ADMIN_ACCOUNTS`, and migration 2 (`moderated_at`, `moderation_reason`).
   - Admin routes to list, unpublish (with a reason) and restore.
   - An unpublished dungeon is hidden and cannot be played; its rooms close with 4003.
-  - Buttons for admins on the start screen; "retirada" for owners.
+  - Buttons for admins on the start screen; "removed" for owners.
 - **Instances** (`4015743`, [[0017-dungeon-instances-and-party-codes]]):
   - Public instances fill up to 4, then another opens.
   - `party: "new"` opens a private instance with an invite code. The HUD shows the code, and a click copies the invite link.
@@ -41,7 +41,7 @@ commits: [4d97f81, c9a603e, 9b338c3, 4015743]
 
 ## Left pending
 
-- Nothing for the deployment. After "Sí, haz push" and "Sí, despliega", `3cbc221` was deployed on 2026-12-15, server and client together:
+- Nothing for the deployment. After "Yes, push" and "Yes, deploy", `3cbc221` was deployed on 2026-12-15, server and client together:
   - migration 2 applied;
   - `ADMIN_ACCOUNTS=daviddq` set on the VM, with the compose change in `azure` commit `ac0b53d`.
 

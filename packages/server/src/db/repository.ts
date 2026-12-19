@@ -1,5 +1,5 @@
-// Acceso a datos. Todo el SQL del servidor vive aquí; el resto del código usa
-// esta interfaz y nunca toca la base de datos directamente.
+// Data access. All of the server's SQL lives here; the rest of the code uses
+// this interface and never touches the database directly.
 import { encodeWorld, type Biome, type DungeonMapData, type World, type WorldData, type WorldTileType } from '@dungeon/shared';
 import type { Db } from './db.js';
 
@@ -20,10 +20,10 @@ export interface DungeonSummary {
   clearCount: number;
   deathCount: number;
   updatedAt: string;
-  /** Retirada por moderación (null = no). */
+  /** Removed by moderation (null = no). */
   moderatedAt: string | null;
   moderationReason: string | null;
-  /** Parcela del mundo que ocupa (null = sin parcela). */
+  /** World plot it occupies (null = no plot). */
   tileX: number | null;
   tileY: number | null;
 }
@@ -83,7 +83,7 @@ export const isUuid = (v: string) => UUID_RE.test(v);
 export class Repository {
   constructor(readonly db: Db) {}
 
-  // ------------------------------------------------------------- cuentas
+  // ------------------------------------------------------------- accounts
   async createAccount(username: string, passwordHash: string): Promise<Account | null> {
     const rows = await this.db.query<Account>(
       `insert into accounts (username, password_hash) values ($1, $2)
@@ -111,13 +111,13 @@ export class Repository {
     await this.db.query('update accounts set password_hash = $2 where id = $1', [accountId, passwordHash]);
   }
 
-  /** Borra la cuenta y, en cascada, sus sesiones, personajes y mazmorras. */
+  /** Deletes the account and, by cascade, its sessions, characters and dungeons. */
   async deleteAccount(accountId: string): Promise<boolean> {
     const rows = await this.db.query<{ id: string }>('delete from accounts where id = $1 returning id', [accountId]);
     return rows.length > 0;
   }
 
-  // ------------------------------------------------------------- sesiones
+  // ------------------------------------------------------------- sessions
   async createSession(tokenHash: string, accountId: string, ttlMs: number): Promise<void> {
     await this.db.query(
       `insert into sessions (token_hash, account_id, expires_at) values ($1, $2, now() + ($3 || ' milliseconds')::interval)`,
@@ -138,7 +138,7 @@ export class Repository {
     await this.db.query('delete from sessions where token_hash = $1', [tokenHash]);
   }
 
-  /** Cierra todas las sesiones de una cuenta (p. ej., tras cambiar la contraseña). */
+  /** Closes all of an account's sessions (e.g. after changing the password). */
   async deleteSessionsForAccount(accountId: string): Promise<void> {
     await this.db.query('delete from sessions where account_id = $1', [accountId]);
   }
@@ -147,7 +147,7 @@ export class Repository {
     await this.db.query('delete from sessions where expires_at <= now()');
   }
 
-  // ------------------------------------------------------------- mazmorras
+  // ------------------------------------------------------------- dungeons
   async listPublishedDungeons(limit = 500): Promise<DungeonSummary[]> {
     const rows = await this.db.query<DungeonRow>(
       `select ${SUMMARY_COLUMNS} from dungeons d left join accounts a on a.id = d.owner_id
@@ -190,7 +190,7 @@ export class Repository {
     return (await this.getDungeon((rows[0] as { id: string }).id)) as DungeonRecord;
   }
 
-  /** Actualiza si `ownerId` es el dueño. Cambiar el mapa despublica (trigger). */
+  /** Updates if `ownerId` is the owner. Changing the map unpublishes (trigger). */
   async updateDungeon(id: string, ownerId: string, map: DungeonMapData): Promise<DungeonRecord | null> {
     if (!isUuid(id)) return null;
     const rows = await this.db.query<{ id: string }>(
@@ -207,8 +207,9 @@ export class Repository {
   }
 
   /**
-   * Publica la mazmorra si sigue en la revisión que se jugó (si el autor la
-   * editó mientras tanto, la validación no cuenta). Devuelve si se publicó.
+   * Publishes the dungeon if it is still at the revision that was played (if the
+   * author edited it in the meantime, the validation does not count). Returns
+   * whether it was published.
    */
   async markValidated(id: string, revision: number): Promise<boolean> {
     const rows = await this.db.query<{ id: string }>(
@@ -218,7 +219,7 @@ export class Repository {
     return rows.length > 0;
   }
 
-  /** Mazmorras retiradas por moderación, las últimas primero. */
+  /** Dungeons removed by moderation, latest first. */
   async listModeratedDungeons(limit = 100): Promise<DungeonSummary[]> {
     const rows = await this.db.query<DungeonRow>(
       `select ${SUMMARY_COLUMNS} from dungeons d left join accounts a on a.id = d.owner_id
@@ -228,7 +229,7 @@ export class Repository {
     return rows.map(toSummary);
   }
 
-  /** Retira (`reason` texto) o restaura (`reason` null) una mazmorra. Devuelve si existe. */
+  /** Removes (`reason` text) or restores (`reason` null) a dungeon. Returns whether it exists. */
   async setModeration(id: string, reason: string | null): Promise<boolean> {
     if (!isUuid(id)) return false;
     const rows = await this.db.query<{ id: string }>(
@@ -240,11 +241,11 @@ export class Repository {
     return rows.length > 0;
   }
 
-  // ---------------------------------------------------------------- mundo
+  // ---------------------------------------------------------------- world
   /**
-   * Siembra `world_tiles` si está vacía y reparte parcelas a las mazmorras ya
-   * publicadas que no tienen (las más cercanas al centro primero). Devuelve si
-   * sembró. Desde entonces la base de datos manda sobre el mundo.
+   * Seeds `world_tiles` if empty and assigns plots to already-published
+   * dungeons that have none (closest to the center first). Returns whether it
+   * seeded. From then on the database is the authority on the world.
    */
   async seedWorld(world: World): Promise<boolean> {
     const n = (await this.db.query<{ n: number }>('select count(*)::int as n from world_tiles'))[0]?.n ?? 0;
@@ -259,7 +260,7 @@ export class Repository {
       `insert into world_tiles (x, y, biome, tile_type)
        select * from unnest($1::int[], $2::int[], $3::biome[], $4::world_tile_type[])
        on conflict do nothing`,
-      // Literales de array: PGlite no serializa arrays JS de tipos enumerados.
+      // Array literals: PGlite does not serialize JS arrays of enum types.
       [xs, ys, world.biomes, world.types].map((v) => `{${v.join(',')}}`),
     );
     const cx = world.width / 2;
@@ -279,7 +280,7 @@ export class Repository {
     return true;
   }
 
-  /** El mundo en forma compacta, o null si aún no se ha sembrado. */
+  /** The world in compact form, or null if not seeded yet. */
   async getWorldData(): Promise<WorldData | null> {
     const rows = await this.db.query<{ x: number; y: number; biome: Biome; tile_type: WorldTileType }>(
       'select x, y, biome, tile_type from world_tiles order by y, x',
@@ -291,7 +292,7 @@ export class Repository {
     return encodeWorld({ width, height, biomes: rows.map((r) => r.biome), types: rows.map((r) => r.tile_type) });
   }
 
-  /** Parcela de una mazmorra, o null si no tiene (o no existe). */
+  /** A dungeon's plot, or null if it has none (or does not exist). */
   async getDungeonPlot(id: string): Promise<{ x: number; y: number } | null> {
     if (!isUuid(id)) return null;
     const rows = await this.db.query<{ x: number | null; y: number | null }>('select tile_x as x, tile_y as y from dungeons where id = $1', [id]);
@@ -299,20 +300,20 @@ export class Repository {
     return r && r.x !== null && r.y !== null ? { x: r.x, y: r.y } : null;
   }
 
-  /** Bioma de una casilla del mundo, o null si el mundo no está sembrado. */
+  /** Biome of a world tile, or null if the world is not seeded. */
   async getWorldBiome(x: number, y: number): Promise<Biome | null> {
     const rows = await this.db.query<{ biome: Biome }>('select biome from world_tiles where x = $1 and y = $2', [x, y]);
     return rows[0]?.biome ?? null;
   }
 
-  /** Parcelas ocupadas por cualquier mazmorra, publicada o no. */
+  /** Plots occupied by any dungeon, published or not. */
   async listTakenPlots(): Promise<{ x: number; y: number }[]> {
     return this.db.query<{ x: number; y: number }>('select tile_x as x, tile_y as y from dungeons where tile_x is not null');
   }
 
   /**
-   * Lleva la mazmorra publicada de `ownerId` a la parcela libre (x, y); si ya
-   * tenía otra, la deja libre.
+   * Moves `ownerId`'s published dungeon to the free plot (x, y); if it already
+   * had another, that one is freed.
    */
   async setDungeonPlot(id: string, ownerId: string, x: number, y: number): Promise<PlotResult> {
     const d = await this.getDungeon(id);
@@ -333,7 +334,7 @@ export class Repository {
     }
   }
 
-  /** Deja libre la parcela de la mazmorra de `ownerId`. Devuelve si es suya. */
+  /** Frees the plot of `ownerId`'s dungeon. Returns whether it is theirs. */
   async clearDungeonPlot(id: string, ownerId: string): Promise<boolean> {
     if (!isUuid(id)) return false;
     const rows = await this.db.query<{ id: string }>(

@@ -1,6 +1,6 @@
-// El mapa es el menú, a pantalla completa. Al pulsar una mazmorra la cámara la
-// centra y sobre ella se abre un globo para entrar; sigue al mapa al moverlo.
-// También se elige aquí la parcela de una mazmorra propia.
+// The map is the menu, full screen. Clicking a dungeon centers the camera on it
+// and a bubble opens above it to enter; it follows the map as it moves.
+// The plot for one of your own dungeons is also chosen here.
 import { normalizePartyCode } from '@dungeon/shared';
 import { ApiError, type DungeonSummary } from '../net/api';
 import { motionOn } from '../ui/motion';
@@ -10,35 +10,35 @@ import { $, el, setStatus, wireDialog } from './dom';
 import type { Destination } from './launch';
 import { editorTestMap, linkedDungeon, linkedParty, linkedPlot, mode } from './prefs';
 
-const CRYPT_NAME = 'Cripta de Pruebas';
-/** Hueco entre el marcador y el globo (lo ocupa el pico), y margen con los bordes. */
+const CRYPT_NAME = 'Test Crypt';
+/** Gap between the marker and the bubble (taken up by the beak), and margin to the edges. */
 const BEAK_GAP = 12;
 const EDGE = 8;
-/** Arriba están el personaje y los ajustes: al centrar, el globo no los tapa. */
+/** The character and settings are at the top: when centering, the bubble does not cover them. */
 const TOP_BAR = 60;
-const PICK_HINT = 'Pulsa una parcela libre (verde).';
+const PICK_HINT = 'Click a free plot (green).';
 
 const clearsText = (d: DungeonSummary) =>
-  d.clearCount === 0 ? 'nadie la ha superado aún' : `superada ${d.clearCount} ${d.clearCount === 1 ? 'vez' : 'veces'}`;
+  d.clearCount === 0 ? 'nobody has cleared it yet' : `cleared ${d.clearCount} ${d.clearCount === 1 ? 'time' : 'times'}`;
 
 export class MapScreen {
   private readonly map: WorldMap;
   private readonly list = $<HTMLDialogElement>('list-dialog');
   private selected = linkedDungeon;
-  /** Invitación del enlace; se olvida si el jugador prefiere entrar sin el grupo. */
+  /** Invite from the link; forgotten if the player prefers to enter without the party. */
   private invite = linkedParty;
   /**
-   * El globo está abierto. De entrada solo si el enlace ya trae un destino (una
-   * mazmorra, un grupo, la vuelta de un portal); si no, se abre al pulsar una.
+   * The bubble is open. Initially only if the link already brings a destination (a
+   * dungeon, a party, the return from a portal); otherwise it opens when one is clicked.
    */
   private open = linkedDungeon !== '' || linkedParty !== null || linkedPlot() !== null || editorTestMap !== null;
-  /** Falta llevar la cámara a la mazmorra elegida (puede que aún no se sepa dónde está). */
+  /** The camera still has to be taken to the chosen dungeon (its location may not be known yet). */
   private toCenter = this.open;
   private readonly card = $('dungeon-card');
   private readonly bubble = $('card-bubble');
   private closing: Animation | null = null;
   private friendsOpen = false;
-  /** Mazmorra propia a la que se le busca parcela. */
+  /** Own dungeon that a plot is being sought for. */
   private picking: string | null = null;
   private worldShown = false;
   private firstView = true;
@@ -62,7 +62,7 @@ export class MapScreen {
       if (ev.key !== 'Escape' || $('start-screen').inert || document.querySelector('dialog[open]')) return;
       this.close();
     });
-    // El globo crece al desplegar opciones o mostrar un mensaje: sigue pegado al marcador.
+    // The bubble grows when options unfold or a message shows: it stays attached to the marker.
     new ResizeObserver(() => this.placeCard()).observe(this.card);
     $('map-retry').addEventListener('click', () => void this.catalog.refresh());
     $('zoom-in').addEventListener('click', () => this.map.zoomBy(1.5));
@@ -77,19 +77,19 @@ export class MapScreen {
     });
   }
 
-  /** Adónde lleva «Entrar»: la mazmorra elegida y, si el enlace la trae, la invitación. */
+  /** Where “Enter” leads: the chosen dungeon and, if the link brings it, the invite. */
   get destination(): Destination {
     const invited = this.invite !== null && this.selected === linkedDungeon;
     return { dungeonId: this.selected, ...(invited && this.invite ? { party: this.invite } : {}) };
   }
 
-  /** Nombre de la mazmorra elegida, o null si aún no se conoce. */
+  /** Name of the chosen dungeon, or null if not yet known. */
   get destinationName(): string | null {
     if (editorTestMap) return editorTestMap.name;
     return this.selected === '' ? CRYPT_NAME : (this.catalog.get(this.selected)?.title ?? null);
   }
 
-  /** Elige una mazmorra: la centra y abre su globo. */
+  /** Picks a dungeon: centers it and opens its bubble. */
   select(id: string): void {
     const changed = id !== this.selected || !this.open;
     if (id !== this.selected) {
@@ -100,7 +100,7 @@ export class MapScreen {
     this.show(changed);
   }
 
-  /** Abre el globo de la mazmorra ya elegida (p. ej., para decir por qué no se pudo entrar). */
+  /** Opens the bubble of the already chosen dungeon (e.g. to say why entering failed). */
   reopen(): void {
     this.show(!this.open);
   }
@@ -124,7 +124,7 @@ export class MapScreen {
         );
       }
     }
-    // Con el teclado, Intro entra y Escape cierra.
+    // With the keyboard, Enter enters and Escape closes.
     this.bubble.querySelector<HTMLElement>('.cta')?.focus({ preventScroll: true });
   }
 
@@ -134,7 +134,7 @@ export class MapScreen {
     this.friendsOpen = false;
     setStatus('');
     if (motionOn()) {
-      // Se sigue viendo mientras se encoge hacia la mazmorra; `render` lo oculta al acabar.
+      // Stays visible while it shrinks towards the dungeon; `render` hides it when done.
       const a = this.bubble.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.7)' }], { duration: 140, easing: 'ease-in' });
       this.closing = a;
       a.onfinish = a.oncancel = () => {
@@ -146,12 +146,12 @@ export class MapScreen {
     this.renderVisibility();
   }
 
-  /** Dónde se ancla el globo, o null si la mazmorra no está en el mapa. */
+  /** Where the bubble is anchored, or null if the dungeon is not on the map. */
   private get anchor(): { x: number; y: number } | null {
     return editorTestMap ? null : this.catalog.plotOf(this.selected);
   }
 
-  /** Lleva la cámara a la mazmorra elegida; si el globo no cabe encima, la deja algo más abajo. */
+  /** Moves the camera to the chosen dungeon; if the bubble does not fit above, leaves it a bit lower. */
   private centerSelected(instant = false): void {
     const at = this.anchor;
     if (!at) return;
@@ -163,7 +163,7 @@ export class MapScreen {
     else this.map.flyTo(at.x, at.y, dy);
   }
 
-  /** Pega el globo a su mazmorra, encima si cabe y si no debajo, con el pico hacia ella. */
+  /** Attaches the bubble to its dungeon, above if it fits and below otherwise, with the beak pointing at it. */
   private placeCard(): void {
     const card = this.card;
     if (card.hidden) return;
@@ -173,7 +173,7 @@ export class MapScreen {
     const at = this.anchor;
     const spot = at && this.map.spot(at.x, at.y);
     const landed = at && this.map.spot(at.x, at.y, true);
-    // Sin sitio conocido todavía (cargando), mejor nada que un globo que salta.
+    // No known location yet (loading): better nothing than a bubble that jumps.
     const waiting = at ? !spot : this.selected !== '' && this.catalog.loading && !this.catalog.get(this.selected);
     card.style.visibility = waiting ? 'hidden' : '';
     if (!spot || !landed) {
@@ -183,9 +183,9 @@ export class MapScreen {
       return;
     }
     const gap = spot.r * 1.3 + BEAK_GAP;
-    // El lado se decide por dónde acabará el vuelo: así no cambia a mitad de camino.
+    // The side is decided by where the flight will end: so it does not change midway.
     const above = landed.y - gap - h >= EDGE || landed.y + gap + h > H - EDGE;
-    // Junto a un borde el globo se queda en pantalla y es el pico el que se corre.
+    // Next to an edge the bubble stays on screen and it is the beak that shifts.
     const inside = Math.min(W - w - EDGE, Math.max(EDGE, spot.x - w / 2));
     const beak = Math.min(w - 20, Math.max(20, spot.x - inside));
     card.dataset.side = above ? 'above' : 'below';
@@ -196,14 +196,14 @@ export class MapScreen {
 
   pickPlotFor(id: string): void {
     this.picking = id;
-    $('pick-title').textContent = `Elige una parcela para «${this.catalog.get(id)?.title ?? ''}»`;
+    $('pick-title').textContent = `Pick a plot for “${this.catalog.get(id)?.title ?? ''}”`;
     $('pick-hint').textContent = PICK_HINT;
     this.select(id);
   }
 
   private async place(x: number, y: number): Promise<void> {
     const d = this.picking ? this.catalog.get(this.picking) : undefined;
-    if (!d || !window.confirm(`¿Llevar «${d.title}» a la parcela (${x}, ${y})?`)) return;
+    if (!d || !window.confirm(`Move “${d.title}” to plot (${x}, ${y})?`)) return;
     let error = '';
     try {
       await this.catalog.api.setPlot(d.id, x, y);
@@ -225,21 +225,21 @@ export class MapScreen {
     this.renderVisibility();
     if (this.toCenter && this.worldShown && this.anchor) {
       this.toCenter = false;
-      // La primera vez no hay vuelo: el mapa ya aparece centrado.
+      // The first time there is no flight: the map already appears centered.
       this.centerSelected(this.firstView);
     }
     if (this.worldShown) this.firstView = false;
     if (this.list.open) this.renderList();
   }
 
-  /** El globo, o la pista que invita a abrir uno. */
+  /** The bubble, or the hint that invites opening one. */
   private renderVisibility(): void {
     const picking = this.picking !== null;
     this.card.hidden = picking || (!this.open && !this.closing);
     $('map-hint').hidden = picking || this.open;
     const error = $('map-error');
     error.hidden = picking || !this.catalog.error;
-    $('map-error-text').textContent = this.catalog.error ? `${this.catalog.error} Faltan las mazmorras de otros jugadores.` : '';
+    $('map-error-text').textContent = this.catalog.error ? `${this.catalog.error} Other players' dungeons are missing.` : '';
   }
 
   private renderMap(): void {
@@ -257,16 +257,16 @@ export class MapScreen {
     this.map.setState({ dungeons, taken: takenPlots, selected: onMap && this.open ? this.selected : null, picking: this.picking !== null });
   }
 
-  // ------------------------------------------------------------ ficha
+  // ------------------------------------------------------------ card
   private describe(d: DungeonSummary | undefined): string {
-    if (editorTestMap) return 'Mapa de prueba del editor.';
-    if (this.selected === '') return 'Mazmorra oficial, ideal para empezar.';
-    if (!d) return this.catalog.loading ? 'Cargando…' : 'No está disponible: puede que su autor la haya retirado.';
-    if (d.moderatedAt) return `Retirada por moderación: ${d.moderationReason ?? 'sin motivo'}.`;
-    if (!d.isValidated) return 'Borrador: entra tú solo y llega a la salida para publicarla.';
+    if (editorTestMap) return 'Editor test map.';
+    if (this.selected === '') return 'Official dungeon, ideal to start with.';
+    if (!d) return this.catalog.loading ? 'Loading…' : 'Not available: its author may have removed it.';
+    if (d.moderatedAt) return `Removed by moderation: ${d.moderationReason ?? 'no reason given'}.`;
+    if (!d.isValidated) return 'Draft: enter alone and reach the exit to publish it.';
     const at = this.catalog.plotOf(d.id);
     const biome = at && this.catalog.biomeLabel(at.x, at.y);
-    return [`De ${d.ownerName ?? 'oficial'}`, biome, `${d.width}×${d.height}`, clearsText(d)].filter(Boolean).join(' · ');
+    return [`By ${d.ownerName ?? 'official'}`, biome, `${d.width}×${d.height}`, clearsText(d)].filter(Boolean).join(' · ');
   }
 
   private renderCard(): void {
@@ -274,16 +274,16 @@ export class MapScreen {
     const { party } = this.destination;
     const known = this.selected === '' || d !== undefined;
     const content: (HTMLElement | null)[] = [
-      el('h2', { class: 'pr-7 text-lg font-bold leading-tight text-amber-300', text: this.destinationName ?? 'Mazmorra enlazada' }),
+      el('h2', { class: 'pr-7 text-lg font-bold leading-tight text-amber-300', text: this.destinationName ?? 'Linked dungeon' }),
       el('p', { class: 'mb-3 mt-1 text-xs text-stone-300', text: this.describe(d) }),
     ];
     if (party && !d?.moderatedAt) {
       content.push(
-        el('p', { class: 'mb-2 text-sm text-amber-100', text: `Te han invitado al grupo ${party}.` }),
-        el('button', { class: 'cta', text: 'Unirme al grupo', onClick: () => this.onEnter(this.destination) }),
+        el('p', { class: 'mb-2 text-sm text-amber-100', text: `You have been invited to party ${party}.` }),
+        el('button', { class: 'cta', text: 'Join the party', onClick: () => this.onEnter(this.destination) }),
         el('button', {
           class: 'link-btn mt-2',
-          text: 'Entrar sin el grupo',
+          text: 'Enter without the party',
           onClick: () => {
             this.invite = null;
             setStatus('');
@@ -292,8 +292,8 @@ export class MapScreen {
         }),
       );
     } else if (known && !d?.moderatedAt) {
-      content.push(el('button', { class: 'cta', text: 'Entrar', onClick: () => this.onEnter(this.destination) }));
-      // Los borradores se validan a solas.
+      content.push(el('button', { class: 'cta', text: 'Enter', onClick: () => this.onEnter(this.destination) }));
+      // Drafts are validated solo.
       if (mode === 'online' && (!d || d.isValidated)) content.push(this.friends());
     }
     content.push(this.moderation(d));
@@ -304,10 +304,10 @@ export class MapScreen {
     if (!this.friendsOpen) {
       return el('button', {
         class: 'link-btn mt-2',
-        text: 'Jugar con amigos',
+        text: 'Play with friends',
         onClick: () => {
           this.friendsOpen = true;
-          this.toCenter = true; // el globo crece: que siga cabiendo
+          this.toCenter = true; // the bubble grows: keep it fitting
           this.render();
         },
       });
@@ -315,34 +315,34 @@ export class MapScreen {
     const code = el('input', { class: 'field min-w-0 flex-1 !py-1 uppercase tracking-widest placeholder:normal-case placeholder:tracking-normal' });
     code.maxLength = 9;
     code.placeholder = 'K7M2QX';
-    code.setAttribute('aria-label', 'Código del grupo');
+    code.setAttribute('aria-label', 'Party code');
     code.autocomplete = 'off';
-    const join = el('button', { class: 'small-btn', text: 'Unirme' });
+    const join = el('button', { class: 'small-btn', text: 'Join' });
     join.type = 'submit';
     const form = el('form', { class: 'flex gap-2' }, code, join);
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const party = normalizePartyCode(code.value);
       if (party) this.onEnter({ dungeonId: this.selected, party });
-      else setStatus('Ese código no es válido: son 6 letras y números.', 'error');
+      else setStatus('That code is not valid: it is 6 letters and digits.', 'error');
     });
     return el(
       'div',
       { class: 'mt-3 space-y-2 border-t border-amber-900/50 pt-3' },
-      el('button', { class: 'small-btn w-full', text: 'Crear un grupo privado', onClick: () => this.onEnter({ dungeonId: this.selected, party: 'new' }) }),
-      el('p', { class: 'text-[11px] text-stone-400', text: 'Dentro verás un enlace para invitar. ¿Ya tienes un código?' }),
+      el('button', { class: 'small-btn w-full', text: 'Create a private party', onClick: () => this.onEnter({ dungeonId: this.selected, party: 'new' }) }),
+      el('p', { class: 'text-[11px] text-stone-400', text: 'Inside you will see a link to invite others. Already have a code?' }),
       form,
     );
   }
 
-  /** Retirar o restaurar la mazmorra elegida (solo administradores). */
+  /** Remove or restore the chosen dungeon (admins only). */
   private moderation(d: DungeonSummary | undefined): HTMLElement | null {
     if (!this.catalog.isAdmin || !d || (!d.moderatedAt && !d.isValidated)) return null;
     const button = el('button', {
       class: 'mt-3 rounded-sm border border-red-800 bg-red-950/60 px-2 py-1 text-[11px] font-bold text-red-200 hover:bg-red-900/60 disabled:opacity-50',
-      text: d.moderatedAt ? 'Restaurar (moderación)' : 'Retirar (moderación)',
+      text: d.moderatedAt ? 'Restore (moderation)' : 'Remove (moderation)',
       onClick: () => {
-        const reason = d.moderatedAt ? null : window.prompt(`Motivo para retirar «${d.title}» (lo verá su autor):`)?.trim();
+        const reason = d.moderatedAt ? null : window.prompt(`Reason for removing “${d.title}” (its author will see it):`)?.trim();
         if (reason === undefined || reason === '') return;
         button.disabled = true;
         const call = reason === null ? this.catalog.api.restore(d.id) : this.catalog.api.unpublish(d.id, reason);
@@ -357,7 +357,7 @@ export class MapScreen {
     return button;
   }
 
-  // ------------------------------------------------------------ lista
+  // ------------------------------------------------------------ list
   private renderList(): void {
     const row = (id: string, title: string, sub: string) => {
       const b = el(
@@ -377,12 +377,12 @@ export class MapScreen {
     };
     const { published, moderated, isAdmin } = this.catalog;
     const rows: HTMLElement[] = [
-      row('', CRYPT_NAME, 'Oficial · ideal para empezar'),
-      ...published.map((d) => row(d.id, d.title, `De ${d.ownerName ?? 'oficial'} · ${d.width}×${d.height} · ${clearsText(d)}`)),
+      row('', CRYPT_NAME, 'Official · ideal to start with'),
+      ...published.map((d) => row(d.id, d.title, `By ${d.ownerName ?? 'official'} · ${d.width}×${d.height} · ${clearsText(d)}`)),
     ];
     if (isAdmin && moderated.length > 0) {
-      rows.push(el('div', { class: 'section-label pt-2', text: 'Retiradas por moderación' }));
-      rows.push(...moderated.map((d) => row(d.id, d.title, `De ${d.ownerName ?? 'oficial'} · ${d.moderationReason ?? 'sin motivo'}`)));
+      rows.push(el('div', { class: 'section-label pt-2', text: 'Removed by moderation' }));
+      rows.push(...moderated.map((d) => row(d.id, d.title, `By ${d.ownerName ?? 'official'} · ${d.moderationReason ?? 'no reason given'}`)));
     }
     $('dungeon-list').replaceChildren(...rows);
   }

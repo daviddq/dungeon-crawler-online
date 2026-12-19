@@ -1,6 +1,6 @@
-# Imagen del servidor autoritativo. Contexto de build: raíz del monorepo.
+# Authoritative server image. Build context: monorepo root.
 #   docker build -f packages/server/Dockerfile -t dungeon-server .
-# Solo instala y compila los workspaces shared y server (no el cliente).
+# Only installs and builds the shared and server workspaces (not the client).
 
 FROM node:24-alpine AS build
 WORKDIR /app

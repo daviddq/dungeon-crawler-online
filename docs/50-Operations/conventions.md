@@ -20,9 +20,8 @@ tags: [operations, conventions]
 
 ## Language
 
-- **Docs (this vault), code identifiers and commit messages:** English.
-- **Code comments and in-game texts** (UI, log messages): Spanish, as they are today.
-- **Talking to the user:** Spanish.
+- **Everything in the repository is in English:** docs (this vault and the README), code identifiers, code comments, in-game texts (UI, log messages, editor, notifications), tests and commit messages (see [[0024-english-everywhere]]).
+- **Talking to the user:** Spanish. Quotes of the user's words in session notes are translated.
 
 ## Code
 

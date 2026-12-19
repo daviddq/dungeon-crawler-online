@@ -1,4 +1,4 @@
-// Configuración. Carga el .env de la raíz del monorepo (si existe) sin dependencias.
+// Configuration. Loads the .env at the monorepo root (if present) without dependencies.
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -7,7 +7,7 @@ if (existsSync(rootEnv)) {
   process.loadEnvFile(rootEnv);
 }
 
-/** Número >= 0 de una variable de entorno, o el valor por defecto. */
+/** Number >= 0 from an environment variable, or the default. */
 function nonNegative(value: string | undefined, fallback: number): number {
   const n = Number(value?.trim() || NaN);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
@@ -17,27 +17,27 @@ const defaultPgliteDir = fileURLToPath(new URL('../../../.data/pglite', import.m
 
 export const config = {
   port: Number(process.env.PORT ?? 2567),
-  /** PostgreSQL real (producción). Sin ella se usa PGlite. */
+  /** Real PostgreSQL (production). Without it PGlite is used. */
   databaseUrl: process.env.DATABASE_URL?.trim() || null,
-  /** Carpeta de PGlite, o "memory" para una base efímera. */
+  /** PGlite folder, or "memory" for an ephemeral database. */
   pgliteDir: process.env.PGLITE_DIR?.trim() || defaultPgliteDir,
-  /** Orígenes permitidos para la API HTTP (CORS), separados por comas; "*" = cualquiera. */
+  /** Allowed origins for the HTTP API (CORS), comma-separated; "*" = any. */
   corsOrigins: (process.env.CORS_ORIGINS ?? '*').split(',').map((s) => s.trim()).filter(Boolean),
   maxPlayersPerRoom: 4,
-  /** Usuarios con permisos de moderación, separados por comas. */
+  /** Users with moderation permissions, comma-separated. */
   adminAccounts: (process.env.ADMIN_ACCOUNTS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
-  /** Minutos sin enviar órdenes antes de expulsar a un jugador. 0 = nunca. */
+  /** Minutes without sending commands before a player is kicked. 0 = never. */
   idleTimeoutMinutes: nonNegative(process.env.IDLE_TIMEOUT_MINUTES, 15),
-  /** Segundos que se guarda a un jugador cuya conexión se ha cortado. 0 = nada. */
+  /** Seconds a player whose connection dropped is held. 0 = none. */
   reconnectGraceSeconds: nonNegative(process.env.RECONNECT_GRACE_SECONDS, 60),
-  /** Avisos por Telegram cuando alguien entra en una sala. Sin token o chat, desactivados. */
+  /** Telegram notifications when someone joins a room. Disabled without a token or chat. */
   notify: {
     telegramBotToken: process.env.TELEGRAM_BOT_TOKEN?.trim() || null,
     telegramChatId: process.env.TELEGRAM_CHAT_ID?.trim() || null,
     telegramApiUrl: process.env.TELEGRAM_API_URL?.trim() || 'https://api.telegram.org',
-    /** URL del cliente para el enlace "Únete". */
+    /** Client URL for the "Join" link. */
     clientUrl: process.env.CLIENT_URL?.trim() || 'https://dungeons.daviddiaz.es',
-    /** Cuentas que no avisan al entrar (el dueño), separadas por comas. */
+    /** Accounts that do not trigger a notification on join (the owner), comma-separated. */
     ignoreAccounts: (process.env.NOTIFY_IGNORE_ACCOUNTS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     batchSeconds: nonNegative(process.env.NOTIFY_BATCH_SECONDS, 20),
     cooldownMinutes: nonNegative(process.env.NOTIFY_COOLDOWN_MINUTES, 30),

@@ -2,7 +2,7 @@
   "name": "@dungeon/server",
   "version": "0.1.0",
   "private": true,
-  "description": "Servidor autoritativo WebSocket de salas de mazmorra.",
+  "description": "Authoritative WebSocket server for dungeon rooms.",
   "type": "module",
   "main": "./dist/index.js",
   "scripts": {

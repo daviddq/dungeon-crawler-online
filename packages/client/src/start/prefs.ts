@@ -1,5 +1,5 @@
-// Lo que el jugador trae de la URL y de visitas anteriores: personaje, calidad
-// gráfica, modo y enlaces a una mazmorra, un grupo o una parcela.
+// What the player brings from the URL and from previous visits: character,
+// graphics quality, mode and links to a dungeon, a party or a plot.
 import { CLASSES, hasErrors, lintDungeon, normalizePartyCode, validateDungeonData, type CharacterClass, type DungeonMapData } from '@dungeon/shared';
 import { EDITOR_TEST_MAP_KEY } from '../net/config';
 import type { GameMode, JoinRequest } from '../net/connection';
@@ -23,11 +23,11 @@ function write(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
   } catch {
-    /* sin almacenamiento: solo esta sesión */
+    /* no storage: this session only */
   }
 }
 
-// --- Modo: ?mode=online|offline > VITE_GAME_MODE > offline. No se elige en pantalla. ---
+// --- Mode: ?mode=online|offline > VITE_GAME_MODE > offline. Not chosen on screen. ---
 function loadMode(): GameMode {
   const asked = params.get('mode');
   if (asked === 'online' || asked === 'offline') return asked;
@@ -35,18 +35,18 @@ function loadMode(): GameMode {
 }
 export const mode: GameMode = loadMode();
 
-// --- Personaje -------------------------------------------------------------------
+// --- Character -------------------------------------------------------------------
 function asClass(v: string | null): CharacterClass | null {
   const c = v?.toUpperCase();
   return c && Object.hasOwn(CLASSES, c) ? (c as CharacterClass) : null;
 }
 
-/** Ya eligió personaje en otra visita (o viene en la URL): no ve la bienvenida. */
+/** Already chose a character on another visit (or it comes in the URL): skips the welcome screen. */
 export const hasCharacter = Boolean(params.get('name') ?? read(NAME_KEY));
 
 export function loadCharacter(): JoinRequest {
   return {
-    name: params.get('name') ?? read(NAME_KEY) ?? NAMES[Math.floor(Math.random() * NAMES.length)] ?? 'Aventurero',
+    name: params.get('name') ?? read(NAME_KEY) ?? NAMES[Math.floor(Math.random() * NAMES.length)] ?? 'Adventurer',
     characterClass: asClass(params.get('class')) ?? asClass(read(CLASS_KEY)) ?? 'WARRIOR',
   };
 }
@@ -55,24 +55,24 @@ export function saveCharacter(c: JoinRequest): void {
   write(CLASS_KEY, c.characterClass);
 }
 
-// --- Gráficos: ?quality=low|high fuerza la calidad desde la URL. ------------------
+// --- Graphics: ?quality=low|high forces the quality from the URL. ------------------
 export function loadQuality(): Quality {
   const q = params.get('quality');
   return (q === 'low' || q === 'high' ? q : read(QUALITY_KEY)) === 'low' ? 'low' : 'high';
 }
 export const saveQuality = (q: Quality): void => write(QUALITY_KEY, q);
 
-// --- Enlaces -----------------------------------------------------------------------
+// --- Links -----------------------------------------------------------------------
 export const linkedDungeon = params.get('dungeon') ?? '';
-/** Código de un enlace de invitación (?party=). */
+/** Code from an invite link (?party=). */
 export const linkedParty = normalizePartyCode(params.get('party') ?? '');
-/** Parcela a la que vuelve el portal de salida (?plot=x,y). */
+/** Plot the exit portal returns to (?plot=x,y). */
 export function linkedPlot(): { x: number; y: number } | null {
   const m = /^(\d+),(\d+)$/.exec(params.get('plot') ?? '');
   return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
 }
 
-/** Mapa que deja el editor para "Probar offline" (?testmap). */
+/** Map the editor leaves for "Test offline" (?testmap). */
 function loadEditorTestMap(): DungeonMapData | null {
   try {
     const map = validateDungeonData(JSON.parse(read(EDITOR_TEST_MAP_KEY) ?? 'null'));

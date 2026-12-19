@@ -1,20 +1,20 @@
-// Conexión a PostgreSQL. Producción: servidor real (`DATABASE_URL`, driver pg).
-// Desarrollo y tests: PGlite (Postgres compilado a WASM, en proceso), sin Docker.
+// PostgreSQL connection. Production: real server (`DATABASE_URL`, pg driver).
+// Development and tests: PGlite (Postgres compiled to WASM, in-process), no Docker.
 import { mkdirSync } from 'node:fs';
 import pg from 'pg';
 
 export interface Db {
   readonly kind: 'postgres' | 'pglite';
-  /** Una sentencia con parámetros ($1, $2…). */
+  /** A single statement with parameters ($1, $2…). */
   query<T>(sql: string, params?: unknown[]): Promise<T[]>;
-  /** Varias sentencias sin parámetros (migraciones). */
+  /** Several statements without parameters (migrations). */
   exec(sql: string): Promise<void>;
   close(): Promise<void>;
 }
 
 export function connectPostgres(url: string): Db {
   const pool = new pg.Pool({ connectionString: url, max: 5 });
-  pool.on('error', (err) => console.warn('[db] error en el pool:', err.message));
+  pool.on('error', (err) => console.warn('[db] pool error:', err.message));
   return {
     kind: 'postgres',
     async query<T>(sql: string, params: unknown[] = []) {
@@ -28,7 +28,7 @@ export function connectPostgres(url: string): Db {
   };
 }
 
-/** `dataDir` = carpeta de datos, o `undefined` para una base en memoria. */
+/** `dataDir` = data folder, or `undefined` for an in-memory database. */
 export async function connectPglite(dataDir?: string): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite');
   if (dataDir) mkdirSync(dataDir, { recursive: true });

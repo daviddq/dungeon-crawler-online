@@ -1,8 +1,8 @@
-// Hojas de sprites de personajes (atlas 4x4 generados con tools/sprites/build_sheets.py).
+// Character sprite sheets (4x4 atlases generated with tools/sprites/build_sheets.py).
 //
-// Filas 0-2: vistas de frente, perfil (mirando a la derecha) y espaldas, con
-// columnas reposo · paso A · paso B · ataque. Fila 3: acciones vistas de
-// frente, cuyo orden depende del personaje (ver `actions`).
+// Rows 0-2: front, profile (facing right) and back views, with
+// columns idle · step A · step B · attack. Row 3: front-facing actions,
+// whose order depends on the character (see `actions`).
 import * as THREE from 'three';
 import type { CharacterClass, EnemyType } from '@dungeon/shared';
 
@@ -12,18 +12,18 @@ export type SheetAction = 'windup' | 'block' | 'cast' | 'hurt' | 'dying' | 'dead
 
 export const SHEET_COLS = 4;
 export const SHEET_ROWS = 4;
-/** Proporción de la celda (ancho / alto), igual que en tools/sprites/sheets.json. */
+/** Cell aspect ratio (width / height), same as in tools/sprites/sheets.json. */
 export const CELL_ASPECT = 512 / 768;
-/** Altura de los pies dentro de la celda, medida desde abajo (1 - feetY). */
+/** Height of the feet within the cell, measured from the bottom (1 - feetY). */
 export const CELL_FEET = 0.03;
-/** Fracción de la celda que ocupa una figura de pie. */
+/** Fraction of the cell occupied by a standing figure. */
 const CELL_STAND = 0.74;
 
 export interface SheetDef {
   url: string;
-  /** Altura en mundo de la figura de pie (la celda es mayor: deja sitio a armas alzadas). */
+  /** World height of the standing figure (the cell is larger: leaves room for raised weapons). */
   standHeight: number;
-  /** Celda [fila, columna] de cada acción disponible. */
+  /** Cell [row, column] of each available action. */
   actions: Partial<Record<SheetAction, readonly [number, number]>>;
 }
 
@@ -35,8 +35,8 @@ const url = (name: string) => `${import.meta.env.BASE_URL}sprites/${name}.webp`;
 const ENEMY_ACTIONS: SheetDef['actions'] = { windup: [3, 0], hurt: [3, 1], dying: [3, 2], dead: [3, 3] };
 const enemySheet = (name: string, standHeight: number): SheetDef => ({ url: url(name), standHeight, actions: ENEMY_ACTIONS });
 
-// standHeight es la altura de mundo de la figura de referencia de la hoja
-// (ver refHeight en tools/sprites/sheets.json): la rata mide 0,5 × 1,5 = 0,75 m.
+// standHeight is the world height of the sheet's reference figure
+// (see refHeight in tools/sprites/sheets.json): the rat measures 0.5 × 1.5 = 0.75 m.
 const ENEMY_SHEETS: Partial<Record<EnemyType, SheetDef>> = {
   SKELETON: enemySheet('skeleton', 1.68),
   RAT: enemySheet('rat', 1.5),
@@ -44,7 +44,7 @@ const ENEMY_SHEETS: Partial<Record<EnemyType, SheetDef>> = {
   CULTIST: enemySheet('cultist', 1.7),
 };
 
-/** Clases jugables: fila de acciones = bloquear · lanzar (hacha/hechizo/disparo/luz) · recibir golpe · caído. */
+/** Playable classes: action row = block · cast (axe/spell/shot/light) · hit reaction · fallen. */
 const CLASS_ACTIONS: SheetDef['actions'] = { block: [3, 0], cast: [3, 1], hurt: [3, 2], dead: [3, 3] };
 const classSheet = (name: string, standHeight: number): SheetDef => ({ url: url(name), standHeight, actions: CLASS_ACTIONS });
 
@@ -60,7 +60,7 @@ export function sheetFor(e: { kind: string; enemyType?: EnemyType; characterClas
   return (e.characterClass && CLASS_SHEETS[e.characterClass]) || null;
 }
 
-/** Tamaño en mundo del sprite (la celda completa). */
+/** World size of the sprite (the whole cell). */
 export function sheetWorldSize(def: SheetDef): { w: number; h: number } {
   const h = def.standHeight / CELL_STAND;
   return { w: h * CELL_ASPECT, h };
@@ -69,7 +69,7 @@ export function sheetWorldSize(def: SheetDef): { w: number; h: number } {
 const loader = new THREE.TextureLoader();
 const cache = new Map<string, THREE.Texture>();
 
-/** Textura base compartida del atlas (se descarga una vez). */
+/** Shared base texture of the atlas (downloaded once). */
 export function sheetTexture(def: SheetDef): THREE.Texture {
   let tex = cache.get(def.url);
   if (!tex) {
@@ -90,12 +90,12 @@ export function isSheetLoaded(tex: THREE.Texture): boolean {
   return !!img && img.complete && img.naturalWidth > 0;
 }
 
-/** Celda de una pose direccional. */
+/** Cell of a directional pose. */
 export function poseCell(view: SheetView, pose: SheetPose): [number, number] {
   return [VIEW_ROW[view], POSE_COL[pose]];
 }
 
-/** Ajusta offset/repeat de `tex` (un clon por entidad) para mostrar una celda. */
+/** Adjusts offset/repeat of `tex` (a clone per entity) to show one cell. */
 export function showCell(tex: THREE.Texture, row: number, col: number, flip: boolean): void {
   const rx = 1 / SHEET_COLS;
   const ry = 1 / SHEET_ROWS;

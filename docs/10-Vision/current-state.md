@@ -14,9 +14,9 @@ Last deployed commit: `7ca4df9` (2026-12-17, class skills, passive block and ski
 | Area | What exists | Note |
 |---|---|---|
 | Rules | Grid movement, collision, combat with GCD and cooldowns, three skills per class plus the potion, passive block from the front, AI with telegraphed attacks (melee and ranged), levers and plates (with timers), doors (manual, linked with ALL/ANY logic and negated conditions, or key-locked), chests, loose items, shared party loot, spike trap, exit | [[simulation]], [[mechanisms]] |
-| Start screen | A first visit asks only for name and class and enters the crypt. Afterwards the world map is the menu, animated, with a popup to enter the clicked dungeon; authoring is behind "Crear" and settings behind ⚙ | [[controls-and-hud]], [[0021-the-map-is-the-menu]], [[0022-living-map-and-dungeon-popup]] |
+| Start screen | A first visit asks only for name and class and enters the crypt. Afterwards the world map is the menu, animated, with a popup to enter the clicked dungeon; authoring is behind "Create" and settings behind ⚙ | [[controls-and-hud]], [[0021-the-map-is-the-menu]], [[0022-living-map-and-dungeon-popup]] |
 | Modes | Offline (simulation in the browser) and online (authoritative server, up to 4 players per instance) | [[0002-shared-simulation]] |
-| Maps | The "Cripta de Pruebas" test map (12×12), plus any published community dungeon, up to 128×128 | [[test-crypt]], [[0019-chunked-instanced-dungeon-geometry]] |
+| Maps | The "Test Crypt" test map (12×12), plus any published community dungeon, up to 128×128 | [[test-crypt]], [[0019-chunked-instanced-dungeon-geometry]] |
 | Accounts | Username and password, session tokens. Optional for playing, required for creating dungeons. Password change and account deletion from the account widget | [[server]] |
 | Moderation | Admins (`ADMIN_ACCOUNTS`) unpublish a dungeon with a reason, which closes its rooms, and restore it, from the start screen | [[0016-dungeon-moderation]] |
 | Dungeon editor | Paint tiles, place objects (4 enemy types, chests, items), link triggers (active or inactive), inspector for door logic, keys, timers and chest contents, live lint, test offline, save drafts, publish by clearing the dungeon online | [[dungeon-editor]] |

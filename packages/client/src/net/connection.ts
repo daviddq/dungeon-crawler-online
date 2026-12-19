@@ -9,28 +9,28 @@ export interface JoinRequest {
 }
 
 export interface ConnectionHandlers {
-  /** `resumed`: tras un corte, el servidor ha devuelto el mismo jugador. */
+  /** `resumed`: after a drop, the server has returned the same player. */
   onWelcome(playerId: string, map: DungeonMapData, snapshot: GameSnapshot, room: RoomInfo, resumed: boolean): void;
   onState(snapshot: GameSnapshot): void;
   onEvents(events: GameEvent[]): void;
   /**
-   * `reconnecting` solo llega tras haber estado conectado; `detail` es el
-   * retardo en ms hasta el próximo intento. Tras reconectar se recibe un
-   * nuevo `onWelcome`: el mismo jugador si el servidor aún lo guardaba, o
-   * uno nuevo (con otro `playerId`) si no.
+   * `reconnecting` only arrives after having been connected; `detail` is the
+   * delay in ms until the next attempt. After reconnecting, a
+   * new `onWelcome` is received: the same player if the server still held it, or
+   * a new one (with a different `playerId`) if not.
    */
   onStatus(status: ConnectionStatus, detail?: string): void;
 }
 
 /**
- * Abstracción de transporte: el juego no sabe si la simulación corre en el
- * navegador (MODO_OFFLINE) o en el servidor autoritativo (MODO_ONLINE).
+ * Transport abstraction: the game doesn't know whether the simulation runs in the
+ * browser (OFFLINE mode) or on the authoritative server (ONLINE mode).
  */
 export interface GameConnection {
   readonly mode: GameMode;
   connect(join: JoinRequest, handlers: ConnectionHandlers): void;
   send(cmd: PlayerCommand): void;
-  /** Reloj estimado de la simulación autoritativa (ms). */
+  /** Estimated clock of the authoritative simulation (ms). */
   serverNow(): number;
   dispose(): void;
 }

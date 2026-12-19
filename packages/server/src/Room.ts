@@ -1,4 +1,4 @@
-// Sala de mazmorra: una instancia de DungeonSimulation + sus jugadores.
+// Dungeon room: one DungeonSimulation instance + its players.
 import { performance } from 'node:perf_hooks';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
@@ -15,55 +15,55 @@ import {
 } from '@dungeon/shared';
 
 interface Client {
-  /** null mientras el jugador está ausente (conexión perdida). */
+  /** null while the player is away (connection lost). */
   ws: WebSocket | null;
   playerId: string;
   name: string;
   accountId: string | null;
   accountName: string | null;
-  /** Secreto para recuperar este jugador al reconectar. */
+  /** Secret to recover this player on reconnect. */
   resumeToken: string;
-  /** performance.now() de la última orden recibida (o de la entrada). */
+  /** performance.now() of the last command received (or of the join). */
   lastActivity: number;
-  /** Instante (reloj de la sala) en que perdió la conexión. */
+  /** Time (room clock) at which the connection was lost. */
   awaySince: number | null;
 }
 
 export type Account = { id: string; username: string };
 
 export interface RoomOptions {
-  /** Expulsa a quien pase este tiempo sin enviar ninguna orden. 0 = nunca. */
+  /** Kicks anyone who goes this long without sending any command. 0 = never. */
   idleMs?: number;
   /**
-   * Tiempo que se guarda a un jugador cuya conexión se ha cortado, por si
-   * vuelve con su token de reanudación. 0 = se va en el acto.
+   * How long a player whose connection dropped is held, in case they
+   * return with their resume token. 0 = they leave immediately.
    */
   reconnectGraceMs?: number;
-  /** Reloj para la inactividad y las ausencias (por defecto performance.now; los tests lo cambian). */
+  /** Clock for idleness and absences (performance.now by default; tests override it). */
   clock?: () => number;
 }
 
-/** Ganchos para que el RoomManager reaccione a lo que pasa en la sala. */
+/** Hooks for the RoomManager to react to what happens in the room. */
 export interface RoomHooks {
-  /** Un jugador acaba de entrar (`account` null si es invitado). No salta al reanudar. */
+  /** A player has just joined (`account` null if a guest). Does not fire on resume. */
   onJoin?(room: Room, name: string, account: Account | null): void;
-  /** Un jugador ha llegado a la salida (`accountId` null si es invitado). */
+  /** A player has reached the exit (`accountId` null if a guest). */
   onCleared?(room: Room, accountId: string | null): void;
   onPlayerDeath?(room: Room): void;
-  /** El último jugador se ha ido (ni conectado ni ausente). */
+  /** The last player has left (neither connected nor away). */
   onEmpty?(room: Room): void;
 }
 
-/** Códigos de cierre de WebSocket que significan "me voy" (no un corte). */
+/** WebSocket close codes that mean "I am leaving" (not a drop). */
 const INTENTIONAL_CLOSE_CODES = new Set([1000, 1001]);
 
 export class Room {
   private sim: DungeonSimulation;
-  /** Por playerId: conectados y ausentes. */
+  /** By playerId: connected and away. */
   private readonly players = new Map<string, Client>();
   private readonly bySocket = new Map<WebSocket, Client>();
   private timer: NodeJS.Timeout | null = null;
-  /** Parcela de la mazmorra en el mundo; se refresca en cada entrada (el autor puede moverla). */
+  /** The dungeon's plot in the world; refreshed on every join (the author may move it). */
   private plot: WorldPlot | null = null;
 
   constructor(
@@ -77,7 +77,7 @@ export class Room {
     this.sim = this.createSim();
   }
 
-  /** Parcela que se anuncia en los próximos WELCOME. */
+  /** Plot announced in upcoming WELCOMEs. */
   setPlot(plot: WorldPlot | null): void {
     this.plot = plot;
   }
@@ -90,17 +90,17 @@ export class Room {
     return new DungeonSimulation(this.mapData, { now: performance.now() });
   }
 
-  /** Plazas ocupadas: conectados más ausentes que aún pueden volver. */
+  /** Slots taken: connected players plus away ones who can still return. */
   get size(): number {
     return this.players.size;
   }
 
-  /** Jugadores con conexión. */
+  /** Players with a connection. */
   get connectedCount(): number {
     return this.bySocket.size;
   }
 
-  /** Nombres de usuario de los jugadores con sesión que están dentro. */
+  /** Usernames of the logged-in players inside. */
   get accountNames(): string[] {
     const names: string[] = [];
     for (const c of this.players.values()) if (c.accountName) names.push(c.accountName);
@@ -111,7 +111,7 @@ export class Room {
     return this.players.size >= this.maxPlayers;
   }
 
-  /** ¿Guarda esta sala al jugador de ese token de reanudación? */
+  /** Does this room hold the player with that resume token? */
   hasResumeToken(token: string): boolean {
     for (const c of this.players.values()) if (c.resumeToken === token) return true;
     return false;
@@ -119,7 +119,7 @@ export class Room {
 
   join(ws: WebSocket, name: string, characterClass: CharacterClass, account: Account | null): string {
     if (this.players.size === 0) {
-      // Sala vacía: instancia nueva (enemigos y mecanismos reiniciados).
+      // Empty room: new instance (enemies and mechanisms reset).
       this.sim = this.createSim();
       this.start();
     }
@@ -137,16 +137,16 @@ export class Room {
     this.bySocket.set(ws, client);
     this.sim.addPlayer(client.playerId, name, characterClass);
     this.welcome(client, false);
-    console.log(`[room ${this.id}] ${name} (${characterClass}) entra · ${this.players.size}/${this.maxPlayers}`);
+    console.log(`[room ${this.id}] ${name} (${characterClass}) joins · ${this.players.size}/${this.maxPlayers}`);
     this.hooks.onJoin?.(this, name, account);
     return client.playerId;
   }
 
   /**
-   * Devuelve a un jugador guardado su personaje, en el mismo sitio y estado.
-   * La cuenta debe coincidir con la de la entrada original. Si la conexión
-   * antigua sigue abierta (corte que el servidor aún no ha detectado), se
-   * sustituye. Devuelve el playerId, o null si no hay nada que reanudar.
+   * Gives a held player their character back, in the same place and state.
+   * The account must match the one from the original join. If the old
+   * connection is still open (a drop the server has not detected yet), it is
+   * replaced. Returns the playerId, or null if there is nothing to resume.
    */
   resume(ws: WebSocket, token: string, account: Account | null): string | null {
     const client = [...this.players.values()].find((c) => c.resumeToken === token);
@@ -154,22 +154,22 @@ export class Room {
     const old = client.ws;
     if (old && old !== ws) {
       this.bySocket.delete(old);
-      old.close(4002, 'Sustituida por una conexión nueva');
+      old.close(4002, 'Replaced by a new connection');
     }
     client.ws = ws;
     client.awaySince = null;
     this.bySocket.set(ws, client);
     this.sim.setPlayerAway(client.playerId, false);
     this.welcome(client, true);
-    console.log(`[room ${this.id}] ${client.name} reanuda · ${this.connectedCount}/${this.players.size} conectados`);
+    console.log(`[room ${this.id}] ${client.name} resumes · ${this.connectedCount}/${this.players.size} connected`);
     this.flush();
     return client.playerId;
   }
 
   /**
-   * La conexión de un jugador se ha cerrado. Un cierre limpio (pestaña
-   * cerrada, salir) lo saca de la sala; un corte lo deja ausente durante
-   * `reconnectGraceMs` por si vuelve.
+   * A player's connection has closed. A clean close (tab closed, leaving)
+   * removes them from the room; a drop leaves them away for
+   * `reconnectGraceMs` in case they return.
    */
   disconnect(ws: WebSocket, code?: number): void {
     const c = this.bySocket.get(ws);
@@ -183,11 +183,11 @@ export class Room {
     }
     c.awaySince = this.clock();
     this.sim.setPlayerAway(c.playerId, true);
-    console.log(`[room ${this.id}] ${c.name} pierde la conexión (código ${code ?? '?'}); se le guarda ${Math.round(graceMs / 1000)} s`);
+    console.log(`[room ${this.id}] ${c.name} loses connection (code ${code ?? '?'}); held for ${Math.round(graceMs / 1000)} s`);
     this.flush();
   }
 
-  /** Saca a un jugador ya, conectado o no. */
+  /** Removes a player immediately, connected or not. */
   leave(ws: WebSocket): void {
     const c = this.bySocket.get(ws);
     if (!c) return;
@@ -199,7 +199,7 @@ export class Room {
     if (c.ws) this.bySocket.delete(c.ws);
     this.players.delete(c.playerId);
     this.sim.removePlayer(c.playerId);
-    console.log(`[room ${this.id}] ${c.name} sale · ${this.players.size}/${this.maxPlayers}`);
+    console.log(`[room ${this.id}] ${c.name} leaves · ${this.players.size}/${this.maxPlayers}`);
     if (this.players.size === 0) {
       this.stop();
       this.hooks.onEmpty?.(this);
@@ -213,31 +213,31 @@ export class Room {
     if (!c) return;
     c.lastActivity = this.clock();
     this.sim.handleCommand(c.playerId, cmd, performance.now());
-    // Respuesta inmediata (no esperar al siguiente tick) para que el input se sienta ágil.
+    // Immediate response (don't wait for the next tick) so input feels snappy.
     this.flush();
   }
 
-  /** Mensaje del servidor al registro de todos los jugadores. */
+  /** Server message to every player's log. */
   announce(text: string, tone: LogTone): void {
     this.broadcast({ type: 'EVENTS', events: [{ type: 'LOG', text, tone }] });
   }
 
-  /** Cierra la sala para todos con un mensaje (p. ej., mazmorra retirada). */
+  /** Closes the room for everyone with a message (e.g. dungeon removed). */
   closeAll(message: string): void {
     for (const c of [...this.players.values()]) {
       const ws = c.ws;
       if (ws) {
         this.send(ws, { type: 'ERROR', message });
-        ws.close(4003, 'Sala cerrada');
+        ws.close(4003, 'Room closed');
       }
       this.remove(c);
     }
   }
 
   /**
-   * Expulsa a los jugadores inactivos. Una pestaña olvidada responde a los
-   * pings del latido y, tras un reinicio, se reconecta sola: sin esto ocuparía
-   * una plaza para siempre. El ERROR hace que el cliente no se reconecte.
+   * Kicks idle players. A forgotten tab answers the heartbeat pings and,
+   * after a restart, reconnects on its own: without this it would hold a slot
+   * forever. The ERROR makes the client not reconnect.
    */
   kickIdle(now: number): void {
     const idleMs = this.options.idleMs ?? 0;
@@ -248,17 +248,17 @@ export class Room {
       const minutes = Math.round(idleMs / 60_000);
       this.send(ws, {
         type: 'EVENTS',
-        events: [{ type: 'LOG', text: `Desconectado por inactividad (${minutes} min sin jugar). Recarga la página para volver.`, tone: 'warn' }],
+        events: [{ type: 'LOG', text: `Disconnected for inactivity (${minutes} min without playing). Reload the page to return.`, tone: 'warn' }],
       });
-      this.send(ws, { type: 'ERROR', message: 'Desconectado por inactividad.' });
-      console.log(`[room ${this.id}] ${c.name} expulsado por inactividad`);
+      this.send(ws, { type: 'ERROR', message: 'Disconnected for inactivity.' });
+      console.log(`[room ${this.id}] ${c.name} kicked for inactivity`);
       this.remove(c);
-      ws.close(4001, 'Inactividad');
-      this.announce(`${c.name} se ha desconectado por inactividad.`, 'system');
+      ws.close(4001, 'Inactivity');
+      this.announce(`${c.name} was disconnected for inactivity.`, 'system');
     }
   }
 
-  /** Saca a los ausentes que no han vuelto a tiempo. */
+  /** Removes away players who did not return in time. */
   expireAway(now: number): void {
     const graceMs = this.options.reconnectGraceMs ?? 0;
     const gone = [...this.players.values()].filter((c) => c.awaySince !== null && now - c.awaySince >= graceMs);
@@ -286,7 +286,7 @@ export class Room {
       const now = this.clock();
       this.kickIdle(now);
       this.expireAway(now);
-      if (!this.timer) return; // la sala se ha vaciado
+      if (!this.timer) return; // the room has emptied
       this.sim.update(performance.now());
       this.flush();
     }, TICK_MS);

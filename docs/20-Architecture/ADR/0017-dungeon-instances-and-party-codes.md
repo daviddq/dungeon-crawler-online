@@ -8,7 +8,7 @@ date: 2026-12-15
 
 ## Context
 
-Until 2026-12-15 every published dungeon, and the test crypt, had exactly one shared room of 4 players. A fifth player got "La mazmorra está llena", and friends could not play a dungeon on their own while strangers were in it. The roadmap's phase 4 says "one instance per party", with a camp or lobby to form parties later. The user asked to start phase 4 with this step.
+Until 2026-12-15 every published dungeon, and the test crypt, had exactly one shared room of 4 players. A fifth player got "The instance is full", and friends could not play a dungeon on their own while strangers were in it. The roadmap's phase 4 says "one instance per party", with a camp or lobby to form parties later. The user asked to start phase 4 with this step.
 
 ## Decision
 

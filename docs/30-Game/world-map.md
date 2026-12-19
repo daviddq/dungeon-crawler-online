@@ -24,16 +24,16 @@ The map is the menu ([[0021-the-map-is-the-menu]]). It fills the screen and star
 - **Markers:** a gold diamond for the official dungeon and orange dots for published dungeons, with their names from 5 px per tile. **Clicking** one flies the camera to it and opens its popup ([[0022-living-map-and-dungeon-popup]]). A click on empty map closes it.
 - **Ambience:** clouds that thin out when zooming in, waves, embers, snow glints and birds. It can be turned off in ⚙ and follows the system by default.
 - **Plots are only drawn while choosing one:** green for free, dark for reserved (a dungeon that holds the plot but is not published right now). Hovering one shows its biome and position.
-- **"Ver como lista"** has every published dungeon, including those without a plot.
+- **"View as list"** has every published dungeon, including those without a plot.
 - **Back from a dungeon:** the exit portal opens the start screen with `?plot=x,y` and `?dungeon=<id>`. `WorldMap.focus` zooms to 4× the full view, centred on that plot, as soon as the world has loaded ([[0020-exit-portal-to-the-plot]]).
 - **Offline or with the server down,** the map is generated in the browser and only has the crypt.
 
 ## Placing a dungeon
 
-1. Publish it: clear it online from the editor (see [[dungeon-editor]]) or with **Crear → Jugar y publicar**.
-2. Open **Crear** while signed in. The dungeon says it has no plot.
-3. **Elegir parcela:** the map shows the free plots in green. Click one and confirm.
-4. **Cambiar de parcela** moves it; **Dejar la parcela** takes it off the map.
+1. Publish it: clear it online from the editor (see [[dungeon-editor]]) or with **Create → Play and publish**.
+2. Open **Create** while signed in. The dungeon says it has no plot.
+3. **Pick a plot:** the map shows the free plots in green. Click one and confirm.
+4. **Change plot** moves it; **Leave plot** takes it off the map.
 
 Only published dungeons can take a plot. Editing a dungeon unpublishes it but keeps its plot, shown as reserved until it is cleared again.
 

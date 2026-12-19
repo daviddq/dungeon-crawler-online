@@ -18,21 +18,21 @@ function oneOf(list: readonly string[], v: unknown): boolean {
   return typeof v === 'string' && list.includes(v);
 }
 
-/** Límites de los temporizadores de palancas y placas (segundos). */
+/** Limits of the lever and plate timers (seconds). */
 export const MIN_TIMER_S = 1;
 export const MAX_TIMER_S = 120;
-/** Oro máximo de un cofre o montón. */
+/** Maximum gold of a chest or pile. */
 export const MAX_GOLD = 9999;
-/** Lado mínimo y máximo de una mazmorra (casillas). El cliente dibuja el mapa por trozos cercanos. */
+/** Minimum and maximum side of a dungeon (tiles). The client draws the map in nearby chunks. */
 export const MIN_MAP_SIZE = 3;
 export const MAX_MAP_SIZE = 128;
 
-/** Separa una condición de puerta: "!id" = el disparador debe estar inactivo. */
+/** Splits a door condition: "!id" = the trigger must be inactive. */
 export function parseCondition(cond: string): { id: string; negated: boolean } {
   return cond.startsWith('!') ? { id: cond.slice(1), negated: true } : { id: cond, negated: false };
 }
 
-/** ¿Se cumplen las condiciones de una puerta enlazada con estos disparadores? */
+/** Are the conditions of a linked door met by these triggers? */
 export function conditionsMet(lockedBy: readonly string[], logic: DoorLogic | undefined, triggers: Readonly<Record<string, boolean>>): boolean {
   const ok = (c: string) => {
     const { id, negated } = parseCondition(c);
@@ -42,31 +42,31 @@ export function conditionsMet(lockedBy: readonly string[], logic: DoorLogic | un
 }
 
 /**
- * Valida un `map_data` de origen no confiable (JSON importado, fila de
- * base de datos, editor) y lo devuelve tipado. Lanza MapValidationError si falla.
+ * Validates a `map_data` from an untrusted source (imported JSON, database
+ * row, editor) and returns it typed. Throws MapValidationError on failure.
  */
 export function validateDungeonData(raw: unknown): DungeonMapData {
   const fail = (msg: string): never => {
     throw new MapValidationError(msg);
   };
-  if (typeof raw !== 'object' || raw === null) fail('map_data debe ser un objeto');
+  if (typeof raw !== 'object' || raw === null) fail('map_data must be an object');
   const d = raw as Record<string, unknown>;
   const sizeOk = (v: unknown) => isInt(v) && v >= MIN_MAP_SIZE && v <= MAX_MAP_SIZE;
   if (!sizeOk(d.width) || !sizeOk(d.height)) {
-    fail(`width/height inválidos (${MIN_MAP_SIZE}..${MAX_MAP_SIZE})`);
+    fail(`invalid width/height (${MIN_MAP_SIZE}..${MAX_MAP_SIZE})`);
   }
   const width = d.width as number;
   const height = d.height as number;
-  if (!Array.isArray(d.rows) || d.rows.length !== height) fail('rows debe tener `height` filas');
+  if (!Array.isArray(d.rows) || d.rows.length !== height) fail('rows must have `height` rows');
   for (const row of d.rows as unknown[]) {
-    if (typeof row !== 'string' || row.length !== width) fail('cada fila debe tener `width` caracteres');
-    for (const ch of row as string) if (!(ch in CHAR_TO_TILE)) fail(`carácter de casilla desconocido: "${ch}"`);
+    if (typeof row !== 'string' || row.length !== width) fail('each row must have `width` characters');
+    for (const ch of row as string) if (!(ch in CHAR_TO_TILE)) fail(`unknown tile character: "${ch}"`);
   }
   const spawn = d.spawn as Record<string, unknown> | undefined;
-  if (!spawn || !isInt(spawn.x) || !isInt(spawn.y) || !isDirection(spawn.facing)) fail('spawn inválido');
+  if (!spawn || !isInt(spawn.x) || !isInt(spawn.y) || !isDirection(spawn.facing)) fail('invalid spawn');
   const checkXY = (o: Record<string, unknown>, what: string) => {
     if (!isInt(o.x) || !isInt(o.y) || o.x < 0 || o.y < 0 || o.x >= width || o.y >= height) {
-      fail(`${what}: coordenadas fuera del mapa`);
+      fail(`${what}: coordinates outside the map`);
     }
   };
   const timerOk = (v: unknown) => v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= MIN_TIMER_S && v <= MAX_TIMER_S);
@@ -74,37 +74,37 @@ export function validateDungeonData(raw: unknown): DungeonMapData {
   for (const key of ['torches', 'levers', 'plates', 'doors', 'traps', 'enemies', 'chests', 'items'] as const) {
     const list = d[key];
     if (list === undefined) continue;
-    if (!Array.isArray(list)) fail(`${key} debe ser un array`);
+    if (!Array.isArray(list)) fail(`${key} must be an array`);
     for (const item of list as Record<string, unknown>[]) {
-      if (typeof item !== 'object' || item === null) fail(`${key}: elemento inválido`);
+      if (typeof item !== 'object' || item === null) fail(`${key}: invalid element`);
       checkXY(item, key);
-      if ((key === 'torches' || key === 'levers') && !isDirection(item.face)) fail(`${key}: face inválido`);
-      if ((key === 'levers' || key === 'plates') && !timerOk(item.timer)) fail(`${key}: timer inválido (${MIN_TIMER_S}..${MAX_TIMER_S} s)`);
-      if (key === 'plates' && item.mode !== undefined && item.mode !== 'HOLD' && item.mode !== 'LATCH') fail('plates: mode inválido');
-      if (key === 'plates' && item.by !== undefined && !oneOf(PLATE_FILTERS, item.by)) fail('plates: by inválido');
-      if (key === 'enemies' && (!isDirection(item.facing) || !oneOf(ENEMY_TYPES, item.type))) fail('enemies: tipo u orientación inválidos');
-      if (key === 'traps' && item.type !== 'SPIKES') fail('traps: tipo inválido');
+      if ((key === 'torches' || key === 'levers') && !isDirection(item.face)) fail(`${key}: invalid face`);
+      if ((key === 'levers' || key === 'plates') && !timerOk(item.timer)) fail(`${key}: invalid timer (${MIN_TIMER_S}..${MAX_TIMER_S} s)`);
+      if (key === 'plates' && item.mode !== undefined && item.mode !== 'HOLD' && item.mode !== 'LATCH') fail('plates: invalid mode');
+      if (key === 'plates' && item.by !== undefined && !oneOf(PLATE_FILTERS, item.by)) fail('plates: invalid by');
+      if (key === 'enemies' && (!isDirection(item.facing) || !oneOf(ENEMY_TYPES, item.type))) fail('enemies: invalid type or orientation');
+      if (key === 'traps' && item.type !== 'SPIKES') fail('traps: invalid type');
       if (key === 'doors') {
         if (item.lockedBy !== undefined) {
-          if (!Array.isArray(item.lockedBy) || item.lockedBy.some((t) => typeof t !== 'string')) fail('doors: lockedBy inválido');
+          if (!Array.isArray(item.lockedBy) || item.lockedBy.some((t) => typeof t !== 'string')) fail('doors: invalid lockedBy');
         }
-        if (item.kind !== undefined && !oneOf(DOOR_KINDS, item.kind)) fail('doors: kind inválido');
-        if (item.kind === 'WALL' && item.key !== undefined) fail('doors: un muro móvil no admite llave');
-        if (item.slide !== undefined && !isDirection(item.slide)) fail('doors: slide inválido');
-        if (item.logic !== undefined && item.logic !== 'ALL' && item.logic !== 'ANY') fail('doors: logic inválido');
-        if (item.key !== undefined && !oneOf(KEY_COLORS, item.key)) fail('doors: key inválido');
-        if (item.isOpen !== undefined && typeof item.isOpen !== 'boolean') fail('doors: isOpen inválido');
+        if (item.kind !== undefined && !oneOf(DOOR_KINDS, item.kind)) fail('doors: invalid kind');
+        if (item.kind === 'WALL' && item.key !== undefined) fail('doors: a moving wall does not accept a key');
+        if (item.slide !== undefined && !isDirection(item.slide)) fail('doors: invalid slide');
+        if (item.logic !== undefined && item.logic !== 'ALL' && item.logic !== 'ANY') fail('doors: invalid logic');
+        if (item.key !== undefined && !oneOf(KEY_COLORS, item.key)) fail('doors: invalid key');
+        if (item.isOpen !== undefined && typeof item.isOpen !== 'boolean') fail('doors: invalid isOpen');
       }
       if (key === 'chests') {
-        if (!isDirection(item.facing)) fail('chests: facing inválido');
-        if (!goldOk(item.gold)) fail(`chests: gold inválido (0..${MAX_GOLD})`);
-        if (item.key !== undefined && !oneOf(KEY_COLORS, item.key)) fail('chests: key inválido');
-        if (item.potion !== undefined && typeof item.potion !== 'boolean') fail('chests: potion inválido');
+        if (!isDirection(item.facing)) fail('chests: invalid facing');
+        if (!goldOk(item.gold)) fail(`chests: invalid gold (0..${MAX_GOLD})`);
+        if (item.key !== undefined && !oneOf(KEY_COLORS, item.key)) fail('chests: invalid key');
+        if (item.potion !== undefined && typeof item.potion !== 'boolean') fail('chests: invalid potion');
       }
       if (key === 'items') {
-        if (!oneOf(ITEM_TYPES, item.type)) fail('items: tipo inválido');
-        if (!goldOk(item.amount)) fail(`items: amount inválido (0..${MAX_GOLD})`);
-        if (item.type === 'KEY' && !oneOf(KEY_COLORS, item.key)) fail('items: llave sin color válido');
+        if (!oneOf(ITEM_TYPES, item.type)) fail('items: invalid type');
+        if (!goldOk(item.amount)) fail(`items: invalid amount (0..${MAX_GOLD})`);
+        if (item.type === 'KEY' && !oneOf(KEY_COLORS, item.key)) fail('items: key without a valid color');
       }
     }
   }
@@ -112,7 +112,7 @@ export function validateDungeonData(raw: unknown): DungeonMapData {
   return raw as DungeonMapData;
 }
 
-/** Construye la estructura de casillas a partir de los datos serializados. */
+/** Builds the tile structure from the serialized data. */
 export function parseDungeon(data: DungeonMapData): DungeonMap {
   const tiles: Tile[][] = [];
   for (let y = 0; y < data.height; y++) {
@@ -175,9 +175,9 @@ export function parseDungeon(data: DungeonMapData): DungeonMap {
       id: dd.id,
       x: dd.x,
       y: dd.y,
-      // Enlazadas: estado inicial con todos los disparadores inactivos (así una
-      // puerta con "!placa" empieza abierta sin animación). Con cerradura: cerrada.
-      // Un muro móvil sin enlaces no se mueve nunca: siempre cerrado.
+      // Linked: initial state with every trigger inactive (so a door with
+      // "!plate" starts open without animation). With a lock: closed.
+      // A moving wall with no links never moves: always closed.
       isOpen: lockedBy ? conditionsMet(lockedBy, dd.logic, {}) : dd.key || dd.kind === 'WALL' ? false : dd.isOpen ?? false,
       kind: dd.kind ?? 'DOOR',
       ...(lockedBy ? { lockedBy } : {}),
@@ -235,16 +235,16 @@ export function isWall(map: DungeonMap, x: number, y: number): boolean {
   return !t || t.type === 'WALL';
 }
 
-/** Casilla de muro que hay delante de (x,y) mirando a `dir`, si existe. */
+/** Wall tile in front of (x,y) when facing `dir`, if there is one. */
 export function wallFeatureInFront(map: DungeonMap, x: number, y: number, dir: Direction) {
   const f = step(x, y, dir);
   const tile = getTile(map, f.x, f.y);
   if (!tile || tile.type !== 'WALL' || !tile.wall) return null;
-  // La palanca debe estar en la cara que mira hacia nosotros.
+  // The lever must be on the face that looks toward us.
   return { tile, facesUs: tile.wall.leverFace === opposite(dir) };
 }
 
-/** ¿Bloquea la vista / proyectiles la casilla? Un muro móvil, también mientras se mueve. */
+/** Does the tile block sight / projectiles? A moving wall does, even while it moves. */
 export function blocksSight(map: DungeonMap, x: number, y: number): boolean {
   const t = getTile(map, x, y);
   if (!t || t.type === 'WALL') return true;
@@ -253,8 +253,8 @@ export function blocksSight(map: DungeonMap, x: number, y: number): boolean {
 }
 
 /**
- * Dirección por defecto de un muro móvil: alejándose de su primer vecino
- * abierto (N, E, S, O), es decir, hacia dentro de la roca. 'N' si no tiene.
+ * Default direction of a moving wall: away from its first open neighbor
+ * (N, E, S, W), i.e. into the rock. 'N' if it has none.
  */
 export function defaultWallSlide(data: Pick<DungeonMapData, 'rows'>, x: number, y: number): Direction {
   for (const d of DIRECTIONS) {

@@ -1,10 +1,10 @@
-// Vida del mapamundi: nubes con su sombra, oleaje en la orilla, brasas en el
-// volcán, destellos en la nieve y bandadas de pájaros. Todo es función del tiempo
-// (sin estado), así que un instante fijo da una imagen quieta para quien prefiere
-// menos movimiento.
+// Life of the world map: clouds with their shadows, waves on the shore, embers on
+// the volcano, glints on the snow and flocks of birds. Everything is a function
+// of time (stateless), so a fixed instant gives a still image for anyone who
+// prefers less motion.
 import type { World } from '@dungeon/shared';
 
-/** Vista del mapa: píxeles CSS por casilla y dónde cae el origen del mundo. */
+/** Map view: CSS pixels per tile and where the world origin falls. */
 export interface View {
   scale: number;
   ox: number;
@@ -13,13 +13,13 @@ export interface View {
   height: number;
 }
 
-/** Lado de la textura de nubes (celdas) y tamaño de cada celda en casillas. */
+/** Side of the cloud texture (cells) and size of each cell in tiles. */
 const CLOUD_CELLS = 192;
 const CLOUD_CELL = 0.75;
 const CLOUD_SPAN = CLOUD_CELLS * CLOUD_CELL;
-/** Casillas por segundo. */
+/** Tiles per second. */
 const WIND = { x: 0.9, y: 0.22 };
-/** Las nubes están más cerca que el suelo: al arrastrar se mueven algo más. */
+/** Clouds are closer than the ground: when dragging they move slightly more. */
 const PARALLAX = 1.12;
 const SHADOW_OFFSET = { x: 2.5, y: 4 };
 const SHORE = 5;
@@ -32,7 +32,7 @@ interface Spark {
   lava: boolean;
 }
 
-/** Pseudoaleatorio estable en [0, 1) para una celda. */
+/** Stable pseudorandom value in [0, 1) for a cell. */
 function hash(x: number, y: number, seed = 0): number {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed + 1, 1274126177);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -61,17 +61,17 @@ export class MapAmbience {
     }
   }
 
-  /** Bajo los marcadores: lo que pasa en el suelo y en el mar. */
+  /** Under the markers: what happens on the ground and at sea. */
   drawGround(g: CanvasRenderingContext2D, v: View, t: number): void {
     this.drawShore(g, v, t);
     this.drawSparks(g, v, t);
     this.drawClouds(g, v, t, this.shadows, SHADOW_OFFSET, 0.24);
   }
 
-  /** También bajo los marcadores, que siempre se tienen que leer. `strength` atenúa las nubes. */
+  /** Also under the markers, which must always stay readable. `strength` dims the clouds. */
   drawSky(g: CanvasRenderingContext2D, v: View, t: number, strength: number): void {
     this.drawBirds(g, v, t);
-    // De cerca la vista «baja» de las nubes: dejan ver el terreno.
+    // Up close the view “drops” below the clouds: they let the terrain show.
     const near = Math.min(1, Math.max(0, (v.scale - 10) / 18));
     this.drawClouds(g, v, t, this.clouds, { x: 0, y: 0 }, (0.8 - near * 0.5) * strength);
   }
@@ -89,7 +89,7 @@ export class MapAmbience {
     g.globalAlpha = 1;
   }
 
-  /** Olas que rompen alrededor del mundo y reflejos mar adentro. */
+  /** Waves breaking around the world and glints out at sea. */
   private drawShore(g: CanvasRenderingContext2D, v: View, t: number): void {
     const w = this.world;
     if (!w) return;
@@ -103,7 +103,7 @@ export class MapAmbience {
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
         if (y >= 0 && y < w.height && x >= 0 && x < w.width) {
-          x = w.width - 1; // dentro del mundo no hay mar: salta al otro lado
+          x = w.width - 1; // no sea inside the world: jump to the other side
           continue;
         }
         const d = Math.hypot(Math.max(-x, x - w.width + 1, 0), Math.max(-y, y - w.height + 1, 0));
@@ -136,7 +136,7 @@ export class MapAmbience {
       g.globalAlpha = 0.3 + 0.3 * Math.sin(t * 1.1 + p.phase * 30);
       g.fillStyle = '#ff7a1e';
       g.fillRect(x, y, s, s);
-      // Una de cada pocas brasas suelta chispas que suben y se apagan.
+      // One in a few embers throws sparks that rise and fade.
       if (p.phase > 0.45) continue;
       const up = (t * 0.35 + p.phase * 10) % 1;
       g.globalAlpha = (1 - up) * 0.9;
@@ -147,7 +147,7 @@ export class MapAmbience {
     g.globalAlpha = 1;
   }
 
-  /** Una bandada en uve cruza la vista cada cierto tiempo. */
+  /** A V-shaped flock crosses the view every so often. */
   private drawBirds(g: CanvasRenderingContext2D, v: View, t: number): void {
     const n = Math.floor(t / FLOCK_PERIOD);
     const k = (t % FLOCK_PERIOD) / (FLOCK_PERIOD * 0.8);
@@ -164,7 +164,7 @@ export class MapAmbience {
       const row = Math.ceil(i / 2);
       const bx = Math.round(x + back * row * px * 5);
       const by = Math.round(y + (i % 2 === 0 ? 1 : -1) * row * px * 3.5);
-      // Dos posturas de ala: arriba y abajo.
+      // Two wing poses: up and down.
       const wing = Math.sin(t * 9 + i * 1.7) > 0 ? -px : px * 0.5;
       g.fillRect(bx, by, px, px);
       g.fillRect(bx - px, by + wing, px, px);
@@ -174,7 +174,7 @@ export class MapAmbience {
   }
 }
 
-/** Nubes y sombras en dos texturas que se repiten sin costura, con los mismos píxeles gordos que el terreno. */
+/** Clouds and shadows as two seamlessly tiling textures, with the same chunky pixels as the terrain. */
 function paintClouds(): [HTMLCanvasElement, HTMLCanvasElement] {
   const n = CLOUD_CELLS;
   const density = new Float32Array(n * n);
@@ -201,7 +201,7 @@ function paintClouds(): [HTMLCanvasElement, HTMLCanvasElement] {
   const clouds = paint((d, x, y) => {
     if (d < EDGE) return [0, 0, 0, 0];
     const alpha = d < EDGE + 0.03 ? 110 : d < EDGE + 0.07 ? 185 : 240;
-    // Luz desde arriba: el borde inferior queda en sombra.
+    // Light from above: the lower edge falls in shadow.
     if (at(x, y + 2) < EDGE) return [186, 194, 212, alpha];
     if (at(x, y - 2) < EDGE) return [255, 255, 255, alpha];
     return [246, 246, 248, alpha];
@@ -210,7 +210,7 @@ function paintClouds(): [HTMLCanvasElement, HTMLCanvasElement] {
   return [clouds, shadows];
 }
 
-/** Ruido de valor suavizado que se repite cada `period` celdas. */
+/** Smoothed value noise that repeats every `period` cells. */
 function tiledNoise(x: number, y: number, cell: number, period: number, seed: number): number {
   const gx = Math.floor(x / cell);
   const gy = Math.floor(y / cell);

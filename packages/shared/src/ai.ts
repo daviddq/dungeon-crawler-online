@@ -1,6 +1,6 @@
-// IA básica de enemigos: detección por rango, persecución por casillas (BFS)
-// y ataque con tiempo de preparación visible (telegraph): a la casilla frontal
-// (cuerpo a cuerpo) o en línea recta (a distancia).
+// Basic enemy AI: range detection, tile-by-tile chasing (BFS) and attacks with
+// a visible windup (telegraph): against the front tile (melee) or in a straight
+// line (ranged).
 import type { Direction, DungeonMap, Entity, GameEvent } from './types.js';
 import { ENEMIES } from './combat.js';
 import { directionTo, manhattan, step } from './direction.js';
@@ -15,15 +15,15 @@ export interface AIContext {
   markDirty(): void;
 }
 
-/** ¿Bloquea un proyectil esta casilla? (los fosos no; muros, puertas cerradas y cofres sí). */
+/** Does this tile block a projectile? (pits don't; walls, closed doors and chests do). */
 function blocksShot(map: DungeonMap, x: number, y: number): boolean {
   const t = terrainCheck(map, x, y);
   return !t.ok && t.reason !== 'PIT';
 }
 
 /**
- * Dirección de disparo si el objetivo está alineado, a `range` o menos y sin
- * nada en medio (ni terreno ni otras entidades). null si no hay tiro.
+ * Firing direction if the target is aligned, within `range` and with nothing
+ * in between (neither terrain nor other entities). null if there is no shot.
  */
 export function lineOfFire(map: DungeonMap, entities: readonly Entity[], from: Entity, to: Entity, range: number): Direction | null {
   if (from.x !== to.x && from.y !== to.y) return null;
@@ -57,14 +57,14 @@ export function updateEnemy(ctx: AIContext, enemy: Entity, now: number): void {
   const ai = enemy.ai;
   if (!enemy.alive || !ai || !enemy.enemyType) return;
   const def = ENEMIES[enemy.enemyType];
-  // Los jugadores ausentes (sin conexión) no se persiguen ni se atacan.
+  // Absent (disconnected) players are neither chased nor attacked.
   const players = ctx.entities.filter((e) => e.kind === 'PLAYER' && e.alive && !e.away);
 
-  // 1) Preparando golpe: al terminar, golpea (esquivable).
+  // 1) Winding up: when done, strike (dodgeable).
   if (ai.state === 'WINDUP') {
     if (now < ai.windupUntil) return;
     if (def.range) {
-      // Rayo en línea recta: impacta en lo primero que encuentra.
+      // Straight-line ray: hits the first thing it finds.
       let pos = { x: enemy.x, y: enemy.y };
       let hit: Entity | undefined;
       for (let i = 0; i < def.range; i++) {
@@ -101,7 +101,7 @@ export function updateEnemy(ctx: AIContext, enemy: Entity, now: number): void {
     return;
   }
 
-  // 2) Selección / mantenimiento de objetivo.
+  // 2) Target selection / upkeep.
   let target = ai.targetId ? players.find((p) => p.id === ai.targetId) : undefined;
   if (!target) {
     const found = acquireTarget(ctx, enemy, players);
@@ -118,7 +118,7 @@ export function updateEnemy(ctx: AIContext, enemy: Entity, now: number): void {
     ai.targetId = found.id;
     ai.nextMoveAt = now + 400;
     ai.nextAttackAt = Math.max(ai.nextAttackAt, now + 700);
-    ctx.emit({ type: 'LOG', tone: 'warn', text: `¡${enemy.name} ha detectado a ${found.name}!` });
+    ctx.emit({ type: 'LOG', tone: 'warn', text: `${enemy.name} has spotted ${found.name}!` });
     ctx.markDirty();
   }
 
@@ -129,7 +129,7 @@ export function updateEnemy(ctx: AIContext, enemy: Entity, now: number): void {
     return;
   }
 
-  // 3) A distancia: con tiro limpio, se queda quieto, se encara y dispara.
+  // 3) Ranged: with a clear shot, stand still, face the target and fire.
   if (def.range) {
     const dir = lineOfFire(ctx.map, ctx.entities, enemy, target, def.range);
     if (dir) {
@@ -150,7 +150,7 @@ export function updateEnemy(ctx: AIContext, enemy: Entity, now: number): void {
     }
   }
 
-  // 3b) Cuerpo a cuerpo, adyacente: encararse y preparar ataque.
+  // 3b) Melee, adjacent: face the target and wind up an attack.
   const adj = directionTo(enemy.x, enemy.y, target.x, target.y);
   if (adj) {
     if (enemy.facing !== adj) {
@@ -169,7 +169,7 @@ export function updateEnemy(ctx: AIContext, enemy: Entity, now: number): void {
     return;
   }
 
-  // 4) Perseguir por casillas.
+  // 4) Chase tile by tile.
   if (now < ai.nextMoveAt) return;
   const path = findPath(ctx.map, ctx.entities, enemy, target, 24, enemy.id);
   const next = path?.[0];

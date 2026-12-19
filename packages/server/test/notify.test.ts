@@ -8,7 +8,7 @@ import { RoomManager } from '../src/RoomManager.ts';
 import type { Repository } from '../src/db/repository.ts';
 import type { ServerMessage } from '@dungeon/shared';
 
-/** Notificador con reloj y temporizador manuales. */
+/** Notifier with a manual clock and timer. */
 function setup(presence: Record<string, RoomPresence | null> = {}, ignore: string[] = ['David']) {
   const sent: string[] = [];
   let clock = 0;
@@ -35,38 +35,38 @@ function setup(presence: Record<string, RoomPresence | null> = {}, ignore: strin
 const crypt = (playerName: string, accountName: string | null = null): JoinNotice => ({
   roomId: 'main',
   dungeonId: null,
-  dungeonTitle: 'Cripta de Pruebas',
+  dungeonTitle: 'Test Crypt',
   playerName,
   accountName,
 });
 
-test('avisa de una entrada con nombre, mazmorra, ocupación y enlace', async () => {
+test('notifies of a join with name, dungeon, occupancy and link', async () => {
   const s = setup({ 'd:abc': { players: 2, maxPlayers: 4, accounts: ['Ana'] } });
-  s.notifier.playerJoined({ roomId: 'd:abc', dungeonId: 'abc', dungeonTitle: 'Torre <Negra>', playerName: 'Ana', accountName: 'Ana' });
-  assert.equal(s.sent.length, 0, 'espera a que cierre la ventana');
+  s.notifier.playerJoined({ roomId: 'd:abc', dungeonId: 'abc', dungeonTitle: 'Black <Tower>', playerName: 'Ana', accountName: 'Ana' });
+  assert.equal(s.sent.length, 0, 'waits for the window to close');
   await s.notifier.flush();
   assert.equal(s.sent.length, 1);
-  assert.match(s.sent[0]!, /<b>Ana<\/b> ha entrado en <b>Torre &lt;Negra&gt;<\/b> · 2\/4 jugadores/);
-  assert.match(s.sent[0]!, /Únete: https:\/\/dungeons\.example\/\?dungeon=abc/);
+  assert.match(s.sent[0]!, /<b>Ana<\/b> joined <b>Black &lt;Tower&gt;<\/b> · 2\/4 players/);
+  assert.match(s.sent[0]!, /Join: https:\/\/dungeons\.example\/\?dungeon=abc/);
 });
 
-test('agrupa entradas seguidas en un solo mensaje con un solo temporizador', async () => {
+test('batches consecutive joins into a single message with a single timer', async () => {
   const s = setup();
   s.notifier.playerJoined(crypt('Bram'));
   s.notifier.playerJoined(crypt('Lysa'));
-  s.notifier.playerJoined(crypt('Bram')); // reconexión dentro de la ventana
+  s.notifier.playerJoined(crypt('Bram')); // reconnection within the window
   assert.equal(s.timers(), 1);
   await s.notifier.flush();
   assert.equal(s.sent.length, 1);
-  assert.match(s.sent[0]!, /<b>Bram \(invitado\)<\/b> y <b>Lysa \(invitado\)<\/b> han entrado/);
+  assert.match(s.sent[0]!, /<b>Bram \(guest\)<\/b> and <b>Lysa \(guest\)<\/b> joined/);
 });
 
-test('no repite al mismo jugador en la misma sala hasta pasado el enfriamiento', async () => {
+test('does not repeat the same player in the same room until the cooldown has passed', async () => {
   const s = setup();
   s.notifier.playerJoined(crypt('Bram'));
   await s.notifier.flush();
   s.advance(5 * 60_000);
-  s.notifier.playerJoined(crypt('bram')); // recarga la página
+  s.notifier.playerJoined(crypt('bram')); // reloads the page
   await s.notifier.flush();
   assert.equal(s.sent.length, 1);
   s.advance(30 * 60_000);
@@ -75,29 +75,29 @@ test('no repite al mismo jugador en la misma sala hasta pasado el enfriamiento',
   assert.equal(s.sent.length, 2);
 });
 
-test('no avisa cuando entra una cuenta ignorada ni si ya está dentro', async () => {
+test('does not notify when an ignored account joins, nor if it is already inside', async () => {
   const s = setup({ main: { players: 2, maxPlayers: 4, accounts: ['david'] } });
   s.notifier.playerJoined(crypt('David', 'DAVID'));
   assert.equal(s.timers(), 0);
   s.notifier.playerJoined(crypt('Bram'));
   await s.notifier.flush();
-  assert.equal(s.sent.length, 0, 'ya estoy jugando en esa sala');
+  assert.equal(s.sent.length, 0, 'I am already playing in that room');
 });
 
-test('un invitado que se llama como la cuenta ignorada sí avisa', async () => {
+test('a guest named like the ignored account does notify', async () => {
   const s = setup();
   s.notifier.playerJoined(crypt('David'));
   await s.notifier.flush();
   assert.equal(s.sent.length, 1);
 });
 
-test('no avisa si la sala se ha vaciado o ya no existe al cerrar la ventana', async () => {
+test('does not notify if the room has emptied or no longer exists when the window closes', async () => {
   const s = setup({ main: { players: 0, maxPlayers: 4, accounts: [] }, 'd:x': null });
   s.notifier.playerJoined(crypt('Bram'));
   s.notifier.playerJoined({ ...crypt('Lysa'), roomId: 'd:x', dungeonId: 'x' });
   await s.notifier.flush();
   assert.equal(s.sent.length, 0);
-  // Y como no se avisó, una nueva entrada sí avisa.
+  // And since nothing was notified, a new join does notify.
   s.notifier.playerJoined({ ...crypt('Lysa'), roomId: 'd:y', dungeonId: 'y' });
   await s.notifier.flush();
   assert.equal(s.sent.length, 1);
@@ -105,7 +105,7 @@ test('no avisa si la sala se ha vaciado o ya no existe al cerrar la ventana', as
 
 test('un fallo al enviar no rompe nada', async () => {
   const notifier = new JoinNotifier({
-    send: () => Promise.reject(new Error('sin red')),
+    send: () => Promise.reject(new Error('no network')),
     presence: () => ({ players: 1, maxPlayers: 4, accounts: [] }),
     clientUrl: 'https://dungeons.example',
     ignoreAccounts: [],
@@ -117,12 +117,12 @@ test('un fallo al enviar no rompe nada', async () => {
   await notifier.flush();
 });
 
-test('buildJoinUrl conserva los parámetros de la URL base', () => {
+test("buildJoinUrl keeps the base URL's parameters", () => {
   assert.equal(buildJoinUrl('http://localhost:5173/?mode=online', 'abc'), 'http://localhost:5173/?mode=online&dungeon=abc');
   assert.equal(buildJoinUrl('https://dungeons.example', null), 'https://dungeons.example/');
 });
 
-test('RoomManager avisa al entrar en la cripta y nunca en validaciones', async () => {
+test('RoomManager notifies on joining the crypt and never on validation runs', async () => {
   const notices: JoinNotice[] = [];
   const repo = {
     getDungeon: async (id: string) => ({
@@ -140,9 +140,9 @@ test('RoomManager avisa al entrar en la cripta y nunca en validaciones', async (
 
   const main = await rooms.open(undefined, null);
   assert.ok(!('error' in main));
-  // El personaje se llama distinto de la cuenta: el aviso lleva los dos y la presencia, la cuenta.
+  // The character has a different name from the account: the notice carries both and the presence carries the account.
   main.join(ws, 'Grimbold', 'WARRIOR', { id: 'u2', username: 'Bram' });
-  assert.deepEqual(notices, [{ roomId: main.id, dungeonId: null, dungeonTitle: 'Cripta de Pruebas', playerName: 'Grimbold', accountName: 'Bram' }]);
+  assert.deepEqual(notices, [{ roomId: main.id, dungeonId: null, dungeonTitle: 'Test Crypt', playerName: 'Grimbold', accountName: 'Bram' }]);
   assert.deepEqual(rooms.presence(main.id), { players: 1, maxPlayers: 4, accounts: ['Bram'] });
   const welcome = JSON.parse(sent[0] ?? '{}') as ServerMessage;
   assert.ok(welcome.type === 'WELCOME');
@@ -153,11 +153,11 @@ test('RoomManager avisa al entrar en la cripta y nunca en validaciones', async (
   const draft = await rooms.open('00000000-0000-0000-0000-000000000001', { id: 'u1', username: 'Ana' });
   assert.ok(!('error' in draft));
   draft.join(ws, 'Ana', 'MAGE', { id: 'u1', username: 'Ana' });
-  assert.equal(notices.length, 1, 'las validaciones son privadas: no avisan');
+  assert.equal(notices.length, 1, 'validation runs are private: they do not notify');
   draft.leave(ws);
 });
 
-// --- Envío a Telegram contra un servidor falso ---------------------------------
+// --- Sending to Telegram against a fake server ---------------------------------
 let fake: Server;
 let fakeUrl = '';
 const received: { url: string; body: Record<string, unknown> }[] = [];
@@ -178,7 +178,7 @@ before(async () => {
 
 after(() => fake.close());
 
-test('createTelegramSender llama a sendMessage con HTML y sin vista previa', async () => {
+test('createTelegramSender calls sendMessage with HTML and no link preview', async () => {
   const send = createTelegramSender({ botToken: '123:abc', chatId: '42', apiUrl: fakeUrl });
   await send('<b>hola</b>');
   assert.equal(received.at(-1)?.url, '/bot123:abc/sendMessage');
@@ -190,7 +190,7 @@ test('createTelegramSender llama a sendMessage con HTML y sin vista previa', asy
   });
 });
 
-test('createTelegramSender lanza un error sin el token si Telegram rechaza', async () => {
+test('createTelegramSender throws an error without the token if Telegram rejects', async () => {
   reply = { status: 401, body: { ok: false, description: 'Unauthorized' } };
   const send = createTelegramSender({ botToken: '123:secreto', chatId: '42', apiUrl: fakeUrl });
   await assert.rejects(send('x'), (err: Error) => err.message === 'Telegram 401: Unauthorized' && !err.message.includes('secreto'));

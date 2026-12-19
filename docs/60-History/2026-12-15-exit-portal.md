@@ -31,7 +31,7 @@ After the larger-dungeons work (and a question about portal culling), the user a
 At the user's request, everything pending went out together on 2026-12-15: the world map and plots, dungeons up to 128×128 and the exit portal (`aa0ff41`, pushed to `origin/main`).
 
 - Database dump first, with `backup.sh` on vm-core (`dungeon-2026-12-15.dump`). Production had 1 published dungeon and an empty `world_tiles`.
-- Server: `git archive` to vm-core and `docker compose up -d --build`. The log shows `[db] Mundo sembrado`; `world_tiles` has 16,384 rows and "Primera pruebas" sits on plot (60, 61). No migrations, no new variables, protocol still v3.
+- Server: `git archive` to vm-core and `docker compose up -d --build`. The log shows `[db] World seeded`; `world_tiles` has 16,384 rows and "Primera pruebas" sits on plot (60, 61). No migrations, no new variables, protocol still v3.
 - Client: production build and `deploy-static.sh dungeons`. The live site serves `main-JwjzPpFY.js`, the five `portals/*.webp` (200, `image/webp`) and the sprite sheets, and the start screen shows the world map.
 - `/health` returns `ok: true` with `"database":"postgres"`. No game was played in production.
 

@@ -8,7 +8,7 @@ date: 2026-12-14
 
 ## Context
 
-The user asked: "Cuando un jugador escribe algo en el chat, quiero que su personaje diga esa frase en un globo (bocadillo) sobre su cabeza en la vista 3D." The `CHAT` event already reached every player in the room, offline included, and was only shown in the HUD log.
+The user asked: "When a player writes something in the chat, I want their character to say that phrase in a bubble (speech balloon) above their head in the 3D view." The `CHAT` event already reached every player in the room, offline included, and was only shown in the HUD log.
 
 Two things shaped the design:
 

@@ -3,7 +3,7 @@ tags: [game, map]
 code: packages/shared/src/maps/test-dungeon.json
 ---
 
-# Test crypt ("Cripta de Pruebas")
+# Test Crypt
 
 The 12×12 prototype map, and the one played in production. It meets the initial brief: narrow corridors, torches, 1 lever, 2 plates that open a portcullis, and 1 enemy.
 

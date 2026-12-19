@@ -8,7 +8,7 @@ commits: db3b5fc, be0705d, 7ca4df9
 
 ## Request
 
-"Habría que pensar en los personajes, nivel, experiencia, habilidades, inventario, etc."
+"We should think about the characters, level, experience, skills, inventory, etc."
 
 ## What was done
 

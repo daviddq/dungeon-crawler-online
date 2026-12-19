@@ -24,7 +24,7 @@ export function opposite(dir: Direction): Direction {
   return dirFromIndex(dirIndex(dir) + 2);
 }
 
-/** Dirección absoluta resultante de un movimiento relativo a `facing`. */
+/** Absolute direction resulting from a move relative to `facing`. */
 export function relativeToAbsolute(facing: Direction, move: MoveDirection): Direction {
   const offset = { FORWARD: 0, STRAFE_RIGHT: 1, BACKWARD: 2, STRAFE_LEFT: 3 }[move];
   return dirFromIndex(dirIndex(facing) + offset);
@@ -35,7 +35,7 @@ export function step(x: number, y: number, dir: Direction, n = 1): { x: number; 
   return { x: x + v.dx * n, y: y + v.dy * n };
 }
 
-/** Dirección cardinal de (fx,fy) a (tx,ty) si son adyacentes ortogonalmente. */
+/** Cardinal direction from (fx,fy) to (tx,ty) if they are orthogonally adjacent. */
 export function directionTo(fx: number, fy: number, tx: number, ty: number): Direction | null {
   const dx = tx - fx;
   const dy = ty - fy;

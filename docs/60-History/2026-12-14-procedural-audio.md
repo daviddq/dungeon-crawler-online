@@ -8,7 +8,7 @@ commits: [a95086b]
 
 ## Request
 
-"Faltan todos los sonidos del juego". The game had never had sound.
+"All the game sounds are missing". The game had never had sound.
 
 ## What was done
 

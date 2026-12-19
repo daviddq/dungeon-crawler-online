@@ -48,7 +48,7 @@ There are three kinds:
 
 - `DOOR`: a wooden leaf. Blocks sight while closed.
 - `PORTCULLIS`: iron bars. You can see and shoot through it while closed.
-- `WALL`: a **moving wall** ([[0010-moving-walls]]). It looks exactly like a wall, in 3D and in the minimap, and blocks sight. Only its triggers move it: `F` on it says "Solo es piedra... ¿o no?", and it cannot have a key. When its conditions hold it slides back in its own direction (`slide`, set in the editor) and sinks into the floor, revealing what was behind it. It keeps blocking movement and sight until it has finished moving (`MOVING_WALL_MS`, 2.6 s); when they stop holding it rises and slides forward again. With `!plate` it starts open and rises when someone steps on the plate. It is left out of the HUD door count, so it stays a secret.
+- `WALL`: a **moving wall** ([[0010-moving-walls]]). It looks exactly like a wall, in 3D and in the minimap, and blocks sight. Only its triggers move it: `F` on it says "Just stone... or is it?", and it cannot have a key. When its conditions hold it slides back in its own direction (`slide`, set in the editor) and sinks into the floor, revealing what was behind it. It keeps blocking movement and sight until it has finished moving (`MOVING_WALL_MS`, 2.6 s); when they stop holding it rises and slides forward again. With `!plate` it starts open and rises when someone steps on the plate. It is left out of the HUD door count, so it stays a secret.
 
 Apart from that, kinds differ only in 3D model and log messages. The `targetId` field on levers and plates is **informational**. The real link is the door's `lockedBy`.
 
@@ -74,7 +74,7 @@ The party shares one **loot** pool: gold and keys (`GameSnapshot.loot`). Anyone 
 
 ## Exit
 
-- The `exit` tile emits `CLEARED` the first time each player steps on it. The client shows "¡MAZMORRA SUPERADA!" with the party's gold.
+- The `exit` tile emits `CLEARED` the first time each player steps on it. The client shows "DUNGEON CLEARED!" with the party's gold.
 - If the room loaded a map from the database (`DUNGEON_ID`), the server records the stat. That is the basis of the anti-troll rule in the [[roadmap]].
 - **Portal:** when the dungeon has a plot on the [[world-map]] (the crypt always does), the exit is a floating spiral of magic in the biome's colours, with a view of the destination in its centre: a meadow, a mine, a snowy castle, a volcano or a beach. Clearing names the biome, and 3.5 s later the screen fades and the player is back on the start screen, zoomed onto the plot. Drafts, validation runs and editor test maps keep the blue rune and stay in the dungeon. See [[0020-exit-portal-to-the-plot]].
 

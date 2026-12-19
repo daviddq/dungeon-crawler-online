@@ -1,5 +1,5 @@
-// Del menú al juego: genera las texturas mientras el jugador elige, abre la
-// conexión y crea la partida.
+// From the menu to the game: generates the textures while the player chooses,
+// opens the connection and creates the game.
 import { loadSession } from '../net/api';
 import type { GameConnection, JoinRequest } from '../net/connection';
 import { OfflineConnection } from '../net/offline';
@@ -11,9 +11,9 @@ import { $, setStatus } from './dom';
 import { editorTestMap, mode } from './prefs';
 
 export interface Destination {
-  /** '' = la cripta oficial. */
+  /** '' = the official crypt. */
   dungeonId: string;
-  /** Sin él, instancia pública; 'new' abre un grupo privado; un código se une a uno. */
+  /** Without it, a public instance; 'new' opens a private party; a code joins one. */
   party?: string;
 }
 
@@ -26,7 +26,7 @@ export class Launcher {
   constructor(
     private readonly serverUrl: string,
     quality: Quality,
-    /** La primera conexión ha fallado: el jugador sigue en el menú. */
+    /** The first connection failed: the player stays in the menu. */
     private readonly onFailed: (message: string) => void,
   ) {
     this.materials = this.loadMaterials(quality);
@@ -42,8 +42,8 @@ export class Launcher {
     return createDungeonMaterials(q, (done, total) => {
       if (gen !== this.materialsGen) return;
       this.texturesReady = done === total;
-      // Solo interesa a quien ya ha pulsado «Entrar» y está esperando.
-      if (this.launching && !this.texturesReady) setStatus(`Tallando la piedra… ${done}/${total}`);
+      // Only matters to someone who has already pressed “Enter” and is waiting.
+      if (this.launching && !this.texturesReady) setStatus(`Carving the stone… ${done}/${total}`);
     });
   }
 
@@ -52,9 +52,9 @@ export class Launcher {
     this.launching = true;
     const screen = $('start-screen');
     screen.inert = true;
-    if (!this.texturesReady) setStatus('Tallando la piedra…');
+    if (!this.texturesReady) setStatus('Carving the stone…');
     const materials = await this.materials;
-    setStatus(mode === 'online' ? 'Conectando…' : '');
+    setStatus(mode === 'online' ? 'Connecting…' : '');
     const session = loadSession();
     const connection: GameConnection =
       mode === 'online'
@@ -79,14 +79,14 @@ export class Launcher {
           game.dispose();
           this.launching = false;
           screen.inert = false;
-          this.onFailed(detail ?? 'No se pudo entrar. Prueba otra vez en un momento.');
+          this.onFailed(detail ?? 'Could not enter. Try again in a moment.');
         }
       },
       loadKeyScheme(),
       materials,
     );
     game.start();
-    // Solo en desarrollo: acceso desde la consola para depurar (window.__game).
+    // Development only: console access for debugging (window.__game).
     if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
   }
 }

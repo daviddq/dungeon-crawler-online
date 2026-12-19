@@ -2,7 +2,7 @@
   "name": "@dungeon/client",
   "version": "0.1.0",
   "private": true,
-  "description": "Cliente 3D (Vite + Three.js + Tailwind).",
+  "description": "3D client (Vite + Three.js + Tailwind).",
   "type": "module",
   "scripts": {
     "dev": "vite",

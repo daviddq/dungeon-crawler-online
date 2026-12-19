@@ -1,4 +1,4 @@
-// Texturas procedurales en Canvas: color + relieve (bumpMap) + rugosidad.
+// Procedural canvas textures: color + relief (bumpMap) + roughness.
 import * as THREE from 'three';
 import { generateStone, type StoneMaps, type StoneOptions } from './stone';
 
@@ -16,7 +16,7 @@ function mulberry32(seed: number) {
   };
 }
 
-/** Ruido de valor 2D periódico (tileable) con interpolación suave. */
+/** Periodic (tileable) 2D value noise with smooth interpolation. */
 function makeNoise(seed: number, period: number) {
   const rnd = mulberry32(seed);
   const grid = new Float32Array(period * period);
@@ -37,7 +37,7 @@ function makeNoise(seed: number, period: number) {
   };
 }
 
-/** fBm tileable sobre una textura de `size` px. */
+/** Tileable fBm over a texture of `size` px. */
 function makeFbm(seed: number, size: number, baseCells: number, octaves: number) {
   const layers = Array.from({ length: octaves }, (_, i) => makeNoise(seed + i * 101, baseCells * 2 ** i));
   return (px: number, py: number) => {
@@ -77,7 +77,7 @@ function newCanvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D, 
   return [c, ctx, ctx.createImageData(size, size)];
 }
 
-/** Tablones de madera con flejes de hierro (puertas). */
+/** Wooden planks with iron straps (doors). */
 function woodDoor(size: number, seed: number): TextureSet {
   const [colorC, colorCtx, colorImg] = newCanvas(size);
   const [bumpC, bumpCtx, bumpImg] = newCanvas(size);
@@ -126,12 +126,12 @@ export type Quality = 'high' | 'low';
 
 export interface DungeonMaterials {
   quality: Quality;
-  /** Variantes de pared (se asignan por casilla para evitar repetición). */
+  /** Wall variants (assigned per tile to avoid repetition). */
   walls: THREE.MeshStandardMaterial[];
   floors: THREE.MeshStandardMaterial[];
   /**
-   * Suelo sin desplazamiento para casillas con objetos planos encima (runa de
-   * salida, placas, rejilla de pinchos): el relieve los atravesaría.
+   * Floor without displacement for tiles with flat objects on top (exit
+   * rune, plates, spike grate): the relief would poke through them.
    */
   floorFlat: THREE.MeshStandardMaterial;
   ceiling: THREE.MeshStandardMaterial;
@@ -169,8 +169,8 @@ function stoneMaterial(maps: StoneMaps, displacementScale: number, quality: Qual
 }
 
 /**
- * Pool de Web Workers para generar la piedra en paralelo sin congelar la UI.
- * Si los workers no están disponibles, se genera en el hilo principal.
+ * Pool of Web Workers to generate the stone in parallel without freezing the UI.
+ * If workers are not available, it is generated on the main thread.
  */
 function generateAll(specs: StoneOptions[], onDone: () => void): Promise<StoneMaps[]> {
   const results: StoneMaps[] = new Array(specs.length);
@@ -212,7 +212,7 @@ function generateAll(specs: StoneOptions[], onDone: () => void): Promise<StoneMa
   });
 }
 
-/** Paletas: piedra caliza gris-beige, algo fría; mortero oscuro terroso. */
+/** Palettes: grey-beige limestone, somewhat cool; dark earthy mortar. */
 const WALL_PALETTE: RGB[] = [
   [134, 128, 116],
   [122, 119, 112],
@@ -230,8 +230,8 @@ const CEIL_PALETTE: RGB[] = [
 ];
 
 /**
- * Genera los materiales de la mazmorra. La piedra se talla en Web Workers
- * (~0,6 s por textura de 1024 px, en paralelo) mientras se muestra el menú.
+ * Generates the dungeon's materials. The stone is carved in Web Workers
+ * (~0.6 s per 1024 px texture, in parallel) while the menu is shown.
  */
 export async function createDungeonMaterials(
   quality: Quality = 'high',
@@ -244,7 +244,7 @@ export async function createDungeonMaterials(
     width: size,
     height: size,
     seed: 101 + v * 37,
-    // Hileras de arriba a abajo; la inferior (zócalo) más alta.
+    // Courses from top to bottom; the lowest (plinth) is taller.
     rows: [0.17, 0.2, 0.19, 0.2, 0.24].map((r, i) => r * (0.92 + ((v * 7 + i * 13) % 10) / 60)),
     blockWidth: [0.26, 0.58],
     joint: 7 * (size / 1024),
@@ -311,7 +311,7 @@ export async function createDungeonMaterials(
   const floorFlat = floor0.clone();
   floorFlat.displacementMap = null;
   floorFlat.displacementScale = 0;
-  // La placa es una losa suelta: mismos mapas que el suelo, sin desplazamiento.
+  // The plate is a loose slab: same maps as the floor, no displacement.
   const plate = new THREE.MeshStandardMaterial({
     map: floor0.map, normalMap: floor0.normalMap, roughnessMap: floor0.roughnessMap,
     roughness: 0.9, color: 0xb0a492, emissive: new THREE.Color(0x000000),

@@ -1,60 +1,60 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Editor de mazmorras · Dungeon Crawler Online</title>
+    <title>Dungeon editor · Dungeon Crawler Online</title>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗺️</text></svg>" />
   </head>
   <body class="h-screen overflow-hidden bg-[radial-gradient(ellipse_at_center,#2a1a0e_0%,#000_75%)] font-medieval text-stone-200">
     <div class="flex h-full gap-3 p-3">
-      <!-- Izquierda: cuenta, mazmorras y acciones -->
+      <!-- Left: account, dungeons and actions -->
       <aside class="panel flex w-72 shrink-0 flex-col gap-3 overflow-y-auto p-4">
         <div>
           <h1 class="text-xl font-bold tracking-[0.15em] text-amber-300">EDITOR</h1>
-          <a id="back-link" href="index.html" class="text-xs text-amber-400 hover:text-amber-200">← Volver al juego</a>
+          <a id="back-link" href="index.html" class="text-xs text-amber-400 hover:text-amber-200">← Back to the game</a>
         </div>
 
         <section>
-          <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Cuenta</div>
+          <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Account</div>
           <div id="account-box"></div>
         </section>
 
         <section>
           <div class="mb-1 flex items-baseline justify-between text-xs uppercase tracking-widest text-amber-200/80">
-            <span>Mis mazmorras</span>
-            <button id="new-btn" class="normal-case tracking-normal text-amber-400 hover:text-amber-200">+ Nueva</button>
+            <span>My dungeons</span>
+            <button id="new-btn" class="normal-case tracking-normal text-amber-400 hover:text-amber-200">+ New</button>
           </div>
           <div id="my-list" class="flex max-h-48 flex-col gap-1 overflow-y-auto text-sm"></div>
         </section>
 
         <section>
-          <label class="mb-1 block text-xs uppercase tracking-widest text-amber-200/80" for="title-input">Nombre</label>
+          <label class="mb-1 block text-xs uppercase tracking-widest text-amber-200/80" for="title-input">Name</label>
           <input id="title-input" maxlength="48" class="mb-2 w-full rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1.5 text-sm text-stone-100 outline-none focus:border-amber-500" />
-          <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Tamaño</div>
+          <div class="mb-1 text-xs uppercase tracking-widest text-amber-200/80">Size</div>
           <div class="mb-2 flex items-center gap-2 text-sm">
             <input id="width-input" type="number" min="5" max="128" class="w-16 rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1 text-stone-100" />
             <span>×</span>
             <input id="height-input" type="number" min="5" max="128" class="w-16 rounded-sm border border-amber-900/60 bg-black/60 px-2 py-1 text-stone-100" />
-            <button id="resize-btn" class="ed-btn">Aplicar</button>
+            <button id="resize-btn" class="ed-btn">Apply</button>
           </div>
           <div id="doc-status" class="text-xs text-stone-400"></div>
         </section>
 
         <section class="grid grid-cols-2 gap-2">
-          <button id="save-btn" class="ed-btn ed-primary col-span-2">Guardar</button>
-          <button id="test-btn" class="ed-btn" title="Juega el mapa en este navegador, sin servidor">Probar offline</button>
-          <button id="validate-btn" class="ed-btn" title="Supérala online para publicarla">Validar online</button>
-          <button id="export-btn" class="ed-btn">Exportar JSON</button>
-          <button id="import-btn" class="ed-btn">Importar JSON</button>
-          <button id="delete-btn" class="ed-btn col-span-2 border-red-900/80 text-red-200 hover:bg-red-950/60">Eliminar</button>
+          <button id="save-btn" class="ed-btn ed-primary col-span-2">Save</button>
+          <button id="test-btn" class="ed-btn" title="Play the map in this browser, without a server">Test offline</button>
+          <button id="validate-btn" class="ed-btn" title="Clear it online to publish it">Validate online</button>
+          <button id="export-btn" class="ed-btn">Export JSON</button>
+          <button id="import-btn" class="ed-btn">Import JSON</button>
+          <button id="delete-btn" class="ed-btn col-span-2 border-red-900/80 text-red-200 hover:bg-red-950/60">Delete</button>
           <input id="import-file" type="file" accept="application/json,.json" class="hidden" />
         </section>
         <div id="message" class="min-h-10 text-sm"></div>
       </aside>
 
-      <!-- Centro: herramientas y mapa -->
+      <!-- Center: tools and map -->
       <main class="flex min-w-0 flex-1 flex-col gap-3">
         <div id="tools" class="panel flex flex-wrap gap-1 p-2"></div>
         <div id="brushes" class="flex flex-wrap gap-1 px-1"></div>
@@ -62,18 +62,18 @@
         <div id="canvas-wrap" class="panel flex min-h-0 flex-1 overflow-auto p-3">
           <canvas id="map-canvas" class="m-auto shrink-0 cursor-crosshair select-none"></canvas>
         </div>
-        <div class="px-1 text-[11px] text-stone-500">Clic: usar herramienta · Arrastrar: pintar · Mayús + arrastrar: rectángulo · Clic derecho: borrar objeto · Ctrl+Z / Ctrl+Y: deshacer / rehacer · Teclas de las herramientas entre corchetes</div>
+        <div class="px-1 text-[11px] text-stone-500">Click: use tool · Drag: paint · Shift + drag: rectangle · Right click: delete object · Ctrl+Z / Ctrl+Y: undo / redo · Tool keys in brackets</div>
       </main>
 
-      <!-- Derecha: problemas -->
+      <!-- Right: inspector and issues -->
       <aside class="panel flex w-80 shrink-0 flex-col gap-2 overflow-y-auto p-4">
         <div class="text-xs uppercase tracking-widest text-amber-200/80">Inspector</div>
         <div id="inspector" class="border-b border-amber-900/50 pb-2"></div>
-        <div class="text-xs uppercase tracking-widest text-amber-200/80">Problemas</div>
+        <div class="text-xs uppercase tracking-widest text-amber-200/80">Issues</div>
         <div id="issues" class="flex flex-col gap-1 text-sm"></div>
         <div class="mt-auto border-t border-amber-900/50 pt-3 text-[11px] leading-relaxed text-stone-500">
-          <p class="mb-1">Para <b class="text-stone-300">publicar</b> una mazmorra: guárdala, pulsa «Validar online» y llega a la salida tú solo. Cualquier cambio posterior la vuelve a dejar en borrador.</p>
-          <p>Las puertas sin enlaces se abren a mano (F). Una puerta enlazada se abre cuando se cumplen <b class="text-stone-300">todas</b> (o <b class="text-stone-300">cualquiera</b>) de sus condiciones; un enlace rojo pide el disparador inactivo. Las cerraduras gastan una llave de su color.</p>
+          <p class="mb-1">To <b class="text-stone-300">publish</b> a dungeon: save it, click “Validate online” and reach the exit on your own. Any later change puts it back to draft.</p>
+          <p>Doors without links are opened by hand (F). A linked door opens when <b class="text-stone-300">all</b> (or <b class="text-stone-300">any</b>) of its conditions are met; a red link requires the trigger to be inactive. Locks consume a key of their color.</p>
         </div>
       </aside>
     </div>

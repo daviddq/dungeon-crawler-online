@@ -1,11 +1,11 @@
-// Sonido procedural con Web Audio: todo se sintetiza en el navegador (ruido
-// filtrado y osciladores con envolvente), sin archivos que descargar.
-// Los sonidos con posición se atenúan con la distancia y se panoramizan según
-// hacia dónde mira el jugador.
+// Procedural sound with Web Audio: everything is synthesized in the browser (filtered
+// noise and oscillators with envelopes), with no files to download.
+// Positional sounds fade with distance and are panned according to
+// where the player is facing.
 import { DIR_VECTORS, type Direction, type DungeonMap, type EnemyType } from '@dungeon/shared';
 
 const MUTE_KEY = 'dungeon.muted';
-/** Más allá de esta distancia (casillas) no se oye nada. */
+/** Beyond this distance (tiles) nothing is heard. */
 const MAX_HEAR_TILES = 11;
 
 export interface Pos {
@@ -21,7 +21,7 @@ interface ToneOpts {
   gain: number;
   attack?: number;
   delay?: number;
-  /** Filtro paso bajo opcional (Hz). */
+  /** Optional low-pass filter (Hz). */
   lowpass?: number;
 }
 
@@ -36,7 +36,7 @@ interface NoiseOpts {
   delay?: number;
 }
 
-/** Peso de las pisadas de cada enemigo (y si suenan a hueso). */
+/** Footstep weight of each enemy (and whether they sound like bone). */
 const ENEMY_STEP: Record<EnemyType, number> = { SKELETON: 0.7, RAT: 0.35, OGRE: 1.6, CULTIST: 0.8 };
 
 export class Sfx {
@@ -52,7 +52,7 @@ export class Sfx {
 
   constructor() {
     this.muted = localStorage.getItem(MUTE_KEY) === '1';
-    // Los navegadores solo dejan arrancar el audio tras un gesto del usuario.
+    // Browsers only allow audio to start after a user gesture.
     const resume = () => this.resumeAudio();
     window.addEventListener('pointerdown', resume);
     window.addEventListener('keydown', resume);
@@ -79,7 +79,7 @@ export class Sfx {
     return this.muted;
   }
 
-  /** Posiciones de palancas, placas, puertas, cofres, objetos y antorchas. */
+  /** Positions of levers, plates, doors, chests, items and torches. */
   setMap(map: DungeonMap): void {
     this.positions.clear();
     this.torches = [];
@@ -103,7 +103,7 @@ export class Sfx {
     this.listener = { x, y, facing };
   }
 
-  // ------------------------------------------------------------ primitivas
+  // ------------------------------------------------------------ primitives
   private makeNoise(): AudioBuffer {
     const ctx = this.ctx as AudioContext;
     const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -112,7 +112,7 @@ export class Sfx {
     return buf;
   }
 
-  /** Salida para un sonido en `at` (o sin posición). null si está demasiado lejos o no hay audio. */
+  /** Output for a sound at `at` (or without a position). null if too far away or there is no audio. */
   private out(at?: Pos): AudioNode | null {
     const ctx = this.ctx;
     if (!ctx || !this.master || this.muted) return null;
@@ -124,7 +124,7 @@ export class Sfx {
     const gain = ctx.createGain();
     gain.gain.value = 1 / (1 + 0.3 * d * d);
     const f = DIR_VECTORS[this.listener.facing];
-    // Derecha del oyente: el vector de mirada girado 90° (y crece hacia el sur).
+    // Listener's right: the gaze vector rotated 90° (y grows to the south).
     const pan = d < 0.5 ? 0 : Math.max(-1, Math.min(1, (rx * -f.dy + ry * f.dx) / d)) * 0.8;
     const panner = ctx.createStereoPanner();
     panner.pan.value = pan;
@@ -176,13 +176,13 @@ export class Sfx {
     src.stop(t + o.dur + 0.05);
   }
 
-  // ------------------------------------------------------------ ambiente
+  // ------------------------------------------------------------ ambience
   private startAmbience(): void {
     const ctx = this.ctx as AudioContext;
     const amb = ctx.createGain();
     amb.gain.value = 0.05;
     amb.connect(this.master as GainNode);
-    // Zumbido grave de la roca: dos senos casi iguales que baten despacio.
+    // Low rock hum: two nearly equal sines that slowly beat.
     for (const f of [55, 55.6, 110.3]) {
       const osc = ctx.createOscillator();
       osc.frequency.value = f;
@@ -191,7 +191,7 @@ export class Sfx {
       osc.connect(g).connect(amb);
       osc.start();
     }
-    // Corriente de aire: ruido muy filtrado que sube y baja.
+    // Draft: heavily filtered noise that rises and falls.
     const air = ctx.createBufferSource();
     air.buffer = this.noiseBuf;
     air.loop = true;
@@ -210,7 +210,7 @@ export class Sfx {
     lfo.start();
   }
 
-  /** Llamar en cada frame: goteos al azar y el chisporroteo de las antorchas cercanas. */
+  /** Call every frame: random drips and the crackle of nearby torches. */
   update(nowMs: number): void {
     if (!this.ctx || this.muted) return;
     if (nowMs >= this.nextDrip) {
@@ -241,8 +241,8 @@ export class Sfx {
     }
   }
 
-  // ------------------------------------------------------------ sonidos
-  /** Pisada; `weight` 1 = jugador, más = más pesado. */
+  // ------------------------------------------------------------ sounds
+  /** Footstep; `weight` 1 = player, more = heavier. */
   step(at?: Pos, weight = 1): void {
     const out = this.out(at);
     if (!out) return;
@@ -290,7 +290,7 @@ export class Sfx {
     this.noise(out, { dur: 0.05, gain: 0.25 * gain, filter: 'highpass', f0: 3000 });
   }
 
-  /** Bendición: un acorde limpio que se abre. */
+  /** Blessing: a clean chord that opens up. */
   ward(at?: Pos): void {
     const out = this.out(at);
     if (!out) return;
@@ -298,7 +298,7 @@ export class Sfx {
     this.noise(out, { dur: 0.6, gain: 0.05, filter: 'bandpass', f0: 2500, f1: 6000, q: 1.5, attack: 0.15 });
   }
 
-  /** Embestida o paso atrás: aire y dos pisadas rápidas. */
+  /** Charge or step back: air and two quick footsteps. */
   dash(at?: Pos): void {
     const out = this.out(at);
     if (!out) return;
@@ -306,7 +306,7 @@ export class Sfx {
     for (const delay of [0.02, 0.12]) this.tone(out, { f0: 90, f1: 48, dur: 0.1, gain: 0.35, delay });
   }
 
-  /** Salto del mago: un silbido que se encoge y reaparece. */
+  /** Mage's jump: a whistle that shrinks and reappears. */
   blink(at?: Pos): void {
     const out = this.out(at);
     if (!out) return;
@@ -315,7 +315,7 @@ export class Sfx {
     this.noise(out, { dur: 0.25, gain: 0.1, filter: 'bandpass', f0: 4000, f1: 900, q: 2 });
   }
 
-  /** Hacha o flecha. */
+  /** Axe or arrow. */
   throwWeapon(at?: Pos): void {
     const out = this.out(at);
     if (!out) return;
@@ -374,7 +374,7 @@ export class Sfx {
         this.noise(out, { dur: 0.6, gain: 0.06, filter: 'bandpass', f0: 1500, q: 2, attack: 0.2 });
         break;
       default:
-        // Esqueleto: traqueteo de huesos.
+        // Skeleton: rattling of bones.
         for (let i = 0; i < 6; i++) this.noise(out, { dur: 0.03, gain: 0.16, filter: 'bandpass', f0: 1800 + Math.random() * 1500, q: 4, delay: i * 0.045 });
     }
   }
@@ -419,7 +419,7 @@ export class Sfx {
     const out = this.out(at);
     if (!out) return;
     if (kind === 'WALL') {
-      // Piedra arrastrada: rumor grave durante todo el movimiento y algún chasquido.
+      // Dragged stone: low rumble throughout the whole movement and an occasional click.
       this.noise(out, { dur: 2.6, gain: 0.55, filter: 'lowpass', f0: 280, attack: 0.3 });
       this.tone(out, { f0: 46, f1: 40, dur: 2.6, gain: 0.3, attack: 0.3 });
       for (let i = 0; i < 7; i++) {
@@ -429,7 +429,7 @@ export class Sfx {
       return;
     }
     if (kind === 'PORTCULLIS') {
-      // Cadenas: un tren de chasquidos metálicos; al caer, un golpe de hierro.
+      // Chains: a train of metallic clicks; when it falls, an iron thud.
       const n = isOpen ? 16 : 6;
       for (let i = 0; i < n; i++) {
         this.tone(out, { type: 'triangle', f0: 1800 + Math.random() * 2200, dur: 0.05, gain: 0.05, delay: i * (isOpen ? 0.07 : 0.03) });
@@ -441,7 +441,7 @@ export class Sfx {
       return;
     }
     if (isOpen) {
-      // Chirrido de goznes: diente de sierra filtrado que sube despacio.
+      // Squeaking hinges: filtered sawtooth that rises slowly.
       this.tone(out, { type: 'sawtooth', f0: 120, f1: 210, dur: 0.9, gain: 0.07, attack: 0.1, lowpass: 900 });
       this.tone(out, { type: 'sawtooth', f0: 181, f1: 300, dur: 0.7, gain: 0.04, attack: 0.15, lowpass: 1200 });
     } else {

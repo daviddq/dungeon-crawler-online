@@ -15,7 +15,7 @@ import {
 } from '../src/index.ts';
 
 /**
- * Pasillo de 9x5:
+ * 9x5 room:
  *   #########
  *   #.......#   y=1
  *   #.......#   y=2
@@ -25,7 +25,7 @@ import {
 function room(extra: Partial<DungeonMapData> = {}): DungeonMapData {
   return {
     version: 1,
-    name: 'Sala de pruebas',
+    name: 'Test Room',
     width: 9,
     height: 5,
     rows: ['#########', '#.......#', '#.......#', '#.......#', '#########'],
@@ -43,7 +43,7 @@ function place(p: Entity, x: number, y: number, facing: Entity['facing']) {
   p.facing = facing;
 }
 
-test('una puerta con "!placa" empieza abierta y se cierra al pisar la placa', () => {
+test('a door with "!plate" starts open and closes when the plate is stepped on', () => {
   const s = sim(room({
     plates: [{ id: 'trap', x: 3, y: 2, targetId: 'd', mode: 'LATCH' }],
     doors: [{ id: 'd', x: 5, y: 2, kind: 'PORTCULLIS', lockedBy: ['!trap'] }],
@@ -55,12 +55,12 @@ test('una puerta con "!placa" empieza abierta y se cierra al pisar la placa', ()
   s.handleCommand('p', { type: 'MOVE', dir: 'FORWARD' }, 1000);
   assert.equal(s.triggers.trap, true);
   assert.equal(s.map.doors.get('d')?.isOpen, false);
-  // LATCH: no se vuelve a abrir al salir.
+  // LATCH: it does not reopen when leaving.
   s.handleCommand('p', { type: 'MOVE', dir: 'BACKWARD' }, 2000);
   assert.equal(s.map.doors.get('d')?.isOpen, false);
 });
 
-test('una puerta puede exigir dos placas y varias palancas (y combinaciones con "!")', () => {
+test('a door can require two plates and several levers (and combinations with "!")', () => {
   const s = sim(room({
     levers: [
       { id: 'l1', x: 2, y: 0, face: 'S', targetId: 'd' },
@@ -85,14 +85,14 @@ test('una puerta puede exigir dos placas y varias palancas (y combinaciones con 
   pull(2, 1000);
   pull(3, 2000);
   stepOn(2, 3000);
-  assert.equal(s.map.doors.get('d')?.isOpen, false, 'falta una placa');
+  assert.equal(s.map.doors.get('d')?.isOpen, false, 'one plate is missing');
   stepOn(3, 4000);
   assert.equal(s.map.doors.get('d')?.isOpen, true);
-  pull(4, 5000); // l3 debe estar abajo
+  pull(4, 5000); // l3 must be down
   assert.equal(s.map.doors.get('d')?.isOpen, false);
 });
 
-test('lógica ANY: basta con una condición', () => {
+test('ANY logic: one condition is enough', () => {
   const s = sim(room({
     levers: [
       { id: 'l1', x: 2, y: 0, face: 'S', targetId: 'd' },
@@ -106,7 +106,7 @@ test('lógica ANY: basta con una condición', () => {
   assert.equal(s.map.doors.get('d')?.isOpen, true);
 });
 
-test('una palanca temporizada vuelve sola y cierra la puerta', () => {
+test('a timed lever returns by itself and closes the door', () => {
   const s = sim(room({
     levers: [{ id: 'l1', x: 2, y: 0, face: 'S', targetId: 'd', timer: 3 }],
     doors: [{ id: 'd', x: 6, y: 2, lockedBy: ['l1'] }],
@@ -123,7 +123,7 @@ test('una palanca temporizada vuelve sola y cierra la puerta', () => {
   assert.equal(s.map.doors.get('d')?.isOpen, false);
 });
 
-test('una placa HOLD con temporizador sigue activa unos segundos tras soltarla', () => {
+test('a HOLD plate with a timer stays active for a few seconds after being released', () => {
   const s = sim(room({
     plates: [{ id: 'p1', x: 3, y: 2, targetId: 'd', mode: 'HOLD', timer: 2 }],
     doors: [{ id: 'd', x: 6, y: 2, lockedBy: ['p1'] }],
@@ -140,7 +140,7 @@ test('una placa HOLD con temporizador sigue activa unos segundos tras soltarla',
   assert.equal(s.map.doors.get('d')?.isOpen, false);
 });
 
-test('llaves: la cerradura exige la llave de su color y la gasta', () => {
+test('keys: the lock requires the key of its color and consumes it', () => {
   const s = sim(room({
     items: [
       { id: 'k1', x: 2, y: 1, type: 'KEY', key: 'BLUE' },
@@ -151,26 +151,26 @@ test('llaves: la cerradura exige la llave de su color y la gasta', () => {
   const p = s.addPlayer('p', 'Ana', 'WARRIOR');
   place(p, 4, 2, 'E');
   s.handleCommand('p', { type: 'INTERACT' }, 500);
-  assert.equal(s.map.doors.get('d')?.isOpen, false, 'sin llave no abre');
+  assert.equal(s.map.doors.get('d')?.isOpen, false, 'does not open without a key');
   place(p, 1, 1, 'E');
-  s.handleCommand('p', { type: 'MOVE', dir: 'FORWARD' }, 1000); // recoge la llave azul
-  s.handleCommand('p', { type: 'MOVE', dir: 'FORWARD' }, 2000); // y el oro
+  s.handleCommand('p', { type: 'MOVE', dir: 'FORWARD' }, 1000); // picks up the blue key
+  s.handleCommand('p', { type: 'MOVE', dir: 'FORWARD' }, 2000); // and the gold
   assert.equal(s.loot.keys.BLUE, 1);
   assert.equal(s.loot.gold, 40);
   assert.ok(s.snapshot().used.includes('k1'));
   place(p, 4, 2, 'E');
   s.handleCommand('p', { type: 'INTERACT' }, 2500);
-  assert.equal(s.map.doors.get('d')?.isOpen, false, 'la azul no abre la roja');
+  assert.equal(s.map.doors.get('d')?.isOpen, false, 'the blue key does not open the red lock');
   place(p, 4, 1, 'E');
   s.handleCommand('p', { type: 'INTERACT' }, 3000);
   assert.equal(s.map.doors.get('d2')?.isOpen, true);
   assert.equal(s.loot.keys.BLUE, 0);
-  // Ya abierta con su llave, se maneja como una puerta normal.
+  // Once opened with its key, it behaves like a normal door.
   s.handleCommand('p', { type: 'INTERACT' }, 3500);
   assert.equal(s.map.doors.get('d2')?.isOpen, false);
 });
 
-test('cofres: bloquean el paso y dan su contenido una sola vez', () => {
+test('chests: they block the way and give their contents only once', () => {
   const s = sim(room({
     chests: [{ id: 'c1', x: 4, y: 2, facing: 'W', gold: 75, key: 'GOLD', potion: true }],
   }));
@@ -183,10 +183,10 @@ test('cofres: bloquean el paso y dan su contenido una sola vez', () => {
   assert.equal(s.loot.keys.GOLD, 1);
   assert.equal(p.hp, 90);
   s.handleCommand('p', { type: 'INTERACT' }, 2000);
-  assert.equal(s.loot.gold, 75, 'no se abre dos veces');
+  assert.equal(s.loot.gold, 75, 'it does not open twice');
 });
 
-test('una poción del suelo no se gasta con la salud al máximo', () => {
+test('a potion on the floor is not used up at full health', () => {
   const s = sim(room({ items: [{ id: 'pot', x: 3, y: 2, type: 'POTION' }] }));
   const p = s.addPlayer('p', 'Ana', 'WARRIOR');
   place(p, 2, 2, 'E');
@@ -199,19 +199,19 @@ test('una poción del suelo no se gasta con la salud al máximo', () => {
   assert.equal(p.hp, 50);
 });
 
-test('el acólito dispara en línea recta; salir de la línea esquiva el rayo', () => {
+test('the acolyte fires in a straight line; leaving the line dodges the ray', () => {
   const s = sim(room({ enemies: [{ id: 'c', type: 'CULTIST', x: 6, y: 2, facing: 'W' }] }));
   const p = s.addPlayer('p', 'Ana', 'WARRIOR');
-  place(p, 2, 2, 'E'); // a 4 casillas, alineado
+  place(p, 2, 2, 'E'); // 4 tiles away, aligned
   let t = 0;
   let windup = false;
   for (; t < 6000 && !windup; t += 50) {
     s.update(t);
     windup = s.drainEvents().some((e) => e.type === 'WINDUP');
   }
-  assert.ok(windup, 'debería preparar el rayo');
-  assert.equal(s.getEntity('c')?.x, 6, 'con tiro limpio no se acerca');
-  place(p, 2, 1, 'E'); // fuera de la línea
+  assert.ok(windup, 'it should wind up the ray');
+  assert.equal(s.getEntity('c')?.x, 6, 'with a clear shot it does not approach');
+  place(p, 2, 1, 'E'); // out of the line
   let projectile = false;
   for (let i = 0; i < 30; i++) {
     s.update((t += 50));
@@ -221,7 +221,7 @@ test('el acólito dispara en línea recta; salir de la línea esquiva el rayo', 
   assert.equal(p.hp, p.maxHp);
 });
 
-test('el rayo del acólito impacta si sigues en la línea, y los cofres cubren', () => {
+test('the acolyte ray hits if you stay in the line, and chests give cover', () => {
   const s = sim(room({ enemies: [{ id: 'c', type: 'CULTIST', x: 6, y: 2, facing: 'W' }] }));
   const p = s.addPlayer('p', 'Ana', 'WARRIOR');
   place(p, 2, 2, 'E');
@@ -237,7 +237,7 @@ test('el rayo del acólito impacta si sigues en la línea, y los cofres cubren',
   assert.equal(q.hp, q.maxHp);
 });
 
-test('derrotar a un enemigo da oro al grupo', () => {
+test('defeating an enemy gives gold to the party', () => {
   const s = sim(room({ enemies: [{ id: 'r', type: 'RAT', x: 4, y: 2, facing: 'W' }] }));
   const p = s.addPlayer('p', 'Ana', 'WARRIOR');
   place(p, 3, 2, 'E');
@@ -248,7 +248,7 @@ test('derrotar a un enemigo da oro al grupo', () => {
   assert.equal(s.loot.gold, 1);
 });
 
-test('validateDungeonData rechaza tipos desconocidos y normalize conserva lo nuevo', () => {
+test('validateDungeonData rejects unknown types and normalize keeps the new fields', () => {
   assert.throws(() => validateDungeonData(room({ enemies: [{ id: 'x', type: 'DRAGON' as 'RAT', x: 3, y: 2, facing: 'N' }] })), MapValidationError);
   assert.throws(() => validateDungeonData(room({ items: [{ id: 'x', type: 'KEY', x: 3, y: 2 }] })), MapValidationError);
   assert.throws(() => validateDungeonData(room({ levers: [{ id: 'l', x: 2, y: 0, face: 'S', targetId: '', timer: 999 }] })), MapValidationError);
@@ -269,8 +269,8 @@ test('validateDungeonData rechaza tipos desconocidos y normalize conserva lo nue
   assert.deepEqual(lintDungeon(n).filter((i) => i.level === 'error'), []);
 });
 
-test('lint: cerraduras sin llave, puertas mixtas y salida tras una cerradura', () => {
-  // Pared en x=5 con la puerta roja como único paso; la llave está al otro lado.
+test('lint: locks without a key, mixed doors and an exit behind a lock', () => {
+  // Wall at x=5 with the red door as the only way through; the key is on the other side.
   const walled = room({
     rows: ['#########', '#....#..#', '#.......#', '#....#..#', '#########'],
     doors: [{ id: 'd', x: 5, y: 2, key: 'RED', lockedBy: ['l'] }],
@@ -278,18 +278,18 @@ test('lint: cerraduras sin llave, puertas mixtas y salida tras una cerradura', (
     items: [{ id: 'k', x: 6, y: 1, type: 'KEY', key: 'RED' }],
   });
   const issues = lintDungeon(walled);
-  assert.ok(issues.some((i) => i.level === 'error' && i.message.includes('cerradura y mecanismos')));
+  assert.ok(issues.some((i) => i.level === 'error' && i.message.includes('both a lock and mechanisms')));
   walled.doors = [{ id: 'd', x: 5, y: 2, key: 'RED' }];
   walled.levers = [];
   const msgs = lintDungeon(walled).map((i) => i.message);
-  assert.ok(msgs.some((m) => m.includes('llaves suficientes')), 'la llave está detrás de su propia cerradura');
+  assert.ok(msgs.some((m) => m.includes('enough keys')), 'the key is behind its own lock');
   walled.items = [{ id: 'k', x: 2, y: 1, type: 'KEY', key: 'RED' }];
-  assert.ok(!lintDungeon(walled).some((i) => i.message.includes('llaves suficientes')));
+  assert.ok(!lintDungeon(walled).some((i) => i.message.includes('enough keys')));
   walled.items = [];
-  assert.ok(lintDungeon(walled).some((i) => i.message.includes('Cerraduras de rubí')));
+  assert.ok(lintDungeon(walled).some((i) => i.message.includes('Ruby locks')));
 });
 
-test('placas: "solo jugadores" ignora a los enemigos y "solo enemigos" a los jugadores', () => {
+test('plates: "players only" ignores enemies and "enemies only" ignores players', () => {
   const s = sim(room({
     plates: [
       { id: 'pj', x: 3, y: 1, targetId: 'd1', by: 'PLAYERS' },
@@ -304,7 +304,7 @@ test('placas: "solo jugadores" ignora a los enemigos y "solo enemigos" a los jug
   const p = s.addPlayer('p', 'Ana', 'WARRIOR');
   const rat = s.entities.find((e) => e.id === 'e')!;
   s.update(10);
-  assert.equal(s.triggers.pj, false, 'la rata no hunde la placa de jugadores');
+  assert.equal(s.triggers.pj, false, 'the rat does not press the players plate');
   place(rat, 3, 3, 'N');
   place(p, 3, 1, 'S');
   s.update(20);
@@ -314,17 +314,17 @@ test('placas: "solo jugadores" ignora a los enemigos y "solo enemigos" a los jug
   place(rat, 4, 3, 'N');
   place(p, 3, 3, 'N');
   s.update(30);
-  assert.equal(s.triggers.pe, false, 'el jugador no hunde la placa de enemigos');
-  // validación y normalización
+  assert.equal(s.triggers.pe, false, 'the player does not press the enemies plate');
+  // validation and normalization
   const data = room({ plates: [{ id: 'x', x: 3, y: 2, targetId: 'd', by: 'NOBODY' as never }] });
   assert.throws(() => validateDungeonData(data), MapValidationError);
   const n = normalizeDungeonData(room({ plates: [{ id: 'x', x: 3, y: 2, targetId: 'd', by: 'ENEMIES' }, { id: 'y', x: 4, y: 2, targetId: 'd', by: 'ANY' }] }));
   assert.equal(n.plates?.[0]?.by, 'ENEMIES');
   assert.equal(n.plates?.[1]?.by, undefined);
-  assert.ok(lintDungeon(n).some((i) => i.message.includes('solo para enemigos')));
+  assert.ok(lintDungeon(n).some((i) => i.message.includes('for enemies only')));
 });
 
-test('muro móvil: parece un muro, no se abre a mano y retrocede con su palanca', () => {
+test('moving wall: looks like a wall, cannot be opened by hand and recedes with its lever', () => {
   const s = sim(room({
     levers: [{ id: 'l1', x: 2, y: 0, face: 'S', targetId: 'w' }],
     plates: [{ id: 'pl', x: 3, y: 3, targetId: 'w2', mode: 'LATCH' }],
@@ -334,20 +334,20 @@ test('muro móvil: parece un muro, no se abre a mano y retrocede con su palanca'
     ],
   }));
   assert.equal(s.map.doors.get('w')?.isOpen, false);
-  assert.equal(blocksSight(s.map, 5, 2), true, 'tapa la vista como un muro');
+  assert.equal(blocksSight(s.map, 5, 2), true, 'blocks the view like a wall');
   const p = s.addPlayer('p', 'Ana', 'WARRIOR');
-  // F delante del muro: no se abre.
+  // F in front of the wall: it does not open.
   place(p, 4, 2, 'E');
   s.drainEvents();
   s.handleCommand('p', { type: 'INTERACT' }, 500);
   assert.equal(s.map.doors.get('w')?.isOpen, false);
-  assert.ok(s.drainEvents().some((e) => e.type === 'LOG' && e.text.includes('Solo es piedra')));
+  assert.ok(s.drainEvents().some((e) => e.type === 'LOG' && e.text.includes('Just stone')));
   assert.equal(canMoveTo(s.map, s.entities, 5, 2).ok, false);
-  // La palanca lo mueve.
+  // The lever moves it.
   place(p, 2, 1, 'N');
   s.handleCommand('p', { type: 'INTERACT' }, 1000);
   assert.equal(s.map.doors.get('w')?.isOpen, true);
-  // Mientras retrocede y se hunde sigue ocupando la casilla.
+  // While it recedes and sinks it still occupies the tile.
   assert.equal(canMoveTo(s.map, s.entities, 5, 2).ok, false);
   assert.equal(blocksSight(s.map, 5, 2), true);
   s.update(1000 + MOVING_WALL_MS - 1);
@@ -355,15 +355,15 @@ test('muro móvil: parece un muro, no se abre a mano y retrocede con su palanca'
   s.update(1000 + MOVING_WALL_MS);
   assert.equal(blocksSight(s.map, 5, 2), false);
   assert.equal(canMoveTo(s.map, s.entities, 5, 2).ok, true);
-  assert.ok(s.drainEvents().some((e) => e.type === 'LOG' && e.text.includes('Un muro retrocede')));
-  // Con "!placa" empieza abierto y emerge al pisarla.
+  assert.ok(s.drainEvents().some((e) => e.type === 'LOG' && e.text.includes('A wall recedes')));
+  // With "!plate" it starts open and emerges when the plate is stepped on.
   assert.equal(s.map.doors.get('w2')?.isOpen, true);
   place(p, 3, 2, 'S');
   s.handleCommand('p', { type: 'MOVE', dir: 'FORWARD' }, 5000);
   assert.equal(s.map.doors.get('w2')?.isOpen, false);
 });
 
-test('muro móvil: la dirección es la del mapa, o lejos de su primer vecino abierto', () => {
+test('moving wall: the direction is the map\'s, or away from its first open neighbor', () => {
   const s = sim(room({
     levers: [{ id: 'l1', x: 2, y: 0, face: 'S', targetId: 'w' }],
     doors: [
@@ -372,21 +372,21 @@ test('muro móvil: la dirección es la del mapa, o lejos de su primer vecino abi
     ],
   }));
   assert.equal(s.map.doors.get('w')?.slide, 'W');
-  // (7,1): el norte es muro y el este también; el primer vecino abierto es el sur.
+  // (7,1): north is wall and so is east; the first open neighbor is south.
   assert.equal(s.map.doors.get('w2')?.slide, 'N');
   assert.throws(() => validateDungeonData(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'WALL', slide: 'UP' as never }] })), MapValidationError);
   const n = normalizeDungeonData(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'WALL', slide: 'E' }, { id: 'd', x: 3, y: 2, slide: 'E' }] }));
   assert.equal(n.doors?.[0]?.slide, 'E');
-  assert.equal(n.doors?.[1]?.slide, undefined, 'solo los muros móviles guardan dirección');
+  assert.equal(n.doors?.[1]?.slide, undefined, 'only moving walls store a direction');
 });
 
-test('muro móvil: validación, normalización y lint', () => {
+test('moving wall: validation, normalization and lint', () => {
   assert.throws(() => validateDungeonData(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'WALL', key: 'RED' }] })), MapValidationError);
   assert.throws(() => validateDungeonData(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'ROCK' as never }] })), MapValidationError);
   const n = normalizeDungeonData(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'WALL', isOpen: true }] }));
   assert.equal(n.doors?.[0]?.kind, 'WALL');
-  assert.equal(n.doors?.[0]?.isOpen, undefined, 'un muro sin enlaces no empieza abierto');
-  assert.ok(lintDungeon(n).some((i) => i.level === 'warning' && i.message.includes('nunca se moverá')));
+  assert.equal(n.doors?.[0]?.isOpen, undefined, 'a wall with no links does not start open');
+  assert.ok(lintDungeon(n).some((i) => i.level === 'warning' && i.message.includes('will never move')));
   const s = sim(room({ doors: [{ id: 'w', x: 5, y: 2, kind: 'WALL', isOpen: true }] }));
   assert.equal(s.map.doors.get('w')?.isOpen, false);
 });

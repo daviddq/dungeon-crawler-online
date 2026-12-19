@@ -1,6 +1,6 @@
-// Adónde se puede ir: el mundo, las mazmorras publicadas y las del jugador.
-// Sin servidor (modo offline o servidor caído) queda el mundo generado, que es
-// el mismo que siembra el servidor, con la cripta oficial.
+// Where you can go: the world, the published dungeons and the player's own.
+// Without a server (offline mode or server down) the generated world remains,
+// the same one the server seeds, with the official crypt.
 import { BIOME_LABELS, decodeWorld, generateWorld, OFFICIAL_CRYPT_TILE, worldTile, type World } from '@dungeon/shared';
 import { ApiError, type ApiClient, type DungeonSummary } from '../net/api';
 
@@ -11,7 +11,7 @@ export class Catalog {
   mine: DungeonSummary[] = [];
   isAdmin = false;
   loading = false;
-  /** El servidor no responde: solo se ve la cripta. */
+  /** The server is not responding: only the crypt is visible. */
   error: string | null = null;
   private seq = 0;
 
@@ -38,7 +38,7 @@ export class Catalog {
     return tile ? BIOME_LABELS[tile.biome] : null;
   }
 
-  /** Parcela de una mazmorra ('' = la cripta), o null si no está en el mapa. */
+  /** Plot of a dungeon ('' = the crypt), or null if it is not on the map. */
   plotOf(id: string): { x: number; y: number } | null {
     if (id === '') return OFFICIAL_CRYPT_TILE;
     const d = this.get(id);
@@ -77,7 +77,7 @@ export class Catalog {
       this.isAdmin = false;
       this.mine = [];
       this.dungeons = [];
-      this.error = err instanceof ApiError && err.status !== 0 ? err.message : 'No se pudo contactar con el servidor.';
+      this.error = err instanceof ApiError && err.status !== 0 ? err.message : 'Could not reach the server.';
     }
     this.world ??= generateWorld();
     this.loading = false;

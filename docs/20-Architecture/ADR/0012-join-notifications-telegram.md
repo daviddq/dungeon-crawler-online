@@ -8,7 +8,7 @@ date: 2026-12-14
 
 ## Context
 
-The user asked: "Quiero que me avises de alguna forma cuando alguien entre a una mazmorra, para poder conectarme y jugar con esa persona." The requirements were:
+The user asked: "I want you to notify me somehow when someone enters a dungeon, so I can connect and play with that person." The requirements were:
 
 - the server sends it;
 - no notice when the user joins;

@@ -1,5 +1,5 @@
-// Renderizado 3D de la mazmorra: geometría procedural, antorchas con luz
-// dinámica y sombras, mecanismos animados y entidades como billboards.
+// 3D rendering of the dungeon: procedural geometry, torches with dynamic
+// light and shadows, animated mechanisms and entities as billboards.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -51,51 +51,51 @@ import {
   type SheetView,
 } from './spriteSheets';
 
-/** Duraciones de las poses puntuales (ms). */
+/** Durations of the one-off poses (ms). */
 const ATTACK_POSE_MS = 320;
 const CAST_POSE_MS = 420;
 const HURT_POSE_MS = 260;
 const BLOCK_POSE_MS = 450;
 const STEP_POSE_MS = 280;
 const DYING_POSE_MS = 300;
-/** Los restos quedan en el suelo este tiempo y luego se desvanecen. */
+/** Remains stay on the floor for this long and then fade out. */
 const CORPSE_MS = 8000;
 const CORPSE_FADE_MS = 1000;
-/** Producto escalar orientación·cámara a partir del cual se ve de frente / de espaldas. */
+/** Facing·camera dot product above which an entity is seen from the front / from behind. */
 const FACING_THRESHOLD = 0.6;
 
 export const TILE = 2;
 export const WALL_H = 2.4;
 const EYE_HEIGHT = 1.12;
-/** Altura del borde del cofre, de donde sale el botín. */
+/** Height of the chest rim, where the loot comes out. */
 const CHEST_TOP = 0.5;
 const CAM_BACK = 0.55;
 const PIT_DEPTH = 5;
-/** Duración de la interpolación de movimiento / giro (ms). */
+/** Duration of the movement / turn interpolation (ms). */
 export const MOVE_LERP_MS = 150;
 /**
- * Luces reales de antorcha. Cada una lleva un cubemap de sombras, que ocupa
- * una unidad de textura en el shader de la piedra (que ya usa 3 de 16); con
- * muchas antorchas el shader no compilaba y la mazmorra desaparecía. Por eso
- * hay un número fijo de luces que se asignan a las antorchas más cercanas.
+ * Real torch lights. Each one carries a shadow cubemap, which takes up
+ * a texture unit in the stone shader (which already uses 3 of 16); with
+ * many torches the shader failed to compile and the dungeon vanished. So
+ * there is a fixed number of lights that get assigned to the nearest torches.
  */
 const MAX_TORCH_LIGHTS = 8;
 const TORCH_INTENSITY = 9;
-/** Velocidad del fundido al reasignar una luz (1/s). */
+/** Fade speed when reassigning a light (1/s). */
 const TORCH_FADE_SPEED = 4;
 /**
- * Luz del propio jugador. Su alcance (en unidades; una casilla = TILE) acota
- * lo que se ve sin antorchas a unas 4 casillas; la niebla oscurece el resto.
+ * The player's own light. Its range (in units; one tile = TILE) limits
+ * what is visible without torches to about 4 tiles; fog darkens the rest.
  */
 const PLAYER_LIGHT = { intensity: 6.5, range: 8.5, decay: 1.3 };
-/** Muro móvil: segundos que tarda en abrirse del todo (lo fija la regla) y fracción del recorrido que retrocede antes de hundirse. */
+/** Moving wall: seconds it takes to open fully (set by the rule) and fraction of the travel it slides back before sinking. */
 const MOVING_WALL_S = MOVING_WALL_MS / 1000;
 const MOVING_WALL_BACK = 0.4;
 /**
- * Bocadillos de chat. Sobre los demás: unidades de mundo por píxel del lienzo,
- * altura de la base (encima del nombre) y crecimiento con la distancia para que
- * sigan siendo legibles lejos. El propio, pegado a la cámara (en primera persona
- * no se ve el personaje): unidades por píxel a 1 de profundidad y altura de su base.
+ * Chat bubbles. Over others: world units per canvas pixel,
+ * base height (above the name) and growth with distance so they
+ * stay readable from afar. The player's own, stuck to the camera (in first person
+ * the character isn't visible): units per pixel at depth 1 and base height.
  */
 const BUBBLE_PX = 1 / 330;
 const BUBBLE_BASE_Y = 2.3;
@@ -104,28 +104,28 @@ const BUBBLE_REF_DIST = 3.2;
 const BUBBLE_MAX_GROW = 4;
 const SELF_BUBBLE_PX = 0.0011;
 const SELF_BUBBLE_Y = -0.2;
-/** Portal de salida: lado de la espiral, altura de su centro y chispas que absorbe. */
+/** Exit portal: side of the spiral, height of its center and sparks it absorbs. */
 const PORTAL_SIZE = 1.85;
 const PORTAL_Y = 1.2;
 const PORTAL_MOTES = 18;
 const BUBBLE_POP_MS = 140;
 const BUBBLE_FADE_MS = 400;
-/** Niebla lineal: profundidad en vista (unidades) donde empieza y donde ya lo cubre todo. */
+/** Linear fog: view depth (units) where it starts and where it covers everything. */
 const FOG_NEAR = 3;
 const FOG_FAR = 15;
 /**
- * La geometría fija se agrupa en trozos de CHUNK_TILES×CHUNK_TILES casillas.
- * Un trozo cuya parte más cercana queda más allá de VIEW_DEPTH (en profundidad
- * de vista) solo se vería del color de la niebla, así que no se dibuja.
+ * Fixed geometry is grouped into chunks of CHUNK_TILES×CHUNK_TILES tiles.
+ * A chunk whose nearest part lies beyond VIEW_DEPTH (in view
+ * depth) would only show as fog color, so it is not drawn.
  */
 const CHUNK_TILES = 8;
 const VIEW_DEPTH = FOG_FAR + 0.5;
 
 const worldX = (x: number) => x * TILE;
 const worldZ = (y: number) => y * TILE;
-/** Yaw para que el +Z local apunte en `dir` (normal de una cara). */
+/** Yaw so that local +Z points along `dir` (a face normal). */
 const normalYaw = (dir: Direction) => ({ N: Math.PI, E: Math.PI / 2, S: 0, W: -Math.PI / 2 })[dir];
-/** Yaw de cámara mirando hacia `dir` (la cámara mira a -Z). */
+/** Camera yaw looking toward `dir` (the camera looks along -Z). */
 const cameraYaw = (dir: Direction) => -dirIndex(dir) * (Math.PI / 2);
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
@@ -135,11 +135,11 @@ interface Torch {
   flame: THREE.Sprite;
   glow: THREE.Sprite;
   seed: number;
-  /** Parpadeo actual, entre -1 y 1. */
+  /** Current flicker, between -1 and 1. */
   flicker: number;
 }
 
-/** Luz de antorcha del grupo fijo: sigue a `torch` y se funde hacia `next`. */
+/** Torch light of the fixed group: follows `torch` and fades toward `next`. */
 interface TorchLight {
   light: THREE.PointLight;
   torch: Torch | null;
@@ -153,9 +153,9 @@ interface Mechanism {
   target: number;
   object: THREE.Object3D;
   lift: number;
-  /** Cerradura de color (se oculta al abrirla con su llave). */
+  /** Colored lock (hidden when opened with its key). */
   lock: THREE.Object3D | null;
-  /** Muro móvil: dirección (unitaria, en XZ) hacia la que retrocede. */
+  /** Moving wall: direction (unit, in XZ) it slides back toward. */
   slide?: THREE.Vector3;
 }
 
@@ -165,16 +165,16 @@ interface ChestVisual {
   open: number;
   target: number;
   glow: THREE.Sprite;
-  /** Monedas a la vista dentro del cofre; se ocultan al saquearlo. */
+  /** Coins in view inside the chest; hidden when looted. */
   coins: THREE.Mesh;
 }
 
 interface ItemVisual {
   group: THREE.Group;
-  /** Parte que flota y gira (llaves y pociones); null = montón de oro en el suelo. */
+  /** Part that floats and spins (keys and potions); null = pile of gold on the floor. */
   float: THREE.Object3D | null;
   seed: number;
-  /** Instante en que se recogió (null = sigue en el suelo). */
+  /** Moment it was picked up (null = still on the floor). */
   takenAt: number | null;
 }
 
@@ -208,13 +208,13 @@ interface EntityVisual {
   lungeDir: THREE.Vector3;
   deathAt: number | null;
   windup: boolean;
-  /** Animación por hoja de sprites (null = sprite procedural estático). */
+  /** Sprite-sheet animation (null = static procedural sprite). */
   sheet: { def: SheetDef; base: THREE.Texture; tex: THREE.Texture } | null;
   facing: Direction;
   attackUntil: number;
   castUntil: number;
   blockUntil: number;
-  /** Halo de la bendición (solo jugadores). */
+  /** Blessing halo (players only). */
   ward: THREE.Sprite | null;
   wardUntil: number;
   hurtUntil: number;
@@ -228,17 +228,17 @@ interface SpeechBubble {
   material: THREE.SpriteMaterial;
   t0: number;
   until: number;
-  /** Tamaño en píxeles del lienzo. */
+  /** Canvas size in pixels. */
   width: number;
   height: number;
 }
 
 interface Fx {
   object: THREE.Object3D;
-  update(t: number): boolean; // false => eliminar
+  update(t: number): boolean; // false => remove
 }
 
-/** Trozo de mapa: muros, suelo y techo instanciados y los objetos fijos que caen en él. */
+/** Map chunk: instanced walls, floor and ceiling plus the fixed objects that fall within it. */
 interface Chunk {
   group: THREE.Group;
   box: THREE.Box3;
@@ -246,7 +246,7 @@ interface Chunk {
   half: THREE.Vector3;
 }
 
-/** Caras iguales (misma geometría y material) de un trozo, una matriz por cara. */
+/** Identical faces (same geometry and material) of a chunk, one matrix per face. */
 interface Batch {
   geo: THREE.BufferGeometry;
   mat: THREE.Material;
@@ -257,7 +257,7 @@ interface Batch {
 const tmpQuat = new THREE.Quaternion();
 const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const UNIT = new THREE.Vector3(1, 1, 1);
-/** Matriz de una cara: rotación (Y, luego X, luego Z, como Euler 'YXZ') y traslación. */
+/** Matrix of a face: rotation (Y, then X, then Z, like Euler 'YXZ') and translation. */
 function faceMatrix(x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): THREE.Matrix4 {
   tmpQuat.setFromEuler(tmpEuler.set(rx, ry, rz, 'YXZ'));
   return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), tmpQuat, UNIT);
@@ -270,9 +270,9 @@ export class DungeonRenderer {
   private materials: DungeonMaterials;
   private mapGroup = new THREE.Group();
   private chunks = new Map<number, Chunk>();
-  /** Geometrías compartidas por las instancias del mapa actual (se liberan al cambiar de mapa). */
+  /** Geometries shared by the instances of the current map (released when the map changes). */
   private mapGeos: THREE.BufferGeometry[] = [];
-  /** Dirección de la mirada en XZ (la cámara nunca cabecea). */
+  /** Gaze direction in XZ (the camera never pitches). */
   private readonly viewFwd = new THREE.Vector3(0, 0, -1);
   private torches: Torch[] = [];
   private torchLights: TorchLight[] = [];
@@ -311,15 +311,15 @@ export class DungeonRenderer {
   private readonly holyTex = glowTexture('#fff8dc', 'rgba(255,190,60,0)');
   private readonly playerLight: THREE.PointLight;
   private myId: string | null = null;
-  /** Bocadillo del propio jugador, fijo en pantalla. */
+  /** The player's own bubble, fixed on screen. */
   private selfBubble: SpeechBubble | null = null;
 
-  // Cámara interpolada
+  // Interpolated camera
   private cam = { fromX: 0, fromZ: 0, fromYaw: 0, toX: 0, toZ: 0, toYaw: 0, t0: 0, moved: false };
   private bumpDir = new THREE.Vector3();
   private bumpUntil = 0;
   private shakeUntil = 0;
-  /** Un muro móvil cercano se movía en el último fotograma. */
+  /** A nearby moving wall was moving in the last frame. */
   private rumbling = false;
 
   constructor(canvas: HTMLCanvasElement, materials: DungeonMaterials) {
@@ -338,7 +338,7 @@ export class DungeonRenderer {
     this.scene.fog = new THREE.Fog(0x030201, FOG_NEAR, FOG_FAR);
     this.scene.add(new THREE.HemisphereLight(0x5a6478, 0x241a12, 0.8));
 
-    // Linterna/aura del propio jugador: evita la oscuridad total en pasillos.
+    // Player's own flashlight/aura: avoids total darkness in corridors.
     this.playerLight = new THREE.PointLight(0xffd2a8, PLAYER_LIGHT.intensity, PLAYER_LIGHT.range, PLAYER_LIGHT.decay);
     this.playerLight.position.set(0, 0.1, 0.2);
     this.camera.add(this.playerLight);
@@ -359,9 +359,9 @@ export class DungeonRenderer {
   }
 
   // ======================================================================
-  // Construcción del mapa
+  // Map construction
   // ======================================================================
-  /** `portal`: bioma al que lleva la salida (null = runa sin portal). */
+  /** `portal`: biome the exit leads to (null = rune without a portal). */
   buildMap(map: DungeonMap, portal: Biome | null = null): void {
     this.mapGroup.clear();
     this.exitFx = null;
@@ -381,15 +381,15 @@ export class DungeonRenderer {
 
     const mats = this.materials;
     const hi = mats.quality === 'high';
-    // Subdivisión para el desplazamiento real (displacementMap).
+    // Subdivision for real displacement (displacementMap).
     const seg = hi ? { wallX: 32, wallY: 36, floor: 20, ceil: 8 } : { wallX: 1, wallY: 1, floor: 1, ceil: 1 };
     const variant = (n: number, ...k: number[]) => {
       let h = 2166136261;
       for (const v of k) h = Math.imul(h ^ (v + 0x9e3779b9), 16777619);
       return ((h >>> 0) % n + n) % n;
     };
-    // Todas las caras de un tipo comparten una geometría; cada una es una
-    // instancia con su matriz. Así un mapa grande no multiplica la memoria.
+    // All faces of a kind share one geometry; each one is an
+    // instance with its own matrix. This way a large map doesn't multiply memory.
     const shared = (g: THREE.BufferGeometry) => (this.mapGeos.push(g), g);
     const wallGeo = shared(new THREE.PlaneGeometry(TILE, WALL_H, seg.wallX, seg.wallY));
     const floorGeo = shared(new THREE.PlaneGeometry(TILE, TILE, seg.floor, seg.floor));
@@ -415,7 +415,7 @@ export class DungeonRenderer {
         add(x, y, 'ceil', ceilGeo, mats.ceiling, false, faceMatrix(cx, WALL_H, cz, 0, Math.PI / 2));
         if (tile.type === 'FLOOR') {
           const flat = !!(tile.floor?.isExit || tile.floor?.plateId || tile.floor?.trapType === 'SPIKES' || tile.floor?.chestId || tile.floor?.itemId);
-          // Rotación aleatoria de 90° para romper la repetición.
+          // Random 90° rotation to break up repetition.
           const m = faceMatrix(cx, 0, cz, 0, -Math.PI / 2, (variant(4, y, x, 7) * Math.PI) / 2);
           if (flat) add(x, y, 'flat', flatGeo, mats.floorFlat, false, m);
           else {
@@ -423,7 +423,7 @@ export class DungeonRenderer {
             add(x, y, `f${fv}`, floorGeo, mats.floors[fv] as THREE.Material, false, m);
           }
         } else {
-          // Foso: pozo con paredes que caen hacia la oscuridad.
+          // Pit: a well whose walls fall away into the darkness.
           for (const d of DIRECTIONS) {
             const v = DIR_VECTORS[d];
             const m = faceMatrix(cx + (v.dx * TILE) / 2, -PIT_DEPTH / 2, cz + (v.dy * TILE) / 2, normalYaw(opposite(d)));
@@ -454,7 +454,7 @@ export class DungeonRenderer {
       for (const b of list.values()) {
         const mesh = new THREE.InstancedMesh(b.geo, b.mat, b.matrices.length);
         b.matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-        // Sin esto el recorte por frustum usaría la esfera de la geometría base (una sola cara).
+        // Without this, frustum culling would use the base geometry's sphere (a single face).
         mesh.computeBoundingSphere();
         mesh.castShadow = b.cast;
         mesh.receiveShadow = true;
@@ -462,7 +462,7 @@ export class DungeonRenderer {
       }
     }
 
-    // Elementos de pared: antorchas y palancas.
+    // Wall elements: torches and levers.
     for (const row of map.tiles) {
       for (const tile of row) {
         if (tile.type !== 'WALL' || !tile.wall) continue;
@@ -473,9 +473,9 @@ export class DungeonRenderer {
         if (tile.wall.leverId && tile.wall.leverFace) this.buildLever(tile.x, tile.y, tile.wall.leverFace, tile.wall.leverId);
       }
     }
-    // Los objetos fijos (antorchas, puertas, palancas, cofres…) van al trozo de
-    // su casilla, para ocultarse con él. Las luces se quedan fuera: cambiar el
-    // número de luces visibles obligaría a recompilar los shaders.
+    // Fixed objects (torches, doors, levers, chests…) go to the chunk of
+    // its tile, to be hidden along with it. Lights stay outside: changing the
+    // number of visible lights would force the shaders to recompile.
     const chunkGroups = new Set([...this.chunks.values()].map((c) => c.group));
     for (const obj of [...this.mapGroup.children]) {
       if (obj instanceof THREE.Light || chunkGroups.has(obj as THREE.Group)) continue;
@@ -486,15 +486,15 @@ export class DungeonRenderer {
     }
   }
 
-  /** Trozo que contiene la casilla (x, y); lo crea si no existe. */
+  /** Chunk containing tile (x, y); creates it if it doesn't exist. */
   private chunkAt(x: number, y: number): Chunk {
     const cx = Math.floor(x / CHUNK_TILES);
     const cy = Math.floor(y / CHUNK_TILES);
     const key = cy * 4096 + cx;
     let chunk = this.chunks.get(key);
     if (!chunk) {
-      // Caja de las casillas del trozo, con margen para lo que sobresale (muros
-      // móviles que retroceden, objetos en las caras de los muros) y el foso.
+      // Box of the chunk's tiles, with margin for what sticks out (moving
+      // walls sliding back, objects on wall faces) and the pit.
       const m = 1;
       const box = new THREE.Box3(
         new THREE.Vector3((cx * CHUNK_TILES - 0.5) * TILE - m, -PIT_DEPTH, (cy * CHUNK_TILES - 0.5) * TILE - m),
@@ -508,11 +508,11 @@ export class DungeonRenderer {
   }
 
   /**
-   * Oculta los trozos que quedan enteros más allá de la niebla. Los que están
-   * detrás de la cámara siguen visibles (Three los descarta por frustum en la
-   * pasada principal) porque pueden hacer sombra a una antorcha cercana. Y si
-   * una antorcha recalcula su mapa de sombras en este fotograma, todo lo que
-   * alcanza su luz se dibuja en esa pasada, aunque esté lejos.
+   * Hides the chunks that lie entirely beyond the fog. Those
+   * behind the camera stay visible (Three culls them by frustum in the
+   * main pass) because they may cast a shadow on a nearby torch. And if
+   * a torch recomputes its shadow map this frame, everything
+   * its light reaches is drawn in that pass, even if it is far away.
    */
   private updateChunks(): void {
     const cam = this.camera.position;
@@ -527,7 +527,7 @@ export class DungeonRenderer {
     }
   }
 
-  /** Profundidad de vista de un punto (distancia a lo largo de la mirada). */
+  /** View depth of a point (distance along the gaze). */
   private viewDepth(p: THREE.Vector3): number {
     const cam = this.camera.position;
     return (p.x - cam.x) * this.viewFwd.x + (p.z - cam.z) * this.viewFwd.z;
@@ -536,8 +536,8 @@ export class DungeonRenderer {
   private torchLight(): THREE.PointLight {
     const light = new THREE.PointLight(0xffad6b, 0, 11, 1.7);
     light.castShadow = true;
-    // La geometría es estática: los mapas de sombra solo se recalculan al
-    // mover la luz o cuando se mueve un mecanismo cercano (ver markShadowsNear).
+    // Geometry is static: shadow maps are only recomputed when
+    // the light moves or when a nearby mechanism moves (see markShadowsNear).
     light.shadow.autoUpdate = false;
     light.shadow.needsUpdate = true;
     light.shadow.mapSize.set(1024, 1024);
@@ -549,7 +549,7 @@ export class DungeonRenderer {
     return light;
   }
 
-  /** Asigna las luces del grupo a las antorchas más cercanas a la cámara. */
+  /** Assigns the group's lights to the torches nearest the camera. */
   private assignTorchLights(): void {
     const cam = this.camera.position;
     if (this.torchLights.length === 0 || cam.distanceToSquared(this.torchLightsAt) < 0.25) return;
@@ -559,8 +559,8 @@ export class DungeonRenderer {
         .sort((a, b) => a.worldPos.distanceToSquared(cam) - b.worldPos.distanceToSquared(cam))
         .slice(0, this.torchLights.length),
     );
-    // Las luces que ya están en una antorcha deseada se quedan; el resto se
-    // funden hacia una antorcha deseada que no tenga luz.
+    // Lights already on a wanted torch stay; the rest
+    // fade toward a wanted torch that has no light.
     const free: TorchLight[] = [];
     for (const tl of this.torchLights) {
       if (tl.torch && wanted.has(tl.torch)) {
@@ -607,7 +607,7 @@ export class DungeonRenderer {
     return null;
   }
 
-  /** Grupo orientado sobre la cara `face` de la pared (x,y), +Z hacia fuera. */
+  /** Group oriented on face `face` of the wall (x,y), +Z outward. */
   private wallMount(x: number, y: number, face: Direction, height: number): THREE.Group {
     const v = DIR_VECTORS[face];
     const g = new THREE.Group();
@@ -637,7 +637,7 @@ export class DungeonRenderer {
     glow.scale.set(1.2, 1.2, 1);
     g.add(bracket, stick, flame, glow);
     g.updateMatrixWorld(true);
-    // Punto desde el que ilumina la luz que se le asigne (ver assignTorchLights).
+    // Point the assigned light shines from (see assignTorchLights).
     const worldPos = g.localToWorld(new THREE.Vector3(0, 0.5, 0.55));
     this.torches.push({ worldPos, flame, glow, seed: Math.random() * 100, flicker: 0 });
   }
@@ -656,7 +656,7 @@ export class DungeonRenderer {
     knob.position.y = 0.37;
     pivot.add(handle, knob);
     g.add(base, pivot);
-    const angle = Math.PI - 0.65; // abajo
+    const angle = Math.PI - 0.65; // down
     pivot.rotation.x = angle;
     this.levers.set(id, { pos: g.position.clone(), pivot, angle, target: angle });
   }
@@ -668,7 +668,7 @@ export class DungeonRenderer {
     mesh.receiveShadow = true;
     mesh.castShadow = true;
     if (by === 'PLAYERS' || by === 'ENEMIES') {
-      // Marca grabada con un leve brillo: huellas azules (solo jugadores) o zarpazos rojos (solo enemigos).
+      // Engraved mark with a faint glow: blue footprints (players only) or red claw marks (enemies only).
       const mark = new THREE.Mesh(
         new THREE.PlaneGeometry(0.9, 0.9),
         new THREE.MeshStandardMaterial({
@@ -710,10 +710,10 @@ export class DungeonRenderer {
   }
 
   /**
-   * Salida. Con parcela en el mundo es un portal: una espiral de magia que
-   * flota sobre la casilla, con los colores del bioma, y en su centro una
-   * vista del destino (prado, mina, castillo nevado, volcán, playa). Sin
-   * parcela (mapa de prueba, borrador sin colocar) es la runa azul.
+   * Exit. With a plot in the world it is a portal: a spiral of magic that
+   * floats above the tile, in the biome's colors, and at its center a
+   * view of the destination (meadow, mine, snowy castle, volcano, beach). Without
+   * a plot (test map, unplaced draft) it is the blue rune.
    */
   private buildExit(x: number, y: number, biome: Biome | null): void {
     const pal = biome ? PORTAL_PALETTES[biome] : null;
@@ -737,10 +737,10 @@ export class DungeonRenderer {
     this.exitFx = { ring, glow, portal: null };
     if (!pal) return;
 
-    // El grupo se orienta hacia la cámara en cada fotograma: su plano XY es el del portal.
+    // The group faces the camera every frame: its XY plane is the portal's.
     const group = new THREE.Group();
     group.position.set(worldX(x), PORTAL_Y, worldZ(y));
-    // Sin tone mapping: el ACES apagaría los colores del bioma y de la vista.
+    // No tone mapping: ACES would dull the colors of the biome and the view.
     const additive = { blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false };
     const view = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: portalViewTexture(biome as Biome), transparent: true, depthWrite: false, toneMapped: false }),
@@ -774,7 +774,7 @@ export class DungeonRenderer {
     fx.glow.material.opacity = 0.45 + Math.sin(t * 2.4) * 0.12;
     if (!fx.portal) return;
     const { group, view, spirals, motes } = fx.portal;
-    // Flota: sube y baja despacio, y la vista respira un poco.
+    // Floats: bobs slowly up and down, and the view breathes a little.
     group.position.y = PORTAL_Y + Math.sin(t * 1.5) * 0.06;
     this.portalAim.set(this.camera.position.x, group.position.y, this.camera.position.z);
     group.lookAt(this.portalAim);
@@ -783,7 +783,7 @@ export class DungeonRenderer {
     outer.material.rotation = -t * 1.1;
     inner.material.rotation = t * 1.7;
     outer.material.opacity = 0.88 + Math.sin(t * 3.1) * 0.07;
-    // Chispas que la espiral absorbe: del borde exterior al hueco, girando.
+    // Sparks the spiral absorbs: from the outer edge to the hollow, spinning.
     const rOut = PORTAL_SIZE * 0.5;
     const rIn = PORTAL_SIZE * PORTAL_HOLE;
     for (const m of motes) {
@@ -796,9 +796,9 @@ export class DungeonRenderer {
   }
 
   /**
-   * Muro móvil: un bloque de piedra del tamaño de la casilla, con el mismo
-   * material que los muros. Al abrirse retrocede hacia `slide` (definida en el
-   * mapa) y luego se hunde en el suelo; al cerrarse hace el camino inverso.
+   * Moving wall: a stone block the size of the tile, with the same
+   * material as the walls. When opening it slides back toward `slide` (defined in the
+   * map) and then sinks into the floor; when closing it does the reverse.
    */
   private buildMovingWall(x: number, y: number, id: string, isOpen: boolean, slide: Direction, seg: { wallX: number; wallY: number }): void {
     const block = new THREE.Mesh(
@@ -826,12 +826,12 @@ export class DungeonRenderer {
   private buildDoor(map: DungeonMap, x: number, y: number, id: string, kind: 'DOOR' | 'PORTCULLIS', isOpen: boolean, key?: KeyColor): void {
     const group = new THREE.Group();
     group.position.set(worldX(x), 0, worldZ(y));
-    // Si hay muros al N y al S, el paso es E-O y la hoja se orienta en Z.
+    // If there are walls to the N and S, the passage is E-W and the leaf is oriented along Z.
     const passageEW = isWall(map, x, y - 1) && isWall(map, x, y + 1);
     group.rotation.y = passageEW ? Math.PI / 2 : 0;
     this.mapGroup.add(group);
 
-    // Marco de piedra
+    // Stone frame
     for (const sx of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, WALL_H, 0.36), this.wallMaterial);
       post.position.set(sx * (TILE / 2 - 0.08), WALL_H / 2, 0);
@@ -879,7 +879,7 @@ export class DungeonRenderer {
     this.doors.set(id, { pos: group.position.clone(), open, target: open, object: leaf, lift, lock });
   }
 
-  // ---------------------------------------------------------------- botín
+  // ---------------------------------------------------------------- loot
   private keyMaterial(color: KeyColor): THREE.MeshStandardMaterial {
     let m = this.keyMats.get(color);
     if (!m) {
@@ -900,7 +900,7 @@ export class DungeonRenderer {
     return t;
   }
 
-  /** Cerradura de color: placa con ojo de cerradura (puerta) o candado (reja), a ambos lados. */
+  /** Colored lock: plate with a keyhole (door) or padlock (portcullis), on both sides. */
   private buildLock(color: KeyColor, kind: 'DOOR' | 'PORTCULLIS'): THREE.Object3D {
     const mat = this.keyMaterial(color);
     const g = new THREE.Group();
@@ -937,8 +937,8 @@ export class DungeonRenderer {
     const W = 1.05;
     const D = 0.66;
     const H = CHEST_TOP;
-    // Tablones (textura de las puertas) algo más claros y con un leve brillo propio
-    // para que el cofre se lea en la penumbra.
+    // Planks (door texture) somewhat lighter and with a faint glow of their own
+    // so the chest reads in the dimness.
     this.chestWoodMat ??= (() => {
       const m = this.materials.door.clone();
       m.color.setRGB(1.3, 1.12, 0.95);
@@ -954,21 +954,21 @@ export class DungeonRenderer {
     const ironBands = new THREE.Mesh(mergeGeometries(bands), this.brassMat);
     const latch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.04), this.goldMat);
     latch.position.set(0, H - 0.06, D / 2 + 0.02);
-    // Interior oscuro y, si guarda oro, un lecho de monedas (los tapa la tapa cerrada).
+    // Dark interior and, if it holds gold, a bed of coins (hidden by the closed lid).
     const inside = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.08, D - 0.08).rotateX(-Math.PI / 2), this.chestInsideMat);
     inside.position.y = H + 0.002;
     const coins = new THREE.Mesh(new THREE.BoxGeometry(W - 0.14, 0.05, D - 0.14), this.goldMat);
     coins.position.y = H - 0.015;
     coins.visible = chest.gold > 0;
-    // Tapa: medio cilindro con bisagra en el borde trasero.
+    // Lid: half cylinder hinged at the back edge.
     const pivot = new THREE.Group();
     pivot.position.set(0, H, -D / 2);
     const lidGeo = new THREE.CylinderGeometry(D / 2, D / 2, W, 14, 1, false, 0, Math.PI)
       .rotateZ(Math.PI / 2)
       .scale(1, 0.55, 1)
       .translate(0, 0, D / 2);
-    // Tablón bajo la tapa: sin él, el medio cilindro queda hueco y al abrirse solo
-    // muestra caras traseras (descartadas), así que la tapa parecía desaparecer.
+    // Plank under the lid: without it, the half cylinder is hollow and when opened only
+    // shows back faces (culled), so the lid seemed to disappear.
     const underside = new THREE.BoxGeometry(W, 0.035, D).translate(0, 0.0175, D / 2);
     const lid = new THREE.Mesh(mergeGeometries([lidGeo.toNonIndexed(), underside.toNonIndexed()]), woodMat);
     const lidBands: THREE.BufferGeometry[] = [];
@@ -1001,7 +1001,7 @@ export class DungeonRenderer {
     group.position.set(worldX(item.x), 0, worldZ(item.y));
     let float: THREE.Object3D | null = null;
     if (item.type === 'GOLD') {
-      // Montón de monedas: más alto cuanto más oro.
+      // Pile of coins: taller the more gold.
       const coins: THREE.BufferGeometry[] = [];
       const n = Math.max(6, Math.min(28, Math.round(Math.sqrt(item.amount) * 3)));
       let seed = item.x * 31 + item.y * 17;
@@ -1067,13 +1067,13 @@ export class DungeonRenderer {
   }
 
   // ======================================================================
-  // Estado dinámico
+  // Dynamic state
   // ======================================================================
   setLocalPlayer(id: string): void {
     this.myId = id;
   }
 
-  /** Coloca la cámara (interpolada) en la casilla del jugador. */
+  /** Places the (interpolated) camera on the player's tile. */
   setPlayerPose(x: number, y: number, facing: Direction, now: number, immediate = false): void {
     const tx = worldX(x);
     const tz = worldZ(y);
@@ -1084,7 +1084,7 @@ export class DungeonRenderer {
     }
     if (tx === this.cam.toX && tz === this.cam.toZ && Math.abs(this.normalizedYawDelta(tyaw, this.cam.toYaw)) < 1e-4) return;
     const cur = this.currentCam(now);
-    // Giro por el camino más corto.
+    // Turn by the shortest path.
     tyaw = cur.yaw + this.normalizedYawDelta(tyaw, cur.yaw);
     const moved = tx !== this.cam.toX || tz !== this.cam.toZ;
     Object.assign(this.cam, { fromX: cur.x, fromZ: cur.z, fromYaw: cur.yaw, toX: tx, toZ: tz, toYaw: tyaw, t0: now, moved });
@@ -1107,7 +1107,7 @@ export class DungeonRenderer {
     };
   }
 
-  /** Pequeño empujón contra un obstáculo. */
+  /** Small nudge against an obstacle. */
   bump(dir: Direction, now: number): void {
     const v = DIR_VECTORS[dir];
     this.bumpDir.set(v.dx, 0, v.dy);
@@ -1118,7 +1118,7 @@ export class DungeonRenderer {
     this.shakeUntil = now + 260;
   }
 
-  /** Olvida todas las entidades (al reconectar, la sala puede haberse reiniciado). */
+  /** Forgets all entities (on reconnect, the room may have restarted). */
   clearEntities(): void {
     for (const v of this.entities.values()) this.removeEntity(v);
     this.entities.clear();
@@ -1165,7 +1165,7 @@ export class DungeonRenderer {
     }
   }
 
-  /** `wardUntil`: fin de la bendición en el reloj del renderizado. */
+  /** `wardUntil`: end of the blessing on the render clock. */
   private syncEntity(e: Entity, now: number, wardUntil: number): void {
     let v = this.entities.get(e.id);
     const target = new THREE.Vector3(worldX(e.x), 0, worldZ(e.y));
@@ -1174,7 +1174,7 @@ export class DungeonRenderer {
       let sheet: EntityVisual['sheet'] = null;
       if (def) {
         const base = sheetTexture(def);
-        // Clon por entidad: comparte la imagen pero no el offset/repeat de la celda.
+        // One clone per entity: shares the image but not the cell's offset/repeat.
         sheet = { def, base, tex: base.clone() };
       }
       const material = new THREE.SpriteMaterial({
@@ -1186,7 +1186,7 @@ export class DungeonRenderer {
       if (sheet) {
         const size = sheetWorldSize(sheet.def);
         sprite.scale.set(size.w, size.h, 1);
-        sprite.center.set(0.5, CELL_FEET); // anclado a los pies
+        sprite.center.set(0.5, CELL_FEET); // anchored at the feet
         sprite.position.y = 0;
       } else {
         sprite.scale.set(0.95, 1.9, 1);
@@ -1235,14 +1235,14 @@ export class DungeonRenderer {
       v.from.copy(v.group.position);
       v.to.copy(target);
       v.t0 = now;
-      // Cada casilla avanzada alterna el pie: paso A, paso B, paso A...
+      // Each tile advanced alternates the foot: step A, step B, step A...
       v.stepCount++;
       v.stepUntil = now + STEP_POSE_MS;
-      if (e.alive && v.deathAt !== null) v.deathAt = null; // reaparición
+      if (e.alive && v.deathAt !== null) v.deathAt = null; // respawn
     }
     const windup = e.ai?.state === 'WINDUP';
     if (v.windup && !windup && e.alive) {
-      // Acaba de golpear: estocada hacia delante.
+      // Just struck: lunge forward.
       const fv = DIR_VECTORS[e.facing];
       v.lungeDir.set(fv.dx, 0, fv.dy);
       v.lungeUntil = now + 220;
@@ -1258,7 +1258,7 @@ export class DungeonRenderer {
   }
 
   // ======================================================================
-  // Eventos -> efectos visuales
+  // Events -> visual effects
   // ======================================================================
   handleEvent(ev: GameEvent, now: number, entities: ReadonlyMap<string, Entity>): void {
     switch (ev.type) {
@@ -1291,7 +1291,7 @@ export class DungeonRenderer {
           else if (kind === 'RAY' || kind === 'WARD' || kind === 'BLINK') caster.castUntil = now + CAST_POSE_MS;
         }
         if (kind === 'BLINK' && caster) {
-          // Un destello donde estaba y otro donde cae (el propio salto se ve con la cámara).
+          // A flash where it was and another where it lands (the jump itself is seen through the camera).
           this.spawnPuff(caster.from, now);
           this.spawnPuff(caster.to, now);
         }
@@ -1314,10 +1314,10 @@ export class DungeonRenderer {
       case 'INTERRUPT': {
         const v = this.entities.get(ev.targetId);
         if (!v) break;
-        // El estado ya dice que no prepara nada: que no parezca que ha golpeado.
+        // The state says it isn't preparing anything: don't make it look like it struck.
         v.lungeUntil = 0;
         v.attackUntil = 0;
-        this.spawnFloatingText('¡Interrumpido!', '#ffd27a', v.group.position, now, 34, 1.3);
+        this.spawnFloatingText('Interrupted!', '#ffd27a', v.group.position, now, 34, 1.3);
         break;
       }
       case 'LOOT': {
@@ -1341,9 +1341,9 @@ export class DungeonRenderer {
   }
 
   // ======================================================================
-  // Bocadillos de chat
+  // Chat bubbles
   // ======================================================================
-  /** Muestra lo que ha dicho un jugador; un mensaje nuevo sustituye al anterior. */
+  /** Shows what a player said; a new message replaces the previous one. */
   showSpeech(entityId: string, text: string, now: number): void {
     const bubble = this.createBubble(text, now);
     if (entityId === this.myId) {
@@ -1374,7 +1374,7 @@ export class DungeonRenderer {
       toneMapped: false,
     });
     const sprite = new THREE.Sprite(material);
-    sprite.center.set(0.5, 0); // anclado por el pico
+    sprite.center.set(0.5, 0); // anchored at the tip
     sprite.renderOrder = 12;
     return { sprite, material, t0: now, until: now + speechDurationMs(text), width, height };
   }
@@ -1390,7 +1390,7 @@ export class DungeonRenderer {
     this.selfBubble = null;
   }
 
-  /** Aparición y fundido. Devuelve la escala de aparición, o 0 si ya ha caducado. */
+  /** Appearance and fade. Returns the appearance scale, or 0 if it has already expired. */
   private animateBubble(b: SpeechBubble, now: number): number {
     if (now >= b.until) return 0;
     const pop = clamp01((now - b.t0) / BUBBLE_POP_MS);
@@ -1409,7 +1409,7 @@ export class DungeonRenderer {
     b.sprite.scale.set(b.width * SELF_BUBBLE_PX * k, b.height * SELF_BUBBLE_PX * k, 1);
   }
 
-  /** Sobre la cabeza, más grande con la distancia y sin salirse por arriba de la pantalla. */
+  /** Above the head, larger with distance and without going off the top of the screen. */
   private updateEntityBubble(v: EntityVisual, now: number): void {
     const b = v.bubble;
     if (!b) return;
@@ -1427,7 +1427,7 @@ export class DungeonRenderer {
     const w = b.width * BUBBLE_PX * grow;
     const h = b.height * BUBBLE_PX * grow;
     b.sprite.scale.set(w * k, h * k, 1);
-    // Borde superior de la vista a esa profundidad (la cámara no cabecea).
+    // Top edge of the view at that depth (the camera never pitches).
     const top = cam.y + Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * Math.max(depth, 0.1) * 0.97;
     b.sprite.position.y = Math.max(BUBBLE_MIN_Y, Math.min(BUBBLE_BASE_Y, top - h));
   }
@@ -1450,14 +1450,14 @@ export class DungeonRenderer {
   }
 
   /**
-   * Botín de un cofre: las monedas saltan y vuelan hacia quien lo abre, y una
-   * etiqueta por cada cosa obtenida sube desde el cofre.
+   * Loot from a chest: coins jump and fly toward whoever opens it, and a
+   * label for each thing obtained rises from the chest.
    */
   private spawnChestLoot(chest: ChestVisual, ev: Extract<GameEvent, { type: 'LOOT' }>, now: number): void {
     const top = chest.pos.clone().setY(CHEST_TOP);
     const opener = ev.playerId === this.myId
       ? () => {
-          // Algo por delante y por debajo de la vista, para que no tapen la pantalla.
+          // Somewhat ahead of and below the view, so they don't cover the screen.
           const ahead = this.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(0.9);
           return this.camera.position.clone().add(ahead).add(new THREE.Vector3(0, -0.55, 0));
         }
@@ -1473,11 +1473,11 @@ export class DungeonRenderer {
     if (ev.gold > 0) tags.push({ icon: 'GOLD', text: `+${ev.gold} oro`, color: '#ffd45a' });
     if (ev.key) {
       const def = KEY_COLOR_DEFS[ev.key];
-      tags.push({ icon: 'KEY', text: `Llave ${def.name}`, color: def.color });
+      tags.push({ icon: 'KEY', text: `Key ${def.name}`, color: def.color });
     }
-    if (ev.potion !== undefined) tags.push({ icon: 'POTION', text: ev.potion > 0 ? `Poción +${ev.potion} PV` : 'Poción', color: '#ff6a5a' });
-    if (tags.length === 0) tags.push({ icon: 'EMPTY', text: 'Solo polvo', color: '#b8ad9a' });
-    // Apiladas: la primera en salir queda arriba.
+    if (ev.potion !== undefined) tags.push({ icon: 'POTION', text: ev.potion > 0 ? `Potion +${ev.potion} HP` : 'Potion', color: '#ff6a5a' });
+    if (tags.length === 0) tags.push({ icon: 'EMPTY', text: 'Just dust', color: '#b8ad9a' });
+    // Stacked: the first to come out stays on top.
     tags.forEach((tag, i) => this.spawnLootTag(tag, top, 0.75 + (tags.length - 1 - i) * 0.3, now + 250 + i * 320));
   }
 
@@ -1485,7 +1485,7 @@ export class DungeonRenderer {
     const coin = new THREE.Mesh(this.coinGeo, this.goldMat);
     coin.visible = false;
     this.scene.add(coin);
-    // Curva de Bézier: sale hacia arriba con algo de dispersión y cae sobre el objetivo.
+    // Bézier curve: goes up with some spread and lands on the target.
     const p0 = from.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.3));
     const p1 = from.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4, 1.3 + Math.random() * 0.8, (Math.random() - 0.5) * 1.4));
     const spin = new THREE.Vector3(Math.random() * 14, Math.random() * 14, 0);
@@ -1526,7 +1526,7 @@ export class DungeonRenderer {
         const k = (t - start) / dur;
         if (k < 0) return true;
         s.visible = true;
-        // Sube rápido al principio y se queda flotando hasta desvanecerse.
+        // Rises fast at first and hangs floating until it fades.
         const rise = 1 - (1 - Math.min(1, k * 2.5)) ** 3;
         s.position.y = from.y + 0.2 + rise * lift + k * 0.12;
         mat.opacity = Math.min(1, k * 8) * (k > 0.7 ? (1 - k) / 0.3 : 1);
@@ -1541,7 +1541,7 @@ export class DungeonRenderer {
     });
   }
 
-  /** Destello del salto del mago. */
+  /** Flash of the mage's jump. */
   private spawnPuff(at: THREE.Vector3, now: number): void {
     const s = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: this.boltTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
@@ -1559,7 +1559,7 @@ export class DungeonRenderer {
     });
   }
 
-  /** Hacha que gira o flecha: vuela de `from` a `to` y desaparece al llegar. */
+  /** Spinning axe or arrow: flies from `from` to `to` and disappears on arrival. */
   private spawnWeapon(kind: 'AXE' | 'ARROW', from: THREE.Vector3, to: THREE.Vector3, now: number): void {
     const model = weaponModel(kind);
     const pivot = new THREE.Group();
@@ -1596,7 +1596,7 @@ export class DungeonRenderer {
           s.position.lerpVectors(from, to, k);
           return true;
         }
-        // Impacto
+        // Impact
         const burst = (t - t0 - dur) / 220;
         s.position.copy(to);
         s.scale.setScalar(0.5 + burst * 1.6);
@@ -1607,10 +1607,10 @@ export class DungeonRenderer {
   }
 
   // ======================================================================
-  // Bucle de render
+  // Render loop
   // ======================================================================
   render(now: number, dt: number): void {
-    // Cámara
+    // Camera
     const c = this.currentCam(now);
     const fwdX = -Math.sin(c.yaw);
     const fwdZ = -Math.cos(c.yaw);
@@ -1635,7 +1635,7 @@ export class DungeonRenderer {
     this.camera.rotation.set(0, c.yaw, 0);
     this.viewFwd.set(fwdX, 0, fwdZ);
 
-    // Antorchas: parpadeo
+    // Torches: flicker
     const t = now / 1000;
     for (const torch of this.torches) {
       const n =
@@ -1647,14 +1647,14 @@ export class DungeonRenderer {
     this.updateTorchLights(dt);
     this.playerLight.intensity = PLAYER_LIGHT.intensity * (1 + Math.sin(t * 7) * 0.035);
 
-    // Mecanismos
+    // Mechanisms
     const k = 1 - Math.exp(-dt * 4);
     const EPS = 1e-3;
     this.rumbling = false;
     for (const d of this.doors.values()) {
       if (Math.abs(d.target - d.open) > EPS) this.markShadowsNear(d.pos);
       if (d.slide) {
-        // Muro móvil: velocidad constante, como piedra arrastrada.
+        // Moving wall: constant speed, like dragged stone.
         if (d.open === d.target) continue;
         const step = dt / MOVING_WALL_S;
         d.open = d.target > d.open ? Math.min(d.target, d.open + step) : Math.max(d.target, d.open - step);
@@ -1686,7 +1686,7 @@ export class DungeonRenderer {
       if (Math.abs(c.target - c.open) > EPS) this.markShadowsNear(c.pos);
       c.open += (c.target - c.open) * (1 - Math.exp(-dt * 5));
       c.pivot.rotation.x = -c.open * 1.85;
-      // Destello mientras se abre que se apaga al quedar abierto (ya está vacío).
+      // Flash while opening that fades out once open (it's already empty).
       c.glow.material.opacity = c.open * (1 - c.open) * 3;
     }
     for (const [id, it] of this.items) {
@@ -1695,7 +1695,7 @@ export class DungeonRenderer {
         it.float.rotation.y = t * 1.6 + it.seed;
       }
       if (it.takenAt !== null) {
-        // Recogido: sube, crece y se desvanece.
+        // Picked up: rises, grows and fades.
         const k = clamp01((now - it.takenAt) / 450);
         it.group.position.y = k * 0.8;
         it.group.scale.setScalar(1 + k * 0.5);
@@ -1705,29 +1705,29 @@ export class DungeonRenderer {
     }
     this.animateExit(t);
 
-    // Entidades
+    // Entities
     for (const v of this.entities.values()) {
       this.updateEntityVisual(v, now);
       this.updateEntityBubble(v, now);
-      // La barra de vida ignora la niebla: más allá de ella se vería a través
-      // de los muros de los trozos ocultos.
+      // The health bar ignores fog: beyond it, it would be seen through
+      // the walls of the hidden chunks.
       if (v.hp && this.viewDepth(v.group.position) > VIEW_DEPTH) v.hp.sprite.visible = false;
     }
     this.updateSelfBubble(now);
 
-    // Efectos
+    // Effects
     this.fx = this.fx.filter((f) => {
       const alive = f.update(now);
       if (!alive) this.scene.remove(f.object);
       return alive;
     });
 
-    // Después de las antorchas y los mecanismos: ya se sabe qué sombras se recalculan.
+    // After torches and mechanisms: it's already known which shadows get recomputed.
     this.updateChunks();
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** Pide recalcular las sombras de las antorchas que alcanzan `pos`. */
+  /** Requests recomputing the shadows of the torches that reach `pos`. */
   private markShadowsNear(pos: THREE.Vector3): void {
     for (const tl of this.torchLights) {
       if (tl.torch && tl.torch.worldPos.distanceTo(pos) < tl.light.distance) tl.light.shadow.needsUpdate = true;
@@ -1741,7 +1741,7 @@ export class DungeonRenderer {
       const k = Math.sin(((v.lungeUntil - now) / 220) * Math.PI) * 0.45;
       v.group.position.addScaledVector(v.lungeDir, k);
     }
-    // Iluminación aproximada (los sprites no reciben luz): más oscuros con la distancia.
+    // Approximate lighting (sprites don't receive light): darker with distance.
     const dist = v.group.position.distanceTo(this.camera.position);
     let b = Math.max(0.22, Math.min(0.78, 1.1 - dist * 0.12));
     let r = b;
@@ -1773,7 +1773,7 @@ export class DungeonRenderer {
       this.updateSheetFrame(v, v.sheet, now);
       return;
     }
-    // Muerte: se hunde y desvanece.
+    // Death: sinks and fades.
     if (v.deathAt !== null) {
       const k = clamp01((now - v.deathAt) / 700);
       v.sprite.position.y = 0.95 - k * 0.9;
@@ -1790,13 +1790,13 @@ export class DungeonRenderer {
     }
   }
 
-  /** Elige la celda de la hoja según la orientación respecto a la cámara y la acción en curso. */
+  /** Picks the sheet cell according to orientation relative to the camera and the current action. */
   private updateSheetFrame(v: EntityVisual, sheet: NonNullable<EntityVisual['sheet']>, now: number): void {
-    // Hasta que llega la imagen no se dibuja (evita un rectángulo blanco). El clon
-    // comparte la fuente de la textura base, así que recibe la imagen a la vez.
+    // The image isn't drawn until it arrives (avoids a white rectangle). The clone
+    // shares the base texture's source, so it receives the image at the same time.
     v.sprite.visible = isSheetLoaded(sheet.base);
 
-    // Vista: orientación de la entidad frente a la dirección hacia la cámara.
+    // View: entity orientation versus the direction toward the camera.
     const fv = DIR_VECTORS[v.facing];
     const toCamX = this.camera.position.x - v.group.position.x;
     const toCamZ = this.camera.position.z - v.group.position.z;
@@ -1805,7 +1805,7 @@ export class DungeonRenderer {
     let view: SheetView = 'side';
     if (towardCam > FACING_THRESHOLD) view = 'front';
     else if (towardCam < -FACING_THRESHOLD) view = 'back';
-    // El perfil de la hoja mira a la derecha: se refleja si mira a la izquierda de la pantalla.
+    // The sheet's profile faces right: it is mirrored if it faces left on screen.
     const yaw = this.camera.rotation.y;
     const facesScreenRight = fv.dx * Math.cos(yaw) - fv.dy * Math.sin(yaw) > 0;
     const flip = view === 'side' && !facesScreenRight;
@@ -1824,8 +1824,8 @@ export class DungeonRenderer {
     } else {
       if (v.hp) v.hp.sprite.visible = true;
       const front = view === 'front';
-      // Las acciones de la fila 3 están dibujadas de frente; desde otros ángulos
-      // se usa la pose direccional más parecida (ataque) o la de reposo.
+      // Row 3 actions are drawn facing front; from other angles
+      // the most similar directional pose (attack) or the idle one is used.
       if (now < v.hurtUntil && front) cell = action('hurt');
       else if (v.windup) cell = front ? action('windup') : null;
       else if (now < v.castUntil && front) cell = action('cast');
@@ -1833,12 +1833,12 @@ export class DungeonRenderer {
       let pose: SheetPose = 'idle';
       if (v.windup || now < v.attackUntil || now < v.castUntil) pose = 'attack';
       else if (now < v.stepUntil) pose = v.stepCount % 2 ? 'walkA' : 'walkB';
-      if (now < v.attackUntil) cell = null; // el golpe manda sobre bloqueo/lanzamiento
+      if (now < v.attackUntil) cell = null; // the strike takes priority over block/cast
       if (!cell) cell = poseCell(view, pose);
     }
 
     if (!cell) cell = poseCell(view, 'idle');
-    // Solo las poses de perfil se reflejan; las acciones van siempre de frente.
+    // Only profile poses are mirrored; actions are always front-facing.
     showCell(sheet.tex, cell[0], cell[1], flip && cell[0] === poseCell('side', 'idle')[0]);
     v.material.opacity = opacity;
     v.group.visible = opacity > 0;
@@ -1857,7 +1857,7 @@ const weaponParts = {
   arrowFeather: new THREE.BoxGeometry(0.09, 0.01, 0.12),
 };
 
-/** Hacha (gira sobre X) o flecha, apuntando hacia +Z. Geometría y materiales compartidos. */
+/** Axe (spins on X) or arrow, pointing toward +Z. Geometry and materials shared. */
 function weaponModel(kind: 'AXE' | 'ARROW'): THREE.Group {
   const p = weaponParts;
   const g = new THREE.Group();
@@ -1881,7 +1881,7 @@ function weaponModel(kind: 'AXE' | 'ARROW'): THREE.Group {
 
 const plateMarks = new Map<PlateFilter, THREE.CanvasTexture>();
 
-/** Textura de la marca de una placa filtrada: dos huellas de pie o tres zarpazos. */
+/** Texture of a leaked plate's mark: two footprints or three claw marks. */
 function plateMarkTexture(by: PlateFilter): THREE.CanvasTexture {
   const cached = plateMarks.get(by);
   if (cached) return cached;
@@ -1899,7 +1899,7 @@ function plateMarkTexture(by: PlateFilter): THREE.CanvasTexture {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(rot);
-      // Huella de bota mirando al norte: suela delante, tacón detrás.
+      // Boot print facing north: sole in front, heel behind.
       ctx.beginPath();
       ctx.ellipse(0, -10, 11, 16, 0, 0, Math.PI * 2);
       ctx.fill();

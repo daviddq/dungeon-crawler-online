@@ -1,4 +1,4 @@
-// Orquestador del cliente: une transporte (offline/online), renderer, HUD e input.
+// Client orchestrator: ties together transport (offline/online), renderer, HUD and input.
 import {
   BIOME_LABELS,
   canUseSkill,
@@ -33,7 +33,7 @@ import { Input } from './Input';
 import { MockParty } from './MockParty';
 import { controlsSummary, saveKeyScheme, type KeyScheme } from './controls';
 
-/** Tras superar la mazmorra: tiempo hasta cruzar el portal y duración del fundido. */
+/** After clearing the dungeon: time until crossing the portal and fade duration. */
 const PORTAL_DELAY_MS = 3500;
 const PORTAL_FADE_MS = 700;
 
@@ -56,9 +56,9 @@ export class Game {
   private running = false;
   private readonly listeners = new AbortController();
   private readonly sfx = new Sfx();
-  /** Última casilla conocida de cada entidad, para las pisadas de los demás. */
+  /** Last known tile of each entity, for other players' footsteps. */
   private lastCells = new Map<string, string>();
-  /** Enemigos que preparan un golpe contra mi casilla: si fallan, lo he esquivado. */
+  /** Enemies preparing a strike against my tile: if they miss, I dodged it. */
   private readonly threats = new Set<string>();
 
   constructor(
@@ -80,7 +80,7 @@ export class Game {
       {
         isTyping: () => this.hud.isTyping(),
         focusChat: () => this.hud.focusChat(),
-        toggleSound: () => this.hud.addLog(this.sfx.toggleMute() ? 'Sonido desactivado (M).' : 'Sonido activado (M).', 'system'),
+        toggleSound: () => this.hud.addLog(this.sfx.toggleMute() ? 'Sound off (M).' : 'Sound on (M).', 'system'),
         sendMovement: (cmd) => this.sendMovement(cmd),
         sendAction: (cmd) => this.sendAction(cmd),
         useSkillSlot: (slot) => {
@@ -95,7 +95,7 @@ export class Game {
     this.mockParty = connection.mode === 'offline' ? new MockParty() : null;
   }
 
-  /** No se pudo entrar: suelta la conexión y el teclado, que vuelve a ser del menú. */
+  /** Could not join: releases the connection and the keyboard, which goes back to the menu. */
   dispose(): void {
     this.listeners.abort();
     this.connection.dispose();
@@ -110,11 +110,11 @@ export class Game {
         this.onStatus(status, detail);
         if (!this.running) return;
         if (status === 'reconnecting') {
-          // Un solo aviso por caída, no uno por intento.
-          if (!this.reconnectNoticeShown) this.hud.addLog('Conexión perdida. Reconectando…', 'warn');
+          // A single notice per drop, not one per attempt.
+          if (!this.reconnectNoticeShown) this.hud.addLog('Connection lost. Reconnecting…', 'warn');
           this.reconnectNoticeShown = true;
         } else if (status === 'disconnected') {
-          this.hud.addLog('Conexión con el servidor perdida. Recarga la página para volver a entrar.', 'warn');
+          this.hud.addLog('Connection to the server lost. Reload the page to rejoin.', 'warn');
         }
       },
     });
@@ -126,7 +126,7 @@ export class Game {
     if (reconnecting) {
       this.renderer.clearEntities();
       this.lastPose = '';
-      // Sin reanudar, somos un jugador nuevo y la sala puede haberse reiniciado.
+      // Without resuming, we are a new player and the room may have restarted.
       if (!resumed) this.wasCleared = false;
     }
     this.myId = playerId;
@@ -141,17 +141,17 @@ export class Game {
     this.hud.show(this.connection.mode, this.map.name, this.join.characterClass, this.keyScheme);
     this.hud.setParty(room.party ?? null, room.party ? inviteUrl(room) : '');
     if (reconnecting) {
-      this.hud.addLog(resumed ? 'Reconectado: sigues donde estabas.' : 'Reconectado al servidor como un personaje nuevo.', 'success');
+      this.hud.addLog(resumed ? 'Reconnected: you are where you were.' : 'Reconnected to the server as a new character.', 'success');
     } else {
-      const isTestCrypt = room.dungeonId === null && mapData.name === 'Cripta de Pruebas';
-      this.hud.addLog(`Bienvenido a ${this.map.name}. ${isTestCrypt ? 'Busca la palanca para abrir la puerta.' : 'Encuentra la salida.'}`, 'system');
+      const isTestCrypt = room.dungeonId === null && mapData.name === 'Test Crypt';
+      this.hud.addLog(`Welcome to ${this.map.name}. ${isTestCrypt ? 'Find the lever to open the door.' : 'Find the exit.'}`, 'system');
       if (room.validationRun) {
-        this.hud.addLog('Modo validación: llega a la salida para publicar tu mazmorra.', 'warn');
+        this.hud.addLog('Validation mode: reach the exit to publish your dungeon.', 'warn');
       }
       if (room.party) {
-        this.hud.addLog(`Grupo privado ${room.party}: solo entra quien tenga el código. Pulsa el código (bajo el minimapa) para copiar el enlace de invitación.`, 'system');
+        this.hud.addLog(`Private party ${room.party}: only those with the code can join. Click the code (below the minimap) to copy the invite link.`, 'system');
       }
-      this.hud.addLog(`${controlsSummary(this.keyScheme)} · F interactuar · 1-4 habilidades · M sonido.`, 'system');
+      this.hud.addLog(`${controlsSummary(this.keyScheme)} · F interact · 1-4 skills · M sound.`, 'system');
     }
     this.onState(snapshot);
     const me = this.entityIndex.get(playerId);
@@ -190,23 +190,23 @@ export class Game {
       }
       if (snapshot.clearedBy.includes(me.id) && !this.wasCleared) {
         this.wasCleared = true;
-        const gold = snapshot.loot.gold > 0 ? ` Botín del grupo: ${snapshot.loot.gold} de oro.` : '';
+        const gold = snapshot.loot.gold > 0 ? ` Party loot: ${snapshot.loot.gold} gold.` : '';
         const plot = this.room?.plot ?? null;
         this.hud.showVictory(
           (this.room?.validationRun
-            ? 'Tu mazmorra queda validada y publicada.'
+            ? 'Your dungeon is validated and published.'
             : this.room?.dungeonId
-              ? 'Has superado una mazmorra de la comunidad.'
-              : 'Has superado la cripta de pruebas.') +
+              ? 'You cleared a community dungeon.'
+              : 'You cleared the test crypt.') +
             gold +
-            (plot ? ` El portal te lleva de vuelta a ${BIOME_LABELS[plot.biome]} (${plot.x}, ${plot.y})…` : ''),
+            (plot ? ` The portal takes you back to ${BIOME_LABELS[plot.biome]} (${plot.x}, ${plot.y})…` : ''),
         );
         if (plot) this.crossPortal(plot);
       }
     }
   }
 
-  /** Pisadas: las propias sin posición; las de los demás, por cercanía. */
+  /** Footsteps: your own without position; other players' by proximity. */
   private stepSounds(snapshot: GameSnapshot): void {
     const seen = new Set<string>();
     for (const e of snapshot.entities) {
@@ -215,7 +215,7 @@ export class Game {
       const prev = this.lastCells.get(e.id);
       this.lastCells.set(e.id, cell);
       if (prev === undefined || prev === cell || !e.alive) continue;
-      // Más de una casilla de golpe es un teletransporte (reaparición), no un paso.
+      // More than one tile at once is a teleport (respawn), not a step.
       const [px, py] = prev.split(',').map(Number) as [number, number];
       if (Math.abs(px - e.x) + Math.abs(py - e.y) !== 1) continue;
       if (e.id === this.myId) this.sfx.step();
@@ -225,7 +225,7 @@ export class Game {
     for (const id of [...this.lastCells.keys()]) if (!seen.has(id)) this.lastCells.delete(id);
   }
 
-  /** Sonido de cada evento, situado donde ocurre. */
+  /** Sound of each event, placed where it happens. */
   private eventSound(ev: GameEvent): void {
     const myId = this.myId;
     const at = (id: string | undefined) => (id ? this.entityIndex.get(id) : undefined);
@@ -248,7 +248,7 @@ export class Game {
             this.sfx.swing(pos);
             break;
           case 'RAY':
-            // Hacha y flecha cortan el aire; lo demás es magia.
+            // Axe and arrow cut the air; the rest is magic.
             if (ev.skill === 'THROWN_AXE' || ev.skill === 'LONG_SHOT') this.sfx.throwWeapon(pos);
             else this.sfx.cast(pos);
             break;
@@ -321,10 +321,10 @@ export class Game {
   }
 
   /**
-   * La salida es un portal a la parcela de la mazmorra: tras la victoria, la
-   * pantalla se funde con el color del bioma, se sale de la sala (cierre
-   * limpio: el servidor no guarda al jugador) y se vuelve a la pantalla de
-   * inicio con el mapamundi centrado en la parcela.
+   * The exit is a portal to the dungeon's plot: after victory, the
+   * screen fades to the biome's color, the room is left (clean
+   * close: the server doesn't keep the player) and we return to the
+   * start screen with the world map centered on the plot.
    */
   private crossPortal(plot: WorldPlot): void {
     window.setTimeout(() => {
@@ -356,7 +356,7 @@ export class Game {
     return this.entityIndex.get(id)?.name ?? 'alguien';
   }
 
-  // ------------------------------------------------------------ comandos
+  // ------------------------------------------------------------ commands
   private sendMovement(cmd: PlayerCommand): void {
     const me = this.me();
     if (!me?.alive) return;
@@ -370,7 +370,7 @@ export class Game {
     if (cmd.type === 'SKILL') {
       const check = canUseSkill(me, cmd.skill, this.connection.serverNow());
       if (!check.ok) {
-        // El servidor también lo rechazaría: evitamos tráfico inútil.
+        // The server would also reject it: avoid useless traffic.
         this.hud.denySkill(cmd.skill);
         return;
       }
@@ -378,7 +378,7 @@ export class Game {
     this.connection.send(cmd);
   }
 
-  // ------------------------------------------------------------ eventos
+  // ------------------------------------------------------------ events
   private onEvent(ev: GameEvent): void {
     const myId = this.myId;
     const now = performance.now();
@@ -393,27 +393,27 @@ export class Game {
         break;
       case 'DAMAGE': {
         const target = this.nameOf(ev.targetId);
-        const blocked = ev.blocked ? ' (parado con el escudo)' : ev.warded ? ' (bendición)' : '';
+        const blocked = ev.blocked ? ' (stopped by the shield)' : ev.warded ? ' (blessing)' : '';
         if (ev.targetId === myId) {
           if (ev.sourceId) this.threats.delete(ev.sourceId);
           this.hud.flashDamage(ev.blocked || ev.warded === true);
           this.hud.portraitHit(ev.targetId);
-          if (ev.cause === 'TRAP') this.hud.addLog(`Las púas te hieren: −${ev.amount} PV.`, 'warn');
-          else if (ev.cause === 'SPELL') this.hud.addLog(`El rayo de ${this.nameOf(ev.sourceId)} te alcanza: −${ev.amount} PV${blocked}.`, 'warn');
-          else this.hud.addLog(`${this.nameOf(ev.sourceId)} te golpea: −${ev.amount} PV${blocked}.`, 'warn');
+          if (ev.cause === 'TRAP') this.hud.addLog(`The spikes hurt you: −${ev.amount} HP.`, 'warn');
+          else if (ev.cause === 'SPELL') this.hud.addLog(`${this.nameOf(ev.sourceId)}'s bolt hits you: −${ev.amount} HP${blocked}.`, 'warn');
+          else this.hud.addLog(`${this.nameOf(ev.sourceId)} hits you: −${ev.amount} HP${blocked}.`, 'warn');
         } else if (ev.sourceId === myId) {
-          this.hud.addLog(`Golpeas a ${target}: ${ev.amount} de daño.`, 'combat');
+          this.hud.addLog(`You hit ${target}: ${ev.amount} damage.`, 'combat');
         } else if (ev.sourceId) {
-          this.hud.addLog(`${this.nameOf(ev.sourceId)} golpea a ${target}: ${ev.amount}${blocked}.`, 'combat');
+          this.hud.addLog(`${this.nameOf(ev.sourceId)} hits ${target}: ${ev.amount}${blocked}.`, 'combat');
           this.hud.portraitHit(ev.targetId);
         }
         break;
       }
       case 'HEAL':
         if (ev.targetId === myId) {
-          this.hud.addLog(ev.sourceId ? `La luz de ${this.nameOf(ev.sourceId)} te cura: +${ev.amount} PV.` : `Bebes una poción: +${ev.amount} PV.`, 'success');
+          this.hud.addLog(ev.sourceId ? `${this.nameOf(ev.sourceId)}'s light heals you: +${ev.amount} HP.` : `You drink a potion: +${ev.amount} HP.`, 'success');
         } else if (ev.sourceId === myId) {
-          this.hud.addLog(`Tu luz cura a ${this.nameOf(ev.targetId)}: +${ev.amount} PV.`, 'success');
+          this.hud.addLog(`Your light heals ${this.nameOf(ev.targetId)}: +${ev.amount} HP.`, 'success');
         }
         break;
       case 'SKILL_USED':
@@ -427,11 +427,11 @@ export class Game {
         if (me && ev.x === me.x && ev.y === me.y) {
           this.threats.add(ev.sourceId);
           const type = this.entityIndex.get(ev.sourceId)?.enemyType;
-          const answer = `usa ${SKILLS[CLASSES[this.join.characterClass].skills[1]].name} (2)`;
+          const answer = `use ${SKILLS[CLASSES[this.join.characterClass].skills[1]].name} (2)`;
           this.hud.addLog(
             type && ENEMIES[type].range
-              ? `¡${this.nameOf(ev.sourceId)} carga un rayo! ¡Sal de su línea o ${answer}!`
-              : `¡${this.nameOf(ev.sourceId)} alza su arma! ¡Apártate o ${answer}!`,
+              ? `${this.nameOf(ev.sourceId)} is charging a bolt! Get out of its line or ${answer}!`
+              : `${this.nameOf(ev.sourceId)} raises its weapon! Move away or ${answer}!`,
             'warn',
           );
         }
@@ -441,9 +441,9 @@ export class Game {
         if (ev.playerId === myId && (ev.gold > 0 || ev.key)) this.hud.flashLoot();
         break;
       case 'MISS':
-        if (ev.sourceId === myId) this.hud.addLog('Golpeas el aire.', 'info');
+        if (ev.sourceId === myId) this.hud.addLog('You strike the air.', 'info');
         else if (this.threats.delete(ev.sourceId) && this.me()?.alive) {
-          this.hud.addLog(`¡Esquivas! ${this.nameOf(ev.sourceId)} golpea el aire.`, 'success');
+          this.hud.addLog(`Dodged! ${this.nameOf(ev.sourceId)} strikes the air.`, 'success');
         }
         break;
       case 'BUMP':
@@ -458,20 +458,20 @@ export class Game {
     }
   }
 
-  /** Respuesta en pantalla a una habilidad: la propia, o una bendición que me alcanza. */
+  /** On-screen response to a skill: your own, or a blessing that reaches me. */
   private skillFeedback(ev: Extract<GameEvent, { type: 'SKILL_USED' }>): void {
     const mine = ev.sourceId === this.myId;
     const def = SKILLS[ev.skill];
     if (def.kind === 'WARD') {
       const me = this.me();
       if (me && me.wardUntil > this.connection.serverNow()) {
-        this.hud.addLog(mine ? 'Una luz protectora te envuelve.' : `${this.nameOf(ev.sourceId)} te bendice: recibes menos daño.`, 'success');
+        this.hud.addLog(mine ? 'A protective light surrounds you.' : `${this.nameOf(ev.sourceId)} blesses you: you take less damage.`, 'success');
       }
       return;
     }
     if (!mine) return;
     if (def.kind === 'MELEE' || (def.kind === 'CHARGE' && ev.targetId)) this.hud.swing();
-    if (def.kind === 'RAY' && !ev.targetId) this.hud.addLog(`Tu ${def.name.toLowerCase()} se pierde en la oscuridad.`, 'info');
+    if (def.kind === 'RAY' && !ev.targetId) this.hud.addLog(`Your ${def.name.toLowerCase()} is lost in the darkness.`, 'info');
   }
 
   // ------------------------------------------------------------ frame
@@ -484,7 +484,7 @@ export class Game {
       if (e.kind === 'ENEMY' && e.alive && e.x === front.x && e.y === front.y) target = e;
     }
     if (target) return { hint: '', target };
-    // Enemigo visible en línea recta
+    // Enemy visible in a straight line
     const reach = SKILLS[CLASSES[this.join.characterClass].skills[2]].range ?? 5;
     for (let i = 2; i <= reach && !target; i++) {
       const p = step(me.x, me.y, me.facing, i);
@@ -495,23 +495,23 @@ export class Game {
       }
     }
     const tile = getTile(map, front.x, front.y);
-    if (tile?.wall?.leverId && tile.wall.leverFace === opposite(me.facing)) return { hint: '[F] Accionar palanca', target };
+    if (tile?.wall?.leverId && tile.wall.leverFace === opposite(me.facing)) return { hint: '[F] Pull lever', target };
     const door = tile?.door;
     if (door?.kind === 'WALL') return { hint: '', target };
     if (door && door.key && !door.unlocked) {
       const have = this.snapshot?.loot.keys[door.key] ?? 0;
       return {
-        hint: have > 0 ? `[F] Abrir con la ${keyName(door.key)}` : `Cerradura de ${KEY_COLOR_DEFS[door.key].gem}: necesitas una ${keyName(door.key)}`,
+        hint: have > 0 ? `[F] Open with the ${keyName(door.key)}` : `${KEY_COLOR_DEFS[door.key].gem} lock: you need the ${keyName(door.key)}`,
         target,
       };
     }
     if (door && !door.isOpen) {
-      return { hint: isManualDoor(door) ? '[F] Abrir puerta' : door.kind === 'PORTCULLIS' ? 'Una reja cerrada por un mecanismo' : 'Puerta sin picaporte', target };
+      return { hint: isManualDoor(door) ? '[F] Open door' : door.kind === 'PORTCULLIS' ? 'A portcullis closed by a mechanism' : 'Door without a handle', target };
     }
-    if (door && isManualDoor(door)) return { hint: '[F] Cerrar puerta', target };
+    if (door && isManualDoor(door)) return { hint: '[F] Close door', target };
     if (tile?.floor?.chestId) {
       const opened = this.snapshot?.used.includes(tile.floor.chestId);
-      return { hint: opened ? 'Un cofre vacío' : '[F] Abrir cofre', target };
+      return { hint: opened ? 'An empty chest' : '[F] Open chest', target };
     }
     return { hint: '', target };
   }
@@ -554,7 +554,7 @@ export class Game {
   }
 }
 
-/** Pantalla de inicio tras cruzar el portal: misma mazmorra elegida y el mapa centrado en su parcela. */
+/** Start screen after crossing the portal: same chosen dungeon and the map centered on its plot. */
 function portalReturnUrl(plot: WorldPlot, dungeonId: string | null): string {
   const url = new URL(window.location.href);
   for (const key of ['autostart', 'testmap', 'party']) url.searchParams.delete(key);
@@ -564,7 +564,7 @@ function portalReturnUrl(plot: WorldPlot, dungeonId: string | null): string {
   return url.toString();
 }
 
-/** Enlace para unirse al mismo grupo privado: la página actual con `party` y la mazmorra. */
+/** Link to join the same private party: the current page with `party` and the dungeon. */
 function inviteUrl(room: RoomInfo): string {
   const url = new URL(window.location.href);
   for (const key of ['name', 'class', 'autostart', 'testmap']) url.searchParams.delete(key);

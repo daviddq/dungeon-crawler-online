@@ -1,4 +1,4 @@
-// HUD estilo RPG clásico (DOM + Tailwind).
+// Classic RPG-style HUD (DOM + Tailwind).
 import {
   CLASSES,
   GLOBAL_COOLDOWN_MS,
@@ -42,9 +42,9 @@ export interface PartyMember {
   hp: number;
   maxHp: number;
   alive: boolean;
-  /** Bajo una bendición. */
+  /** Under a blessing. */
   warded: boolean;
-  /** Sin conexión: el servidor lo guarda un rato por si vuelve. */
+  /** Offline: the server keeps it for a while in case it comes back. */
   away: boolean;
   isMe: boolean;
   simulated: boolean;
@@ -104,21 +104,21 @@ export class Hud {
     this.buildSkills(cls);
   }
 
-  /** Grupo privado: muestra el código; un clic copia el enlace de invitación. null lo oculta. */
+  /** Private party: shows the code; one click copies the invite link. null hides it. */
   setParty(code: string | null, inviteUrl: string): void {
     const badge = $('party-badge') as HTMLButtonElement;
     badge.classList.toggle('hidden', code === null);
     if (code === null) return;
-    const label = `👥 Grupo ${code} · copiar enlace`;
+    const label = `👥 Party ${code} · copy link`;
     badge.textContent = label;
     badge.onclick = () => {
       navigator.clipboard
         .writeText(inviteUrl)
         .then(() => {
-          badge.textContent = '✔ Enlace copiado';
+          badge.textContent = '✔ Link copied';
           setTimeout(() => (badge.textContent = label), 1500);
         })
-        .catch(() => this.addLog(`Enlace de invitación: ${inviteUrl}`, 'system'));
+        .catch(() => this.addLog(`Invite link: ${inviteUrl}`, 'system'));
     };
   }
 
@@ -139,18 +139,18 @@ export class Hud {
     this.log.scrollTop = this.log.scrollHeight;
   }
 
-  // -------------------------------------------------------------- controles
-  /** (Re)construye la cruceta mostrando la tecla de cada botón según el esquema. */
+  // -------------------------------------------------------------- controls
+  /** (Re)builds the d-pad showing each button's key according to the scheme. */
   setKeyScheme(scheme: KeyScheme): void {
     const dpad = $('dpad');
     dpad.innerHTML = '';
     const buttons: [string, string, MoveAction][] = [
-      ['↶', 'Girar izquierda', 'TURN_LEFT'],
-      ['▲', 'Avanzar', 'FORWARD'],
-      ['↷', 'Girar derecha', 'TURN_RIGHT'],
-      ['◀', 'Paso lateral izquierda', 'STRAFE_LEFT'],
-      ['▼', 'Retroceder', 'BACKWARD'],
-      ['▶', 'Paso lateral derecha', 'STRAFE_RIGHT'],
+      ['↶', 'Turn left', 'TURN_LEFT'],
+      ['▲', 'Move forward', 'FORWARD'],
+      ['↷', 'Turn right', 'TURN_RIGHT'],
+      ['◀', 'Strafe left', 'STRAFE_LEFT'],
+      ['▼', 'Move back', 'BACKWARD'],
+      ['▶', 'Strafe right', 'STRAFE_RIGHT'],
     ];
     for (const [icon, title, action] of buttons) {
       const key = keyLabel(scheme, action);
@@ -166,7 +166,7 @@ export class Hud {
     }
     const interact = document.createElement('button');
     interact.className = 'hud-btn col-span-3 w-auto text-xs tracking-widest';
-    interact.textContent = '✋ INTERACTUAR (F)';
+    interact.textContent = '✋ INTERACT (F)';
     interact.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this.cb.onCommand({ type: 'INTERACT' });
@@ -175,7 +175,7 @@ export class Hud {
     const toggle = document.createElement('button');
     toggle.className =
       'col-span-3 rounded-sm px-1 py-0.5 text-[10px] uppercase tracking-wider text-stone-400 hover:text-amber-300';
-    toggle.title = 'Cambiar qué teclas giran y cuáles dan paso lateral';
+    toggle.title = 'Change which keys turn and which strafe';
     toggle.textContent = `⚙ ${KEY_SCHEMES[scheme].label} · ${KEY_SCHEMES[scheme].description}`;
     toggle.addEventListener('click', (e) => {
       e.preventDefault();
@@ -201,7 +201,7 @@ export class Hud {
         <span class="skill-key">${hotkey}</span>
         <div class="skill-cd"></div>
         <span class="cd-text pointer-events-none absolute inset-0 flex items-center justify-center text-lg font-bold text-white drop-shadow"></span>`;
-      // Sin la ilustración queda a la vista el emoji que hay debajo.
+      // Without the illustration, the emoji underneath stays visible.
       const art = root.querySelector('img') as HTMLImageElement;
       art.addEventListener('error', () => art.remove());
       root.addEventListener('pointerdown', (e) => {
@@ -225,7 +225,7 @@ export class Hud {
     b.classList.add('skill-denied');
   }
 
-  // -------------------------------------------------------------- efectos
+  // -------------------------------------------------------------- effects
   flashDamage(blocked: boolean): void {
     const v = $('vignette');
     v.classList.toggle('block-flash', blocked);
@@ -252,7 +252,7 @@ export class Hud {
     row.classList.add('portrait-hit');
   }
 
-  /** Resalta el panel de mecanismos al ganar botín. */
+  /** Highlights the mechanisms panel when gaining loot. */
   flashLoot(): void {
     this.puzzleEl.classList.remove('loot-flash');
     void this.puzzleEl.offsetWidth;
@@ -266,14 +266,14 @@ export class Hud {
     window.setTimeout(() => v.classList.add('hidden'), 6000);
   }
 
-  // -------------------------------------------------------------- por frame
+  // -------------------------------------------------------------- per frame
   update(f: HudFrame): void {
     this.updateParty(f.party);
     this.updateSkills(f.me, f.now);
     this.updatePuzzle(f);
     this.updateTarget(f.target);
     $('hint').textContent = f.hint;
-    $('compass').textContent = { N: 'Norte', E: 'Este', S: 'Sur', W: 'Oeste' }[f.me.facing];
+    $('compass').textContent = { N: 'North', E: 'East', S: 'South', W: 'West' }[f.me.facing];
     $('coords').textContent = `x ${f.me.x} · y ${f.me.y}`;
 
     const death = $('death-overlay');
@@ -281,7 +281,7 @@ export class Hud {
       death.classList.remove('hidden');
       death.classList.add('flex');
       const left = Math.max(0, ((f.me.respawnAt ?? f.now) - f.now) / 1000);
-      $('respawn-timer').textContent = `Reapareciendo en ${left.toFixed(1)} s…`;
+      $('respawn-timer').textContent = `Respawning in ${left.toFixed(1)} s…`;
     } else {
       death.classList.add('hidden');
       death.classList.remove('flex');
@@ -324,8 +324,8 @@ export class Hud {
         this.partyRows.set(m.id, row);
       }
       row.hp.style.width = `${(Math.max(0, m.hp) / m.maxHp) * 100}%`;
-      row.hpText.textContent = `${Math.ceil(m.hp)} / ${m.maxHp} PV · ${CLASSES[m.characterClass].label}`;
-      row.status.textContent = m.away ? '📡 sin conexión' : !m.alive ? '💀 caído' : m.warded ? '🕊️ bendecido' : m.simulated ? 'simulado' : m.isMe ? 'tú' : '';
+      row.hpText.textContent = `${Math.ceil(m.hp)} / ${m.maxHp} HP · ${CLASSES[m.characterClass].label}`;
+      row.status.textContent = m.away ? '📡 offline' : !m.alive ? '💀 down' : m.warded ? '🕊️ blessed' : m.simulated ? 'simulated' : m.isMe ? 'you' : '';
       row.root.style.opacity = m.alive && !m.away ? '1' : '0.55';
     }
   }
@@ -340,7 +340,7 @@ export class Hud {
       const own = Math.max(0, (me.skillCooldowns[id] ?? 0) - now);
       const ownTotal = skillCooldownFor(me, id);
       const gcd = def.triggersGcd ? gcdLeft : 0;
-      // Mostramos el enfriamiento que más tarde en acabar.
+      // Show the cooldown that takes longest to finish.
       const [left, total] = own >= gcd ? [own, ownTotal] : [gcd, GLOBAL_COOLDOWN_MS];
       const frac = left > 0 && me.alive ? left / total : me.alive ? 0 : 1;
       b.cd.style.setProperty('--cd', `${frac * 360}deg`);
@@ -353,50 +353,50 @@ export class Hud {
     const { snapshot, map } = f;
     const pressed = map.plateIds.filter((id) => snapshot.triggers[id]).length;
     const lines: string[] = [];
-    lines.push(`<div class="mb-2 text-xs uppercase tracking-widest text-amber-200/80">Mecanismos</div>`);
+    lines.push(`<div class="mb-2 text-xs uppercase tracking-widest text-amber-200/80">Mechanisms</div>`);
     const bar = (n: number, total: number) =>
       `<div class="mt-1 flex gap-1">${Array.from({ length: total }, (_, i) =>
         `<div class="h-1.5 flex-1 rounded-sm ${i < n ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.8)]' : 'bg-stone-700'}"></div>`).join('')}</div>`;
-    lines.push(`<div>🔘 Placas activadas: <b class="${pressed === map.plateIds.length ? 'text-emerald-300' : 'text-amber-200'}">${pressed}/${map.plateIds.length}</b>${bar(pressed, map.plateIds.length)}</div>`);
-    // Con pocos mecanismos, uno por línea; con muchos (mapas del editor), un resumen.
+    lines.push(`<div>🔘 Plates activated: <b class="${pressed === map.plateIds.length ? 'text-emerald-300' : 'text-amber-200'}">${pressed}/${map.plateIds.length}</b>${bar(pressed, map.plateIds.length)}</div>`);
+    // With few mechanisms, one per line; with many (editor maps), a summary.
     if (map.leverIds.length <= 2) {
       for (const id of map.leverIds) {
-        lines.push(`<div class="mt-2">🕹️ Palanca: <b class="${snapshot.triggers[id] ? 'text-emerald-300' : 'text-stone-400'}">${snapshot.triggers[id] ? 'arriba' : 'abajo'}</b></div>`);
+        lines.push(`<div class="mt-2">🕹️ Lever: <b class="${snapshot.triggers[id] ? 'text-emerald-300' : 'text-stone-400'}">${snapshot.triggers[id] ? 'up' : 'down'}</b></div>`);
       }
     } else {
       const up = map.leverIds.filter((id) => snapshot.triggers[id]).length;
-      lines.push(`<div class="mt-2">🕹️ Palancas arriba: <b class="text-amber-200">${up}/${map.leverIds.length}</b></div>`);
+      lines.push(`<div class="mt-2">🕹️ Levers up: <b class="text-amber-200">${up}/${map.leverIds.length}</b></div>`);
     }
-    // Los muros móviles no se cuentan: son secretos.
+    // Moving walls are not counted: they are secrets.
     const doors = [...map.doors.values()].filter((d) => d.kind !== 'WALL');
     if (doors.length <= 2) {
       for (const door of doors) {
         const open = snapshot.doors[door.id] ?? door.isOpen;
-        const label = door.kind === 'PORTCULLIS' ? '⛓️ Reja' : '🚪 Puerta';
-        lines.push(`<div class="mt-1">${label}: <b class="${open ? 'text-emerald-300' : 'text-red-300'}">${open ? 'abierta' : 'cerrada'}</b></div>`);
+        const label = door.kind === 'PORTCULLIS' ? '⛓️ Portcullis' : '🚪 Door';
+        lines.push(`<div class="mt-1">${label}: <b class="${open ? 'text-emerald-300' : 'text-red-300'}">${open ? 'open' : 'closed'}</b></div>`);
       }
     } else {
       const open = doors.filter((d) => snapshot.doors[d.id] ?? d.isOpen).length;
-      lines.push(`<div class="mt-1">🚪 Puertas abiertas: <b class="${open === doors.length ? 'text-emerald-300' : 'text-amber-200'}">${open}/${doors.length}</b></div>`);
+      lines.push(`<div class="mt-1">🚪 Doors open: <b class="${open === doors.length ? 'text-emerald-300' : 'text-amber-200'}">${open}/${doors.length}</b></div>`);
     }
-    // Cuentas atrás de palancas y placas temporizadas.
+    // Countdowns of timed levers and plates.
     for (const [id, until] of Object.entries(snapshot.timers)) {
       const left = Math.max(0, Math.ceil((until - f.now) / 1000));
-      const what = map.leverIds.includes(id) ? 'Palanca' : 'Placa';
+      const what = map.leverIds.includes(id) ? 'Lever' : 'Plate';
       lines.push(`<div class="mt-1 text-amber-300">⏳ ${what}: <b>${left} s</b></div>`);
     }
     const enemies = snapshot.entities.filter((e) => e.kind === 'ENEMY');
     const alive = enemies.filter((e) => e.alive).length;
-    lines.push(`<div class="mt-2">💀 Enemigos: <b>${alive}/${enemies.length}</b> en pie</div>`);
-    // Botín común del grupo.
+    lines.push(`<div class="mt-2">💀 Enemies: <b>${alive}/${enemies.length}</b> standing</div>`);
+    // Shared party loot.
     const keys = KEY_COLORS.filter((c) => (snapshot.loot.keys[c] ?? 0) > 0)
-      .map((c) => `<span class="inline-flex items-center gap-0.5 rounded-sm border border-black/50 bg-black/40 px-1 text-xs" title="Llave ${KEY_COLOR_DEFS[c].name}"><span style="color:${KEY_COLOR_DEFS[c].color}">🗝</span>${snapshot.loot.keys[c]}</span>`)
+      .map((c) => `<span class="inline-flex items-center gap-0.5 rounded-sm border border-black/50 bg-black/40 px-1 text-xs" title="Key ${KEY_COLOR_DEFS[c].name}"><span style="color:${KEY_COLOR_DEFS[c].color}">🗝</span>${snapshot.loot.keys[c]}</span>`)
       .join(' ');
-    lines.push(`<div class="mt-2 flex flex-wrap items-center gap-1">💰 <b class="text-amber-200">${snapshot.loot.gold}</b> de oro ${keys}</div>`);
+    lines.push(`<div class="mt-2 flex flex-wrap items-center gap-1">💰 <b class="text-amber-200">${snapshot.loot.gold}</b> gold ${keys}</div>`);
     const cleared = snapshot.clearedBy.includes(f.me.id);
     lines.push(
       `<div class="mt-2 border-t border-amber-900/50 pt-2 text-xs ${cleared ? 'text-emerald-300' : 'text-stone-400'}">${
-        cleared ? '🏁 ¡Mazmorra superada!' : '🏁 Objetivo: alcanza la runa de salida'
+        cleared ? '🏁 Dungeon cleared!' : '🏁 Goal: reach the exit rune'
       }</div>`,
     );
     const html = lines.join('');

@@ -1,11 +1,11 @@
-// Cliente de la API HTTP del servidor (cuentas y mazmorras) + sesión local.
+// Client for the server's HTTP API (accounts and dungeons) + local session.
 import type { DungeonIssue, DungeonMapData, WorldData } from '@dungeon/shared';
 import { httpBaseFromWs } from './config';
 
 export interface Session {
   token: string;
   username: string;
-  /** Puede moderar mazmorras (lo dice el servidor en /api/me). */
+  /** Can moderate dungeons (the server says so in /api/me). */
   isAdmin?: boolean;
 }
 
@@ -21,10 +21,10 @@ export interface DungeonSummary {
   clearCount: number;
   deathCount: number;
   updatedAt: string;
-  /** Retirada por moderación: no se lista ni se juega. */
+  /** Withdrawn by moderation: not listed and not playable. */
   moderatedAt: string | null;
   moderationReason: string | null;
-  /** Parcela del mundo que ocupa (null = sin parcela). */
+  /** World plot it occupies (null = no plot). */
   tileX: number | null;
   tileY: number | null;
 }
@@ -59,7 +59,7 @@ export function saveSession(s: Session | null): void {
     if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
     else localStorage.removeItem(SESSION_KEY);
   } catch {
-    /* sin almacenamiento: la sesión dura lo que la pestaña */
+    /* no storage: the session lasts as long as the tab */
   }
   window.dispatchEvent(new CustomEvent('dungeon:session', { detail: s }));
 }
@@ -84,11 +84,11 @@ export class ApiClient {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     } catch {
-      throw new ApiError(0, 'No se pudo contactar con el servidor.');
+      throw new ApiError(0, 'Could not reach the server.');
     }
     const data = (await res.json().catch(() => ({}))) as { error?: string; issues?: DungeonIssue[] } & T;
     if (!res.ok) {
-      // Sesión caducada o cerrada en otro sitio.
+      // Session expired or closed elsewhere.
       if (res.status === 401 && session) saveSession(null);
       throw new ApiError(res.status, data.error ?? `Error ${res.status}`, data.issues ?? []);
     }
@@ -117,7 +117,7 @@ export class ApiClient {
     }
   }
 
-  /** Cambia la contraseña. El servidor cierra las demás sesiones y da una nueva. */
+  /** Changes the password. The server closes the other sessions and issues a new one. */
   async changePassword(currentPassword: string, newPassword: string): Promise<Session> {
     const r = await this.request<{ token: string; account: { username: string } }>('POST', '/api/auth/password', { currentPassword, newPassword });
     const s = { token: r.token, username: r.account.username };
@@ -125,13 +125,13 @@ export class ApiClient {
     return s;
   }
 
-  /** Borra la cuenta y todas sus mazmorras (no se puede deshacer). */
+  /** Deletes the account and all its dungeons (cannot be undone). */
   async deleteAccount(password: string): Promise<void> {
     await this.request('DELETE', '/api/me', { password });
     saveSession(null);
   }
 
-  /** Comprueba que la sesión guardada sigue viva (la borra si no) y si es de un administrador. */
+  /** Checks that the stored session is still alive (clears it if not) and whether it belongs to an admin. */
   async checkSession(): Promise<Session | null> {
     const s = loadSession();
     if (!s) return null;
@@ -140,16 +140,16 @@ export class ApiClient {
       const current = loadSession();
       if (current && Boolean(current.isAdmin) !== Boolean(me.isAdmin)) {
         current.isAdmin = Boolean(me.isAdmin);
-        // Sin evento: es un dato derivado y no cambia quién ha iniciado sesión.
+        // No event: it is derived data and doesn't change who is logged in.
         try {
           localStorage.setItem(SESSION_KEY, JSON.stringify(current));
         } catch {
-          /* sin almacenamiento */
+          /* no storage */
         }
       }
       return current;
     } catch (err) {
-      if (err instanceof ApiError && err.status === 0) return s; // Servidor caído: no la tires.
+      if (err instanceof ApiError && err.status === 0) return s; // Server down: don't discard it.
       return null;
     }
   }
@@ -162,14 +162,14 @@ export class ApiClient {
     this.request<{ dungeon: DungeonRecord }>('PUT', `/api/dungeons/${encodeURIComponent(id)}`, { map }).then((r) => r.dungeon);
   remove = (id: string) => this.request<{ ok: true }>('DELETE', `/api/dungeons/${encodeURIComponent(id)}`);
 
-  // Mundo y parcelas.
+  // World and plots.
   getWorld = () => this.request<{ world: WorldData; taken: { x: number; y: number }[] }>('GET', '/api/world');
   setPlot = (id: string, x: number, y: number) =>
     this.request<{ dungeon: DungeonRecord }>('PUT', `/api/dungeons/${encodeURIComponent(id)}/plot`, { x, y }).then((r) => r.dungeon);
   clearPlot = (id: string) =>
     this.request<{ dungeon: DungeonRecord }>('DELETE', `/api/dungeons/${encodeURIComponent(id)}/plot`, {}).then((r) => r.dungeon);
 
-  // Moderación (solo administradores).
+  // Moderation (admins only).
   listModerated = () => this.request<{ dungeons: DungeonSummary[] }>('GET', '/api/admin/dungeons').then((r) => r.dungeons);
   unpublish = (id: string, reason: string) =>
     this.request<{ dungeon: DungeonRecord }>('POST', `/api/admin/dungeons/${encodeURIComponent(id)}/unpublish`, { reason }).then((r) => r.dungeon);

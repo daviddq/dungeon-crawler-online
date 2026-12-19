@@ -14,7 +14,7 @@ import {
 
 const newSim = () => new DungeonSimulation(TEST_DUNGEON, { rng: createRng(42), now: 0 });
 
-test('el mapa de prueba es 12x12 y válido', () => {
+test('the test map is 12x12 and valid', () => {
   const map = parseDungeon(TEST_DUNGEON);
   assert.equal(map.width, 12);
   assert.equal(map.height, 12);
@@ -22,7 +22,7 @@ test('el mapa de prueba es 12x12 y válido', () => {
   assert.equal(map.doors.get('gate1')?.kind, 'PORTCULLIS');
 });
 
-test('canMoveTo bloquea muros, fosos, puertas cerradas y casillas ocupadas', () => {
+test('canMoveTo blocks walls, pits, closed doors and occupied tiles', () => {
   const map = parseDungeon(TEST_DUNGEON);
   const ents: Entity[] = [];
   assert.deepEqual(canMoveTo(map, ents, 0, 0), { ok: false, reason: 'WALL' });
@@ -36,14 +36,14 @@ test('canMoveTo bloquea muros, fosos, puertas cerradas y casillas ocupadas', () 
   assert.deepEqual(canMoveTo(sim.map, sim.entities, 1, 1, 'p1'), { ok: true });
 });
 
-test('dos jugadores no comparten casilla', () => {
+test('two players do not share a tile', () => {
   const sim = newSim();
   const a = sim.addPlayer('a', 'A', 'WARRIOR');
   const b = sim.addPlayer('b', 'B', 'MAGE');
   assert.notDeepEqual([a.x, a.y], [b.x, b.y]);
 });
 
-test('la palanca abre la puerta vinculada', () => {
+test('the lever opens the linked door', () => {
   const sim = newSim();
   const p = sim.addPlayer('p1', 'Ana', 'WARRIOR');
   p.x = 1; p.y = 2; p.facing = 'W';
@@ -52,50 +52,50 @@ test('la palanca abre la puerta vinculada', () => {
   assert.equal(sim.map.doors.get('door1')?.isOpen, true);
 });
 
-test('las dos placas (LATCH) abren la reja', () => {
+test('the two plates (LATCH) open the portcullis', () => {
   const sim = newSim();
   const p = sim.addPlayer('p1', 'Ana', 'WARRIOR');
-  // Pisar placa 1 (1,10) entrando desde (1,9) mirando al sur.
+  // Step on plate 1 (1,10) entering from (1,9) facing south.
   p.x = 1; p.y = 9; p.facing = 'S';
   sim.handleCommand('p1', { type: 'MOVE', dir: 'FORWARD' }, 1000);
   assert.equal(sim.triggers.plate1, true);
   assert.equal(sim.map.doors.get('gate1')?.isOpen, false);
-  // Placa 2 (8,7) entrando desde (9,7) mirando al oeste.
+  // Plate 2 (8,7) entering from (9,7) facing west.
   p.x = 9; p.y = 7; p.facing = 'W';
   sim.handleCommand('p1', { type: 'MOVE', dir: 'FORWARD' }, 2000);
   assert.equal(sim.triggers.plate2, true);
   assert.equal(sim.map.doors.get('gate1')?.isOpen, true);
 });
 
-test('el enemigo telegrafía y golpea la casilla frontal; esquivar evita el daño', () => {
+test('the enemy telegraphs and hits the front tile; dodging avoids the damage', () => {
   const sim = newSim();
   const p = sim.addPlayer('p1', 'Ana', 'WARRIOR');
-  p.x = 6; p.y = 5; p.facing = 'E'; // adyacente al esqueleto (7,5)
+  p.x = 6; p.y = 5; p.facing = 'E'; // adjacent to the skeleton (7,5)
   let t = 0;
   let windup = false;
   for (; t < 5000 && !windup; t += 50) {
     sim.update(t);
     windup = sim.drainEvents().some((e) => e.type === 'WINDUP');
   }
-  assert.ok(windup, 'debería preparar un ataque');
-  // Esquivar: salir de la casilla antes del golpe.
+  assert.ok(windup, 'it should wind up an attack');
+  // Dodge: leave the tile before the strike.
   p.x = 6; p.y = 4;
   for (let i = 0; i < 30; i++) sim.update((t += 50));
   const hpAfterDodge = p.hp;
   assert.equal(hpAfterDodge, p.maxHp);
 });
 
-test('un jugador ausente (sin conexión) no atrae ni recibe ataques, y al volver sí', () => {
+test('an absent (disconnected) player neither attracts nor receives attacks, and does again on return', () => {
   const sim = newSim();
   const p = sim.addPlayer('p1', 'Ana', 'WARRIOR');
-  p.x = 6; p.y = 5; p.facing = 'E'; // adyacente al esqueleto (7,5)
+  p.x = 6; p.y = 5; p.facing = 'E'; // adjacent to the skeleton (7,5)
   sim.setPlayerAway('p1', true);
   assert.equal(p.away, true);
-  assert.ok(sim.drainEvents().some((e) => e.type === 'LOG' && e.text === 'Ana ha perdido la conexión.'));
+  assert.ok(sim.drainEvents().some((e) => e.type === 'LOG' && e.text === 'Ana lost the connection.'));
   let t = 0;
   for (; t < 5000; t += 50) sim.update(t);
   const events = sim.drainEvents();
-  assert.ok(!events.some((e) => e.type === 'WINDUP'), 'no debería atacar a un ausente');
+  assert.ok(!events.some((e) => e.type === 'WINDUP'), 'it should not attack an absent player');
   assert.equal(p.hp, p.maxHp);
   const skeleton = sim.entities.find((e) => e.kind === 'ENEMY' && e.x === 7 && e.y === 5);
   assert.equal(skeleton?.ai?.targetId, null);
@@ -107,10 +107,10 @@ test('un jugador ausente (sin conexión) no atrae ni recibe ataques, y al volver
     sim.update(t);
     windup = sim.drainEvents().some((e) => e.type === 'WINDUP');
   }
-  assert.ok(windup, 'al volver, el esqueleto lo ataca');
+  assert.ok(windup, 'on return, the skeleton attacks them');
 });
 
-test('un jugador que se desconecta en pleno ataque deja de ser el objetivo', () => {
+test('a player who disconnects mid-attack stops being the target', () => {
   const sim = newSim();
   const p = sim.addPlayer('p1', 'Ana', 'WARRIOR');
   p.x = 6; p.y = 5; p.facing = 'E';
@@ -118,46 +118,46 @@ test('un jugador que se desconecta en pleno ataque deja de ser el objetivo', () 
   for (; t < 5000 && !sim.drainEvents().some((e) => e.type === 'WINDUP'); t += 50) sim.update(t);
   sim.setPlayerAway('p1', true);
   for (let i = 0; i < 40; i++) sim.update((t += 50));
-  assert.equal(p.hp, p.maxHp, 'el golpe preparado se cancela');
+  assert.equal(p.hp, p.maxHp, 'the wound-up strike is cancelled');
 });
 
-test('parseClientMessage rechaza mensajes inválidos', () => {
+test('parseClientMessage rejects invalid messages', () => {
   assert.equal(parseClientMessage('{"type":"MOVE","dir":"UP"}'), null);
   assert.equal(parseClientMessage('nope'), null);
   assert.deepEqual(parseClientMessage({ type: 'TURN', dir: 'LEFT' }), { type: 'TURN', dir: 'LEFT' });
 });
 
-test('parseClientMessage: JOIN con grupo nuevo, código normalizado o inválido', () => {
+test('parseClientMessage: JOIN with a new party, a normalized code or an invalid one', () => {
   const join = (party: unknown) => {
     const m = parseClientMessage({ type: 'JOIN', name: 'Ana', characterClass: 'MAGE', protocol: 3, party });
-    return m?.type === 'JOIN' ? m.party : 'no es JOIN';
+    return m?.type === 'JOIN' ? m.party : 'not a JOIN';
   };
   assert.equal(join('new'), 'new');
   assert.equal(join(' abc-234 '), 'ABC234');
-  assert.equal(join('ABC1O4'), undefined, 'sin 0/O ni 1/I');
+  assert.equal(join('ABC1O4'), undefined, 'no 0/O or 1/I');
   assert.equal(join('ABCDEFG'), undefined);
   assert.equal(join(42), undefined);
   assert.equal(normalizePartyCode('k7m2qx'), 'K7M2QX');
 });
 
-test('parseClientMessage: JOIN con token de reanudación', () => {
+test('parseClientMessage: JOIN with a resume token', () => {
   const resume = 'a'.repeat(43);
   const ok = parseClientMessage({ type: 'JOIN', name: 'Ana', characterClass: 'MAGE', protocol: 3, resume });
   assert.equal(ok?.type === 'JOIN' && ok.resume, resume);
-  const bad = parseClientMessage({ type: 'JOIN', name: 'Ana', characterClass: 'MAGE', protocol: 3, resume: 'corto' });
+  const bad = parseClientMessage({ type: 'JOIN', name: 'Ana', characterClass: 'MAGE', protocol: 3, resume: 'short' });
   assert.equal(bad?.type === 'JOIN' && bad.resume, undefined);
 });
 
-test('lintDungeon acepta el mapa de prueba y detecta errores', () => {
+test('lintDungeon accepts the test map and detects errors', () => {
   assert.deepEqual(lintDungeon(TEST_DUNGEON).filter((i) => i.level === 'error'), []);
   const broken = structuredClone(TEST_DUNGEON);
   broken.doors = [{ id: 'door1', x: 3, y: 3, lockedBy: ['nope'] }];
   broken.exit = { x: 0, y: 0 };
   const errors = lintDungeon(broken).filter((i) => i.level === 'error').map((i) => i.message);
   assert.ok(errors.some((m) => m.includes('"nope"')));
-  assert.ok(errors.some((m) => m.includes('salida debe estar sobre suelo')));
+  assert.ok(errors.some((m) => m.includes('exit must be on a floor tile')));
   const walled = structuredClone(TEST_DUNGEON);
-  walled.rows = walled.rows.map((r, y) => (y === 9 ? r.slice(0, 7) + '#' + r.slice(8) : r)); // tapia la reja
+  walled.rows = walled.rows.map((r, y) => (y === 9 ? r.slice(0, 7) + '#' + r.slice(8) : r)); // walls up the portcullis
   walled.doors = (walled.doors ?? []).filter((dd) => dd.id !== 'gate1');
-  assert.ok(lintDungeon(walled).some((i) => i.message.includes('no es alcanzable')));
+  assert.ok(lintDungeon(walled).some((i) => i.message.includes('is not reachable')));
 });

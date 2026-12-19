@@ -1,9 +1,9 @@
-// Minimapa 2D con niebla de guerra: solo muestra casillas descubiertas.
+// 2D minimap with fog of war: only shows discovered tiles.
 import { blocksSight, DIR_VECTORS, getTile, KEY_COLOR_DEFS, type DungeonMap, type Entity, type GameSnapshot } from '@dungeon/shared';
 
 const VIEW_RADIUS = 3;
 const FORWARD_RANGE = 7;
-/** Casillas por lado como máximo: en mapas mayores el minimapa sigue al jugador. */
+/** Maximum tiles per side: on larger maps the minimap follows the player. */
 const MAX_SPAN = 24;
 
 export class Minimap {
@@ -24,7 +24,7 @@ export class Minimap {
     return y * 1000 + x;
   }
 
-  /** Línea de visión (Bresenham) sin muros ni puertas macizas en medio. */
+  /** Line of sight (Bresenham) without walls or solid doors in between. */
   private visible(map: DungeonMap, x0: number, y0: number, x1: number, y1: number): boolean {
     let x = x0;
     let y = y0;
@@ -48,7 +48,7 @@ export class Minimap {
     return true;
   }
 
-  /** Revela lo que el jugador ve desde su posición. */
+  /** Reveals what the player sees from their position. */
   reveal(me: Entity): void {
     const map = this.map;
     if (!map) return;
@@ -58,14 +58,14 @@ export class Minimap {
         if (this.visible(map, me.x, me.y, x, y)) this.discovered.add(this.key(x, y));
       }
     }
-    // Rayo frontal largo (pasillos).
+    // Long frontal ray (corridors).
     const v = DIR_VECTORS[me.facing];
     for (let i = 1; i <= FORWARD_RANGE; i++) {
       const x = me.x + v.dx * i;
       const y = me.y + v.dy * i;
       if (!getTile(map, x, y)) break;
       this.discovered.add(this.key(x, y));
-      // Paredes laterales del pasillo
+      // Side walls of the corridor
       this.discovered.add(this.key(x + v.dy, y + v.dx));
       this.discovered.add(this.key(x - v.dy, y - v.dx));
       if (blocksSight(map, x, y)) break;
@@ -82,7 +82,7 @@ export class Minimap {
     const g = this.ctx;
     const W = this.canvas.width;
     const me = snapshot.entities.find((e) => e.id === myId);
-    // Ventana de como mucho MAX_SPAN casillas centrada en el jugador (sin salirse del mapa).
+    // Window of at most MAX_SPAN tiles centered on the player (without leaving the map).
     const spanW = Math.min(map.width, MAX_SPAN);
     const spanH = Math.min(map.height, MAX_SPAN);
     const cell = Math.floor(W / Math.max(spanW, spanH));
@@ -102,7 +102,7 @@ export class Minimap {
         if (!t) continue;
         const px = ox + x * cell;
         const py = oy + y * cell;
-        // Un muro móvil cerrado se dibuja como un muro: es un secreto.
+        // A closed moving wall is drawn as a wall: it is a secret.
         const hiddenWall = t.door?.kind === 'WALL' && !(snapshot.doors[t.door.id] ?? t.door.isOpen);
         if (t.type === 'WALL' || hiddenWall) {
           g.fillStyle = '#4a4036';
@@ -181,7 +181,7 @@ export class Minimap {
       }
     }
 
-    // Entidades visibles
+    // Visible entities
     for (const e of snapshot.entities) {
       if (!e.alive || e.id === myId || !this.isDiscovered(e.x, e.y)) continue;
       g.fillStyle = e.kind === 'ENEMY' ? (e.ai?.state === 'WINDUP' ? '#ff9a1a' : '#e74c3c') : '#5dade2';
@@ -190,7 +190,7 @@ export class Minimap {
       g.fill();
     }
 
-    // Jugador: flecha
+    // Player: arrow
     if (me) {
       const cx = ox + me.x * cell + cell / 2;
       const cy = oy + me.y * cell + cell / 2;

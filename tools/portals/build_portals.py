@@ -1,9 +1,9 @@
-"""Vistas de destino de los portales de salida.
+"""Destination views of the exit portals.
 
-Lee art/raw/portal_<bioma>.jpg (ilustraciones cuadradas generadas con Gemini,
-ver docs/50-Operations/generating-sprites.md) y escribe
-packages/client/public/portals/<bioma>.webp a 512x512. El recorte circular se
-hace en el cliente (render/portal.ts).
+Reads art/raw/portal_<biome>.jpg (square illustrations generated with Gemini,
+see docs/50-Operations/generating-sprites.md) and writes
+packages/client/public/portals/<biome>.webp at 512x512. The circular crop is
+done in the client (render/portal.ts).
 
     python -I tools/portals/build_portals.py
 """

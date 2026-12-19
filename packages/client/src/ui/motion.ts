@@ -1,6 +1,6 @@
-// Animaciones del menú: lo que elija el jugador en ⚙ y, si no ha elegido, lo que
-// pida su sistema (en Windows, «Efectos de animación»). El CSS lo lee de
-// `data-motion` en <html>; el mapa y el globo, de `motionOn()`.
+// Menu animations: whatever the player picks in ⚙ and, if they have not chosen,
+// what their system asks for (on Windows, “Animation effects”). The CSS reads it
+// from `data-motion` on <html>; the map and the bubble, from `motionOn()`.
 const KEY = 'dungeon.motion';
 const system = window.matchMedia('(prefers-reduced-motion: reduce)');
 const listeners: (() => void)[] = [];
@@ -22,7 +22,7 @@ export function setMotion(on: boolean): void {
   try {
     localStorage.setItem(KEY, on ? 'on' : 'off');
   } catch {
-    /* sin almacenamiento: solo esta sesión */
+    /* no storage: this session only */
   }
   apply();
 }

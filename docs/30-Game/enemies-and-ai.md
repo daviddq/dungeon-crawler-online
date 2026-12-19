@@ -42,7 +42,7 @@ The bolt flies up to 5 tiles along the acolyte's facing and stops at the first w
 
 ## Telegraph on the client
 
-While the `WINDUP` lasts, the client shows a "!" above the enemy, a red pulse and the windup pose from its sprite sheet. The target panel shows "¡PREPARA UN GOLPE!", the minimap paints the enemy orange, and if the threatened tile is yours the log warns you to move or use your class's key `2` skill, by name. The player has about 0.9 s to step aside, leap, step back, interrupt or bless the group (see [[combat]]). If the blow then misses, the log says "¡Esquivas!".
+While the `WINDUP` lasts, the client shows a "!" above the enemy, a red pulse and the windup pose from its sprite sheet. The target panel shows "WINDING UP A STRIKE!", the minimap paints the enemy orange, and if the threatened tile is yours the log warns you to move or use your class's key `2` skill, by name. The player has about 0.9 s to step aside, leap, step back, interrupt or bless the group (see [[combat]]). If the blow then misses, the log says "Dodged!".
 
 ## Adding an enemy
 

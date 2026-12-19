@@ -3,7 +3,7 @@ import { getTile, inBounds } from './map.js';
 
 export type MoveCheck = { ok: true } | { ok: false; reason: MoveBlockReason };
 
-/** Entidad viva que ocupa (x,y), ignorando opcionalmente una. */
+/** Living entity occupying (x,y), optionally ignoring one. */
 export function entityAt(entities: Iterable<Entity>, x: number, y: number, ignoreId?: string): Entity | undefined {
   for (const e of entities) {
     if (e.alive && e.x === x && e.y === y && e.id !== ignoreId) return e;
@@ -11,21 +11,21 @@ export function entityAt(entities: Iterable<Entity>, x: number, y: number, ignor
   return undefined;
 }
 
-/** ¿Es la casilla transitable por su terreno (sin tener en cuenta entidades)? */
+/** Is the tile passable by its terrain (ignoring entities)? */
 export function terrainCheck(map: DungeonMap, x: number, y: number): MoveCheck {
   if (!inBounds(map, x, y)) return { ok: false, reason: 'OUT_OF_BOUNDS' };
   const tile = getTile(map, x, y);
   if (!tile || tile.type === 'WALL') return { ok: false, reason: 'WALL' };
   if (tile.type === 'PIT') return { ok: false, reason: 'PIT' };
-  // Un muro móvil abriéndose sigue ocupando la casilla hasta que termina de hundirse.
+  // A moving wall that is opening keeps occupying the tile until it finishes sinking.
   if (tile.door && (!tile.door.isOpen || tile.door.movingUntil !== undefined)) return { ok: false, reason: 'DOOR_CLOSED' };
   if (tile.floor?.chestId) return { ok: false, reason: 'OBJECT' };
   return { ok: true };
 }
 
 /**
- * Validación autoritativa de movimiento: paredes, fosos, puertas cerradas y
- * ocupación (dos entidades no pueden compartir casilla).
+ * Authoritative movement validation: walls, pits, closed doors and
+ * occupancy (two entities cannot share a tile).
  */
 export function canMoveTo(
   map: DungeonMap,
@@ -41,9 +41,9 @@ export function canMoveTo(
 }
 
 /**
- * Camino más corto (BFS, 4 vecinos) de `from` a `to`. Las casillas ocupadas
- * por otras entidades se consideran bloqueadas, salvo el destino.
- * Devuelve la lista de pasos (sin la casilla de origen) o null.
+ * Shortest path (BFS, 4 neighbors) from `from` to `to`. Tiles occupied by
+ * other entities are considered blocked, except the destination.
+ * Returns the list of steps (without the origin tile) or null.
  */
 export function findPath(
   map: DungeonMap,

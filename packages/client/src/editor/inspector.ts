@@ -1,6 +1,6 @@
-// Inspector del editor: propiedades del objeto seleccionado (puertas, palancas,
-// placas, cofres, objetos y enemigos). Cada cambio pasa por `edit`, que guarda
-// el paso de deshacer y vuelve a dibujar.
+// Editor inspector: properties of the selected object (doors, levers,
+// plates, chests, items and enemies). Every change goes through `edit`, which saves
+// the undo step and redraws.
 import {
   defaultWallSlide,
   ENEMIES,
@@ -20,20 +20,22 @@ import {
 import { ENEMY_ICONS, startsOpen } from './draw';
 import type { Selection } from './model';
 
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export interface InspectorHooks {
-  /** Aplica un cambio al mapa (con deshacer). */
+  /** Applies a change to the map (with undo). */
   edit(mutate: (m: DungeonMapData) => void): void;
   select(sel: Selection | null): void;
-  /** Pasa a la herramienta Enlazar con esta puerta elegida. */
+  /** Switches to the Link tool with this door chosen. */
   startLinking(doorId: string): void;
-  /** Sale de la herramienta Enlazar (si estaba activa). */
+  /** Leaves the Link tool (if it was active). */
   stopLinking(): void;
-  /** ¿Está activa la herramienta Enlazar? */
+  /** Is the Link tool active? */
   linking: boolean;
 }
 
 type Door = NonNullable<DungeonMapData['doors']>[number];
-const DOOR_NAMES: Record<DoorKind, string> = { DOOR: 'Puerta', PORTCULLIS: 'Reja', WALL: 'Muro móvil' };
+const DOOR_NAMES: Record<DoorKind, string> = { DOOR: 'Door', PORTCULLIS: 'Portcullis', WALL: 'Moving wall' };
 const doorIcon = (kind: DoorKind | undefined) => (kind === 'PORTCULLIS' ? '⛓️' : kind === 'WALL' ? '🧱' : '🚪');
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
@@ -52,7 +54,7 @@ function row(label: string, ...children: HTMLElement[]): HTMLElement {
   return r;
 }
 
-/** Grupo de botones excluyentes. */
+/** Group of mutually exclusive buttons. */
 function choice<T extends string>(options: { value: T; label: string; title?: string; color?: string }[], current: T, onPick: (v: T) => void): HTMLElement[] {
   return options.map((o) => {
     const b = h('button', 'ed-btn px-2 py-1 font-normal', o.label);
@@ -96,13 +98,13 @@ function note(text: string): HTMLElement {
 }
 
 const keyOptions = () =>
-  KEY_COLORS.map((c) => ({ value: c, label: `🗝️ ${KEY_COLOR_DEFS[c].name}`, color: KEY_COLOR_DEFS[c].color, title: `Llave ${KEY_COLOR_DEFS[c].name} (${KEY_COLOR_DEFS[c].gem})` }));
-const keyOptionsWithNone = (): { value: KeyColor | 'NONE'; label: string; color?: string; title?: string }[] => [{ value: 'NONE', label: 'Ninguna' }, ...keyOptions()];
+  KEY_COLORS.map((c) => ({ value: c, label: `🗝️ ${capitalize(KEY_COLOR_DEFS[c].name)}`, color: KEY_COLOR_DEFS[c].color, title: `${capitalize(KEY_COLOR_DEFS[c].name)} key (${KEY_COLOR_DEFS[c].gem})` }));
+const keyOptionsWithNone = (): { value: KeyColor | 'NONE'; label: string; color?: string; title?: string }[] => [{ value: 'NONE', label: 'None' }, ...keyOptions()];
 
 export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selection | null, hooks: InspectorHooks): void {
   root.innerHTML = '';
   if (!sel) {
-    root.append(note('Selecciona un objeto [V] o colócalo para ver y cambiar sus propiedades: lógica de puertas, cerraduras, temporizadores, contenido de cofres...'));
+    root.append(note('Select an object [V] or place one to view and change its properties: door logic, locks, timers, chest contents...'));
     return;
   }
   const title = (icon: string, text: string, id: string) => {
@@ -126,12 +128,12 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
         });
       root.append(
         row(
-          'Tipo',
+          'Type',
           ...choice<DoorKind>(
             [
-              { value: 'DOOR', label: '🚪 Puerta' },
-              { value: 'PORTCULLIS', label: '⛓️ Reja' },
-              { value: 'WALL', label: '🧱 Muro', title: 'Muro móvil: parece un muro y solo lo mueven placas y palancas' },
+              { value: 'DOOR', label: '🚪 Door' },
+              { value: 'PORTCULLIS', label: '⛓️ Portcullis' },
+              { value: 'WALL', label: '🧱 Wall', title: 'Moving wall: looks like a wall and is only moved by plates and levers' },
             ],
             d.kind ?? 'DOOR',
             (v) =>
@@ -151,29 +153,29 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
       if (isWall) {
         root.append(
           row(
-            'Retrocede hacia',
+            'Slides back toward',
             ...choice<Direction>(
               [
                 { value: 'N', label: '↑ N' },
                 { value: 'E', label: '→ E' },
                 { value: 'S', label: '↓ S' },
-                { value: 'W', label: '← O' },
+                { value: 'W', label: '← W' },
               ],
               d.slide ?? defaultWallSlide(m, d.x, d.y),
               (v) => mutDoor((x) => (x.slide = v)),
             ),
           ),
         );
-        root.append(note('Muro móvil: en el juego parece un muro más (también en el minimapa). Cuando se cumplen sus condiciones retrocede en esa dirección y se hunde en el suelo; nadie puede pasar hasta que termina.'));
+        root.append(note('Moving wall: in the game it looks like just another wall (on the minimap too). When its conditions are met it slides back in that direction and sinks into the floor; nobody can pass until it finishes.'));
       }
       if (!isWall) root.append(
         row(
-          'Se abre con',
+          'Opens with',
           ...choice(
             [
-              { value: 'MANUAL', label: '✋ A mano', title: 'Se abre y cierra con F' },
-              { value: 'LINKED', label: '🔗 Mecanismos', title: 'Palancas y placas enlazadas' },
-              { value: 'KEY', label: '🗝️ Llave', title: 'Cerradura de color; la llave se gasta' },
+              { value: 'MANUAL', label: '✋ Manual', title: 'Opened and closed with F' },
+              { value: 'LINKED', label: '🔗 Mechanisms', title: 'Linked levers and plates' },
+              { value: 'KEY', label: '🗝️ Key', title: 'Colored lock; the key is consumed' },
             ],
             mode,
             (v) => {
@@ -198,21 +200,21 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
         ),
       );
       if (mode === 'MANUAL') {
-        root.append(row('Estado inicial', checkbox('Empieza abierta', !!d.isOpen, (v) => mutDoor((x) => (v ? (x.isOpen = true) : delete x.isOpen)))));
+        root.append(row('Initial state', checkbox('Starts open', !!d.isOpen, (v) => mutDoor((x) => (v ? (x.isOpen = true) : delete x.isOpen)))));
       }
       if (mode === 'KEY') {
-        root.append(row('Cerradura', ...choice(keyOptions(), d.key as KeyColor, (v) => mutDoor((x) => (x.key = v)))));
-        root.append(note('Hace falta una llave de este color (de un cofre o del suelo). Se gasta al abrir; luego la puerta se maneja a mano.'));
+        root.append(row('Lock', ...choice(keyOptions(), d.key as KeyColor, (v) => mutDoor((x) => (x.key = v)))));
+        root.append(note('Needs a key of this color (from a chest or the floor). It is consumed on opening; afterwards the door is operated manually.'));
       }
       if (mode === 'LINKED') {
         const conds = d.lockedBy ?? [];
         root.append(
           row(
-            'Condición',
+            'Condition',
             ...choice(
               [
-                { value: 'ALL', label: 'Todas', title: 'Se abre cuando se cumplen todas las condiciones' },
-                { value: 'ANY', label: 'Cualquiera', title: 'Se abre cuando se cumple al menos una' },
+                { value: 'ALL', label: 'All', title: 'Opens when all conditions are met' },
+                { value: 'ANY', label: 'Any', title: 'Opens when at least one is met' },
               ],
               d.logic === 'ANY' ? 'ANY' : 'ALL',
               (v) => mutDoor((x) => (v === 'ANY' ? (x.logic = 'ANY') : delete x.logic)),
@@ -228,8 +230,8 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
           line.append(
             ...choice(
               [
-                { value: 'ON', label: isLever ? 'arriba' : 'pisada', title: 'Debe estar activo' },
-                { value: 'OFF', label: isLever ? 'abajo' : 'libre', title: 'Debe estar inactivo' },
+                { value: 'ON', label: isLever ? 'up' : 'pressed', title: 'Must be active' },
+                { value: 'OFF', label: isLever ? 'down' : 'free', title: 'Must be inactive' },
               ],
               negated ? 'OFF' : 'ON',
               (v) =>
@@ -239,7 +241,7 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
             ),
           );
           const del = h('button', 'ed-btn px-1.5 py-1 font-normal text-red-300', '✕');
-          del.title = 'Quitar condición';
+          del.title = 'Remove condition';
           del.addEventListener('click', () =>
             mutDoor((x) => {
               x.lockedBy = (x.lockedBy ?? []).filter((k) => parseCondition(k).id !== id);
@@ -252,13 +254,13 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
           line.append(del);
           list.append(line);
         }
-        root.append(row(`Condiciones (${conds.length})`));
+        root.append(row(`Conditions (${conds.length})`));
         root.append(list);
         root.append(
           note(
             conds.length === 0
-              ? 'Sin condiciones aún. Con Enlazar [N] pulsa palancas y placas: 1.er clic = activa, 2.º = inactiva, 3.º = quitar.'
-              : `Empieza ${startsOpen(d) ? 'ABIERTA' : 'cerrada'}. Con «libre/abajo» puedes hacer puertas que se cierran al pisar una placa.`,
+              ? 'No conditions yet. With Link [N], click levers and plates: 1st click = active, 2nd = inactive, 3rd = remove.'
+              : `Starts ${startsOpen(d) ? 'OPEN' : 'closed'}. With “free/down” you can make doors that close when a plate is stepped on.`,
           ),
         );
       }
@@ -267,10 +269,10 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
     case 'lever': {
       const l = find(m.levers);
       if (!l) return;
-      title('🕹️', 'Palanca', l.id);
+      title('🕹️', 'Lever', l.id);
       root.append(
         row(
-          'Temporizador (s, 0 = no)',
+          'Timer (s, 0 = none)',
           numberInput(l.timer ?? 0, 0, MAX_TIMER_S, (v) =>
             hooks.edit((map) => {
               const x = (map.levers ?? []).find((o) => o.id === l.id);
@@ -281,14 +283,14 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
           ),
         ),
       );
-      root.append(note('Con temporizador, vuelve sola abajo al cabo de esos segundos: ¡corre a cruzar la puerta!'));
+      root.append(note('With a timer, it returns to down by itself after that many seconds: run to get through the door!'));
       linkedDoors(root, m, l.id, hooks);
       break;
     }
     case 'plate': {
       const p = find(m.plates);
       if (!p) return;
-      title('🟨', 'Placa de presión', p.id);
+      title('🟨', 'Pressure plate', p.id);
       const mutPlate = (f: (x: NonNullable<DungeonMapData['plates']>[number]) => void) =>
         hooks.edit((map) => {
           const x = (map.plates ?? []).find((o) => o.id === p.id);
@@ -296,11 +298,11 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
         });
       root.append(
         row(
-          'Modo',
+          'Mode',
           ...choice(
             [
-              { value: 'HOLD', label: 'Mientras se pisa', title: 'HOLD: se suelta al salir' },
-              { value: 'LATCH', label: 'Se queda hundida', title: 'LATCH: activa para siempre' },
+              { value: 'HOLD', label: 'While pressed', title: 'HOLD: released on leaving' },
+              { value: 'LATCH', label: 'Stays down', title: 'LATCH: active forever' },
             ],
             p.mode ?? 'HOLD',
             (v) =>
@@ -314,7 +316,7 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
       if ((p.mode ?? 'HOLD') === 'HOLD') {
         root.append(
           row(
-            'Sigue activa tras soltarla (s)',
+            'Stays active after release (s)',
             numberInput(p.timer ?? 0, 0, MAX_TIMER_S, (v) =>
               mutPlate((x) => {
                 if (v > 0) x.timer = v;
@@ -327,12 +329,12 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
       const by = p.by ?? 'ANY';
       root.append(
         row(
-          'La hunde',
+          'Pressed by',
           ...choice<PlateFilter>(
             [
-              { value: 'ANY', label: 'Cualquiera', title: 'Jugadores y enemigos' },
-              { value: 'PLAYERS', label: '👤 Jugadores', title: 'Los enemigos la cruzan sin hundirla' },
-              { value: 'ENEMIES', label: '💀 Enemigos', title: 'Solo la hunde un enemigo: atrae a uno hasta ella' },
+              { value: 'ANY', label: 'Anyone', title: 'Players and enemies' },
+              { value: 'PLAYERS', label: '👤 Players', title: 'Enemies cross it without pressing it' },
+              { value: 'ENEMIES', label: '💀 Enemies', title: 'Only an enemy presses it: lure one onto it' },
             ],
             by,
             (v) =>
@@ -346,10 +348,10 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
       root.append(
         note(
           by === 'PLAYERS'
-            ? 'Solo la hunden los jugadores: los enemigos pasan por encima sin activarla.'
+            ? 'Only players press it: enemies walk over it without activating it.'
             : by === 'ENEMIES'
-              ? 'Solo la hunde un enemigo: los jugadores tienen que atraer a uno hasta ella (o temerlo, si cierra una reja).'
-              : 'Cualquier criatura la hunde, enemigos incluidos.',
+              ? 'Only an enemy presses it: players have to lure one onto it (or fear it, if it closes a portcullis).'
+              : 'Any creature presses it, enemies included.',
         ),
       );
       linkedDoors(root, m, p.id, hooks);
@@ -358,16 +360,16 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
     case 'chest': {
       const c = find(m.chests);
       if (!c) return;
-      title('🧰', 'Cofre', c.id);
+      title('🧰', 'Chest', c.id);
       const mutChest = (f: (x: NonNullable<DungeonMapData['chests']>[number]) => void) =>
         hooks.edit((map) => {
           const x = (map.chests ?? []).find((o) => o.id === c.id);
           if (x) f(x);
         });
-      root.append(row('Oro', numberInput(c.gold ?? 0, 0, MAX_GOLD, (v) => mutChest((x) => (x.gold = v)))));
-      root.append(row('Llave', ...choice(keyOptionsWithNone(), c.key ?? 'NONE', (v) => mutChest((x) => (v === 'NONE' ? delete x.key : (x.key = v))))));
-      root.append(row('Extra', checkbox('Poción (cura a quien lo abre)', !!c.potion, (v) => mutChest((x) => (v ? (x.potion = true) : delete x.potion)))));
-      root.append(note('Bloquea su casilla y se abre con F desde cualquier lado. Púlsalo con la herramienta Cofre para girarlo.'));
+      root.append(row('Gold', numberInput(c.gold ?? 0, 0, MAX_GOLD, (v) => mutChest((x) => (x.gold = v)))));
+      root.append(row('Key', ...choice(keyOptionsWithNone(), c.key ?? 'NONE', (v) => mutChest((x) => (v === 'NONE' ? delete x.key : (x.key = v))))));
+      root.append(row('Extra', checkbox('Potion (heals whoever opens it)', !!c.potion, (v) => mutChest((x) => (v ? (x.potion = true) : delete x.potion)))));
+      root.append(note('Blocks its tile and opens with F from any side. Click it with the Chest tool to rotate it.'));
       break;
     }
     case 'item': {
@@ -381,12 +383,12 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
         });
       root.append(
         row(
-          'Tipo',
+          'Type',
           ...choice(
             [
-              { value: 'GOLD', label: '💰 Oro' },
-              { value: 'POTION', label: '🧪 Poción' },
-              { value: 'KEY', label: '🗝️ Llave' },
+              { value: 'GOLD', label: '💰 Gold' },
+              { value: 'POTION', label: '🧪 Potion' },
+              { value: 'KEY', label: '🗝️ Key' },
             ],
             it.type,
             (v) =>
@@ -400,9 +402,9 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
           ),
         ),
       );
-      if (it.type === 'GOLD') root.append(row('Cantidad', numberInput(it.amount ?? 25, 1, MAX_GOLD, (v) => mutItem((x) => (x.amount = v)))));
+      if (it.type === 'GOLD') root.append(row('Amount', numberInput(it.amount ?? 25, 1, MAX_GOLD, (v) => mutItem((x) => (x.amount = v)))));
       if (it.type === 'KEY') root.append(row('Color', ...choice(keyOptions(), it.key ?? 'RED', (v) => mutItem((x) => (x.key = v)))));
-      root.append(note(it.type === 'POTION' ? 'Cura 40 PV al pisarla. Si tienes la salud al máximo, se queda en el suelo.' : 'Se recoge al pisarlo. El botín es común para todo el grupo.'));
+      root.append(note(it.type === 'POTION' ? 'Heals 40 HP when stepped on. If your health is full, it stays on the floor.' : 'Picked up when stepped on. Loot is shared by the whole party.'));
       break;
     }
     case 'enemy': {
@@ -412,7 +414,7 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
       title(ENEMY_ICONS[e.type], def.name, e.id);
       root.append(
         row(
-          'Tipo',
+          'Type',
           ...choice(
             ENEMY_TYPES.map((t) => ({ value: t, label: `${ENEMY_ICONS[t]} ${ENEMIES[t].name}`, title: ENEMIES[t].description })),
             e.type,
@@ -424,25 +426,25 @@ export function renderInspector(root: HTMLElement, m: DungeonMapData, sel: Selec
           ),
         ),
       );
-      root.append(note(`${def.description} ${def.maxHp} PV · golpe ${def.attackPower} · aviso ${(def.windupMs / 1000).toFixed(2)} s · ${def.gold} de oro.`));
+      root.append(note(`${def.description} ${def.maxHp} HP · hit ${def.attackPower} · warning ${(def.windupMs / 1000).toFixed(2)} s · ${def.gold} gold.`));
       break;
     }
   }
 }
 
-/** Lista de puertas que dependen de un disparador, con enlace para seleccionarlas. */
+/** List of doors that depend on a trigger, with a button to select them. */
 function linkedDoors(root: HTMLElement, m: DungeonMapData, triggerId: string, hooks: InspectorHooks): void {
   const doors = (m.doors ?? []).filter((d) => (d.lockedBy ?? []).some((c) => parseCondition(c).id === triggerId));
   if (doors.length === 0) {
-    root.append(note('No controla ninguna puerta. Usa Enlazar [N]: elige la puerta y luego este disparador.'));
+    root.append(note('It controls no door. Use Link [N]: choose the door, then this trigger.'));
     return;
   }
   const box = h('div', 'flex flex-wrap gap-1');
   for (const d of doors) {
     const neg = (d.lockedBy ?? []).includes(`!${triggerId}`);
-    const b = h('button', 'ed-btn px-2 py-1 font-normal', `${doorIcon(d.kind)} ${d.id}${neg ? ' (inactiva)' : ''}`);
+    const b = h('button', 'ed-btn px-2 py-1 font-normal', `${doorIcon(d.kind)} ${d.id}${neg ? ' (inactive)' : ''}`);
     b.addEventListener('click', () => hooks.select({ kind: 'door', id: d.id }));
     box.append(b);
   }
-  root.append(row('Controla'), box);
+  root.append(row('Controls'), box);
 }

@@ -16,7 +16,7 @@ The user liked the new start screen but found the map static. They asked for clo
 - **Camera:** eased flights to the chosen dungeon and eased zoom buttons.
 - **Popup** anchored to the dungeon, instead of the card in the corner. Server errors moved to a notice at the bottom, since the popup may be closed.
 - **UI:** panels slide in, dialogs fade, the main button has a sheen, the gear and the hammer move on hover, and the welcome is lit by a candle.
-- **"Animaciones del menú" in ⚙**, because the user's Windows asks for reduced motion. See [[0022-living-map-and-dungeon-popup]].
+- **"Menu animations" in ⚙**, because the user's Windows asks for reduced motion. See [[0022-living-map-and-dungeon-popup]].
 
 ## Checks
 

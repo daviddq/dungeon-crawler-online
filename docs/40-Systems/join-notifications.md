@@ -26,13 +26,13 @@ When someone enters a public room, the server sends the owner a Telegram message
    Players are keyed by account username, or by guest name for guests.
 3. The first notice that passes opens a window of `NOTIFY_BATCH_SECONDS`. Every notice inside the window joins the batch, and a player who reconnects inside it counts once.
 4. When the window closes, the notifier asks `RoomManager.presence` about each room. It skips rooms that no longer exist, rooms that are empty again, and rooms where an ignored account is already playing. Everything left goes out as **one message**, with one block per room. Only rooms that were announced start the cooldown for their players.
-5. A send failure is logged as `[notify] No se pudo enviar el aviso: …` and never affects the game. The token is in the request URL, so the URL is never logged.
+5. A send failure is logged as `[notify] Could not send the notification: …` and never affects the game. The token is in the request URL, so the URL is never logged.
 
 The message is HTML (`parse_mode: HTML`, link previews off). Player names and dungeon titles are escaped, because both come from players:
 
 ```
-🗝️ <b>Bram (invitado)</b> y <b>Lysa (invitado)</b> han entrado en <b>Cripta de Pruebas</b> · 2/4 jugadores
-Únete: https://dungeons.daviddiaz.es/
+🗝️ <b>Bram (guest)</b> and <b>Lysa (guest)</b> joined <b>Test Crypt</b> · 2/4 players
+Join: https://dungeons.daviddiaz.es/
 ```
 
 For a published dungeon the link is `CLIENT_URL` plus `?dungeon=<id>`, which the client preselects in the dungeon list (see [[client]]). Any query already in `CLIENT_URL` is kept, so `http://localhost:5173/?mode=online` works locally.
@@ -44,12 +44,12 @@ For a published dungeon the link is `CLIENT_URL` plus `?dungeon=<id>`, which the
 | `TELEGRAM_BOT_TOKEN` | empty | Bot token from BotFather. **Secret**: only in `/opt/services/dungeon/.env` on vm-core or in the local `.env`, never in git |
 | `TELEGRAM_CHAT_ID` | empty | Chat that receives the messages: the owner's user id, or a group id |
 | `NOTIFY_IGNORE_ACCOUNTS` | empty | Accounts that never notify, separated by commas. Put the owner's username here |
-| `CLIENT_URL` | `https://dungeons.daviddiaz.es` | Base of the "Únete" link |
+| `CLIENT_URL` | `https://dungeons.daviddiaz.es` | Base of the "Join" link |
 | `NOTIFY_BATCH_SECONDS` | 20 | Length of the batching window |
 | `NOTIFY_COOLDOWN_MINUTES` | 30 | How long before the same player in the same room notifies again |
 | `TELEGRAM_API_URL` | `https://api.telegram.org` | Bot API base. Only changed to point at a fake server in local tests |
 
-With only one of the token and the chat id set, the server warns at startup and leaves notifications off. With both set, it logs `[notify] Avisos de entrada por Telegram activos (ignorando: …)`.
+With only one of the token and the chat id set, the server warns at startup and leaves notifications off. With both set, it logs `[notify] Telegram join notifications active (ignoring: …)`.
 
 ### Setting up the bot
 

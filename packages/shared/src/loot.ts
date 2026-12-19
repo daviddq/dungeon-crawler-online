@@ -1,31 +1,31 @@
-// Datos de presentación del botín compartidos por juego y editor (puros).
+// Loot presentation data shared by the game and the editor (pure).
 import type { ItemType, KeyColor } from './types.js';
 
 export interface KeyColorDef {
-  /** Adjetivo en femenino: "llave roja". */
+  /** Adjective: "red key". */
   name: string;
-  /** Gema del engaste. */
+  /** Gem of the setting. */
   gem: string;
-  /** Color principal (CSS hex). */
+  /** Main color (CSS hex). */
   color: string;
 }
 
 export const KEY_COLOR_DEFS: Record<KeyColor, KeyColorDef> = {
-  RED: { name: 'roja', gem: 'rubí', color: '#e0413a' },
-  BLUE: { name: 'azul', gem: 'zafiro', color: '#3f7cf0' },
-  GREEN: { name: 'verde', gem: 'esmeralda', color: '#3fbf5a' },
-  GOLD: { name: 'dorada', gem: 'ámbar', color: '#f0c040' },
+  RED: { name: 'red', gem: 'ruby', color: '#e0413a' },
+  BLUE: { name: 'blue', gem: 'sapphire', color: '#3f7cf0' },
+  GREEN: { name: 'green', gem: 'emerald', color: '#3fbf5a' },
+  GOLD: { name: 'golden', gem: 'amber', color: '#f0c040' },
 };
 
 export const ITEM_LABELS: Record<ItemType, string> = {
-  GOLD: 'Oro',
-  POTION: 'Poción',
-  KEY: 'Llave',
+  GOLD: 'Gold',
+  POTION: 'Potion',
+  KEY: 'Key',
 };
 
-/** PV que cura una poción recogida del suelo o de un cofre. */
+/** HP restored by a potion picked up from the floor or a chest. */
 export const POTION_HEAL = 40;
 
 export function keyName(color: KeyColor): string {
-  return `llave ${KEY_COLOR_DEFS[color].name}`;
+  return `${KEY_COLOR_DEFS[color].name} key`;
 }

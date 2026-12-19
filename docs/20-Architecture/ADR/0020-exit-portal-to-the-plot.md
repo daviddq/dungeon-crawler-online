@@ -8,7 +8,7 @@ date: 2026-12-15
 
 ## Context
 
-Since [[0018-world-map-and-plots]] every published dungeon can sit on a plot of the world map, and each plot has a biome. The exit was a blue rune: clearing showed "¡MAZMORRA SUPERADA!" and the player stayed in the dungeon until they reloaded. The user asked for dungeon exits to be portals to their biomes, and chose that crossing one takes the player **back to the dungeon's plot on the map**. The camp does not exist yet, so the map on the start screen is where the player goes.
+Since [[0018-world-map-and-plots]] every published dungeon can sit on a plot of the world map, and each plot has a biome. The exit was a blue rune: clearing showed "DUNGEON CLEARED!" and the player stayed in the dungeon until they reloaded. The user asked for dungeon exits to be portals to their biomes, and chose that crossing one takes the player **back to the dungeon's plot on the map**. The camp does not exist yet, so the map on the start screen is where the player goes.
 
 ## Decision
 

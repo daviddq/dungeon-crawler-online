@@ -1,4 +1,4 @@
-// Worker: genera texturas de piedra fuera del hilo principal.
+// Worker: generates stone textures off the main thread.
 import { generateStone, type StoneOptions } from './stone';
 
 self.onmessage = (e: MessageEvent<{ id: number; opts: StoneOptions }>) => {

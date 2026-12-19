@@ -8,8 +8,8 @@ commits: [03b2412, bd65829]
 
 ## Request
 
-- "En general, la iluminación es muy muy pobre ¿se podría subir ligeramente de forma global, sin llegar a revelar más allá de 3 o 4 cuadrículas".
-- "¿podemos tener una mecánica en la que un muro se desplaza hacia atrás (al accionar una placa, palanca u otro elemento) revelando parte de la mazmorra?"
+- "In general, the lighting is very, very poor. Could it be raised slightly across the board, without revealing anything beyond 3 or 4 tiles?".
+- "can we have a mechanic where a wall slides back (when a plate, lever or other element is triggered), revealing part of the dungeon?"
 
 ## What was done
 
@@ -17,8 +17,8 @@ commits: [03b2412, bd65829]
 - **Moving walls** (`kind: "WALL"` doors):
   - Shared: validation, initial state (an unlinked one is always closed), blocks sight, `F` does not open it, its own log messages, lint error with a key and warning without triggers, two new tests.
   - Client: a stone block that slides back away from the camera and sinks into the floor, with a slight rumble; drawn as a wall in the minimap and left out of the HUD; no interaction hint.
-  - Editor: a 🧱 Muro móvil brush, the type in the door inspector (only conditions for walls), a dashed block on the canvas.
-- Checked in the browser: closed wall looks and maps like a wall, `F` says "Solo es piedra... ¿o no?", a lever opens it, a `HOLD` plate opens it and closes it again (rises and slides forward), no console errors. Build and tests pass (shared 25, server 4).
+  - Editor: a 🧱 Moving wall brush, the type in the door inspector (only conditions for walls), a dashed block on the canvas.
+- Checked in the browser: closed wall looks and maps like a wall, `F` says "Just stone... or is it?", a lever opens it, a `HOLD` plate opens it and closes it again (rises and slides forward), no console errors. Build and tests pass (shared 25, server 4).
 
 ## Decisions
 
@@ -30,7 +30,7 @@ commits: [03b2412, bd65829]
 
 ## Follow-up on 2026-12-14
 
-- "la dirección en la que se desplaza el muro móvil depende de la orientación del jugador al pisar la placa. Esto es incorrecto": moving walls now have a `slide` direction in the map, chosen in the inspector ("Retrocede hacia") and shown as an arrow on the canvas, with a default pointing into the rock.
-- "el jugador puede penetrar en la zona ocupada por el muro mientras éste se está moviendo": the tile now stays blocked for `MOVING_WALL_MS` while the wall moves.
-- Checked in the browser: the wall slides east as set in the map; walking into it during the movement says "El paso está cerrado."; after it sinks the tile can be entered. Shared tests: 26.
+- "the direction in which the moving wall slides depends on the player's orientation when stepping on the plate. This is wrong": moving walls now have a `slide` direction in the map, chosen in the inspector ("Slides back toward") and shown as an arrow on the canvas, with a default pointing into the rock.
+- "the player can enter the area occupied by the wall while it is moving": the tile now stays blocked for `MOVING_WALL_MS` while the wall moves.
+- Checked in the browser: the wall slides east as set in the map; walking into it during the movement says "The way is shut."; after it sinks the tile can be entered. Shared tests: 26.
 - Deployed on 2026-12-14 at `f972deb`, server and client together.

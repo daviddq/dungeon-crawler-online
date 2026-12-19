@@ -1,9 +1,9 @@
-"""Iconos de las habilidades.
+"""Skill icons.
 
-Lee art/raw/skills_<clase>.jpg (hojas cuadradas de 2x2 generadas con Gemini,
-ver docs/50-Operations/generating-sprites.md) y escribe
-packages/client/public/skills/<habilidad>.webp a 128x128, el doble del tamaño
-del botón para pantallas de alta densidad.
+Reads art/raw/skills_<class>.jpg (square 2x2 sheets generated with Gemini,
+see docs/50-Operations/generating-sprites.md) and writes
+packages/client/public/skills/<skill>.webp at 128x128, twice the button size
+for high-density screens.
 
     python -I tools/skills/build_icons.py
 """
@@ -16,18 +16,18 @@ RAW = ROOT / "art" / "raw"
 OUT = ROOT / "packages" / "client" / "public" / "skills"
 PREVIEW = ROOT / "art" / "preview" / "skills.png"
 SIZE = 128
-# Se recorta un borde de cada cuarto para no arrastrar la junta con el vecino.
+# A border is trimmed from each quarter so the seam with its neighbour is not carried over.
 INSET = 0.015
 
-# Orden: arriba izquierda, arriba derecha, abajo izquierda, abajo derecha.
-# None: dibujos de las habilidades alternativas, aún sin usar.
+# Order: top left, top right, bottom left, bottom right.
+# None: drawings of alternative skills, not used yet.
 SHEETS = {
     "warrior": ["HEAVY_STRIKE", "CHARGE", "THROWN_AXE", "POTION"],
     "mage": ["ARCANE_TOUCH", "BLINK", "ARCANE_BOLT", None],
     "ranger": ["DAGGER", "STEP_BACK", "LONG_SHOT", None],
     "cleric": ["MACE", "BLESSING", "HOLY_LIGHT", None],
 }
-# El paso atrás se voltea para que se lea como una retirada y no como una carrera.
+# STEP_BACK is flipped so it reads as a retreat rather than a charge.
 FLIP = {"STEP_BACK"}
 
 

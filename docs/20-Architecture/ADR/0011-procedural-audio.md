@@ -8,7 +8,7 @@ date: 2026-12-14
 
 ## Context
 
-The user reported: "Faltan todos los sonidos del juego". The game had never had sound; "audio" was listed under "Not built yet". Sound files would need sourcing and licences, and the project already generates its stone procedurally ([[0004-procedural-stone]]).
+The user reported: "All the game sounds are missing". The game had never had sound; "audio" was listed under "Not built yet". Sound files would need sourcing and licences, and the project already generates its stone procedurally ([[0004-procedural-stone]]).
 
 ## Decision
 

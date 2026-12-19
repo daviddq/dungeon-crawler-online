@@ -8,7 +8,7 @@ date: 2026-12-17
 
 ## Context
 
-Phase 5 of the [[roadmap]] only said "XP, levels and inventory". The user asked to think through "los personajes, nivel, experiencia, habilidades, inventario". Three facts constrain the design:
+Phase 5 of the [[roadmap]] only said "XP, levels and inventory". The user asked to think through "the characters, level, experience, skills, inventory". Three facts constrain the design:
 
 - Difficulty is fixed and never adapts to the party ([[vision]], rule 4).
 - Dungeons are made by players, who could build them to farm. Today a map may hold 128 chests with 9999 gold each.

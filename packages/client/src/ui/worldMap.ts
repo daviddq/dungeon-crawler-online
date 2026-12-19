@@ -1,10 +1,10 @@
-// Mapamundi de la pantalla de inicio: terreno por biomas, la mazmorra oficial y
-// las mazmorras publicadas en sus parcelas. Se desplaza arrastrando y se acerca
-// con la rueda o con `zoomBy`; al elegir una mazmorra la cámara vuela hasta ella.
-// Se redibuja sin parar (nubes, olas, brasas: ver mapAmbience) mientras está a la
-// vista, salvo para quien pide menos movimiento. Las parcelas libres y reservadas solo se ven en
-// modo «elegir parcela», donde un clic en una libre la propone para la mazmorra
-// del jugador: a quien viene a jugar no le dicen nada.
+// World map of the start screen: terrain by biome, the official dungeon and the
+// published dungeons on their plots. It pans by dragging and zooms with the
+// wheel or `zoomBy`; when a dungeon is picked the camera flies to it. It redraws
+// continuously (clouds, waves, embers: see mapAmbience) while visible, except for
+// anyone who asks for less motion. Free and reserved plots are only shown in
+// “pick plot” mode, where a click on a free one proposes it for the player's
+// dungeon: they mean nothing to someone who just comes to play.
 import { BIOME_LABELS, worldTile, type Biome, type World } from '@dungeon/shared';
 import { MapAmbience, type View } from './mapAmbience';
 import { motionOn, onMotionChange } from './motion';
@@ -27,32 +27,32 @@ export interface WorldDungeon {
 
 export interface WorldMapState {
   dungeons: WorldDungeon[];
-  /** Parcelas ocupadas (por mazmorras publicadas o no). */
+  /** Taken plots (by published dungeons or not). */
   taken: { x: number; y: number }[];
-  /** Mazmorra elegida: id, '' = la oficial, null = ninguna en el mapa. */
+  /** Picked dungeon: id, '' = the official one, null = none on the map. */
   selected: string | null;
-  /** Elegir parcela para una mazmorra propia. */
+  /** Picking a plot for one of your own dungeons. */
   picking: boolean;
 }
 
 interface Callbacks {
-  /** Clic en una mazmorra ('' = la oficial). */
+  /** Click on a dungeon ('' = the official one). */
   onSelect(id: string): void;
-  /** Clic donde no hay nada. */
+  /** Click where there is nothing. */
   onEmpty(): void;
-  /** Clic en una parcela libre en modo «elegir parcela». */
+  /** Click on a free plot in “pick plot” mode. */
   onPick(x: number, y: number): void;
-  /** Texto que describe lo que hay bajo el puntero (vacío = nada). */
+  /** Text describing what is under the pointer (empty = nothing). */
   onHover(text: string): void;
-  /** Se ha dibujado un fotograma: lo que va anclado a una casilla se recoloca. */
+  /** A frame has been drawn: anything anchored to a tile is repositioned. */
   onView(): void;
 }
 
 const MAX_SCALE = 28;
 const SEA = '#0b161d';
 /**
- * Las nubes van despacio: entre vuelos y arrastres basta con unos 30 fotogramas
- * por segundo. Algo menos de 33 ms para no saltarse uno de cada dos a 30 Hz.
+ * Clouds move slowly: between flights and drags about 30 frames per second is
+ * enough. Slightly under 33 ms so as not to skip every other frame at 30 Hz.
  */
 const AMBIENT_FRAME_MS = 25;
 
@@ -62,7 +62,7 @@ interface Camera {
   oy: number;
 }
 
-/** Vuelo de la cámara: del centro y zoom actuales a los de destino. */
+/** Camera flight: from the current center and zoom to the target ones. */
 interface Flight {
   from: { cx: number; cy: number; scale: number };
   to: { cx: number; cy: number; scale: number };
@@ -71,7 +71,7 @@ interface Flight {
   ease: (k: number) => number;
 }
 
-/** Posición en pantalla de una casilla y radio de su marcador. */
+/** Screen position of a tile and the radius of its marker. */
 export interface Spot {
   x: number;
   y: number;
@@ -93,7 +93,7 @@ export class WorldMap {
   private takenSet = new Set<string>();
   private plots: { x: number; y: number }[] = [];
   private official: { x: number; y: number } | null = null;
-  /** Píxeles de pantalla (CSS) por casilla, y desplazamiento del origen. */
+  /** Screen (CSS) pixels per tile, and the origin offset. */
   private scale = 0;
   private ox = 0;
   private oy = 0;
@@ -104,9 +104,9 @@ export class WorldMap {
   private lastDraw = 0;
   private flight: Flight | null = null;
   private readonly ambience = new MapAmbience();
-  /** Realce (0–1) de cada marcador bajo el puntero o elegido, para que crezca poco a poco. */
+  /** Emphasis (0–1) of each marker under the pointer or picked, so it grows gradually. */
   private readonly emphasis = new Map<string, number>();
-  /** Casilla a enfocar en cuanto haya mundo y tamaño (p. ej., al volver por un portal). */
+  /** Tile to focus as soon as there is a world and a size (e.g. when returning through a portal). */
   private pendingFocus: { x: number; y: number; zoom: number | null; dy: number } | null = null;
 
   constructor(
@@ -138,7 +138,7 @@ export class WorldMap {
       const x = i % world.width;
       const y = Math.floor(i / world.width);
       const c = hexRgb(BIOME_COLORS[world.biomes[i] as Biome]);
-      // Un leve moteado por casilla para que el terreno no sea plano.
+      // A slight speckle per tile so the terrain is not flat.
       const k = 0.9 + (((x * 73856093) ^ (y * 19349663)) >>> 0) % 1000 / 1000 * 0.2;
       img.data.set([c[0] * k, c[1] * k, c[2] * k, 255], i * 4);
       if (world.types[i] === 'PLAYER_PLOT') this.plots.push({ x, y });
@@ -159,7 +159,7 @@ export class WorldMap {
     this.redraw();
   }
 
-  /** Acerca la vista (`zoom` veces el encuadre completo) y la centra en una casilla, sin vuelo. */
+  /** Zooms in (`zoom` times the full framing) and centers on a tile, without a flight. */
   focus(x: number, y: number, zoom = 4): void {
     if (!this.world || this.canvas.clientWidth === 0 || this.scale === 0) {
       this.pendingFocus = { x, y, zoom, dy: 0 };
@@ -170,7 +170,7 @@ export class WorldMap {
     this.centerOn(x, y);
   }
 
-  /** Centra la vista en una casilla sin cambiar el zoom. `dy` la baja esos píxeles del centro. */
+  /** Centers the view on a tile without changing the zoom. `dy` moves it down that many pixels from the center. */
   centerOn(x: number, y: number, dy = 0): void {
     if (!this.world || this.scale === 0) {
       this.pendingFocus = { x, y, zoom: null, dy };
@@ -181,13 +181,13 @@ export class WorldMap {
     this.redraw();
   }
 
-  /** Como `centerOn`, pero la cámara va hasta allí acelerando y frenando. */
+  /** Like `centerOn`, but the camera travels there accelerating and braking. */
   flyTo(x: number, y: number, dy = 0): void {
     if (!this.world || this.scale === 0 || !motionOn()) {
       this.centerOn(x, y, dy);
       return;
     }
-    // Si un zoom con los botones está a medias, se respeta adonde iba.
+    // If a button zoom is halfway through, where it was heading is respected.
     const scale = this.flight?.to.scale ?? this.scale;
     const from = this.center(this.camera);
     const cy = y + 0.5 - dy / scale;
@@ -196,7 +196,7 @@ export class WorldMap {
     this.fly(x + 0.5, cy, scale, Math.min(1100, 450 + px * 0.6), easeInOut);
   }
 
-  /** Acerca (>1) o aleja (<1) la vista desde el centro. */
+  /** Zooms in (>1) or out (<1) from the center. */
   zoomBy(factor: number): void {
     if (!this.world || this.scale === 0) return;
     const goal = this.flight?.to ?? this.center(this.camera);
@@ -207,7 +207,7 @@ export class WorldMap {
     } else this.fly(goal.cx, goal.cy, scale, 260, easeOut);
   }
 
-  /** Dónde está una casilla en pantalla, o dónde estará cuando acabe el vuelo (`landed`). */
+  /** Where a tile is on screen, or where it will be when the flight ends (`landed`). */
   spot(x: number, y: number, landed = false): Spot | null {
     if (!this.world || this.scale === 0) return null;
     const to = landed ? this.flight?.to : null;
@@ -216,13 +216,13 @@ export class WorldMap {
     return { x: c.ox + (x + 0.5) * c.scale, y: c.oy + (y + 0.5) * c.scale, r: markerRadius(c.scale, official) };
   }
 
-  // ------------------------------------------------------------ vista
+  // ------------------------------------------------------------ view
   private fitScale(): number {
     if (!this.world) return 1;
     return Math.min(this.canvas.clientWidth / this.world.width, this.canvas.clientHeight / this.world.height);
   }
 
-  /** Escala a la que el mundo llena la pantalla sin dejar mar alrededor. */
+  /** Scale at which the world fills the screen without leaving sea around it. */
   private coverScale(): number {
     if (!this.world) return 1;
     return Math.max(this.canvas.clientWidth / this.world.width, this.canvas.clientHeight / this.world.height);
@@ -258,8 +258,8 @@ export class WorldMap {
   }
 
   /**
-   * Coloca la cámara dejando siempre un punto del mundo en el centro de la
-   * pantalla: así cualquier mazmorra, también las de la costa, se puede centrar.
+   * Places the camera always leaving a point of the world at the center of the
+   * screen: so any dungeon, including coastal ones, can be centered.
    */
   private setCamera(c: Camera): void {
     if (!this.world) return;
@@ -271,7 +271,7 @@ export class WorldMap {
     this.oy = Math.min(halfH, Math.max(halfH - this.world.height * this.scale, oy));
   }
 
-  /** Punto del mundo (en casillas) que queda en el centro de la pantalla. */
+  /** Point of the world (in tiles) at the center of the screen. */
   private center(c: Camera): { cx: number; cy: number; scale: number } {
     return { cx: (this.canvas.clientWidth / 2 - c.ox) / c.scale, cy: (this.canvas.clientHeight / 2 - c.oy) / c.scale, scale: c.scale };
   }
@@ -291,7 +291,7 @@ export class WorldMap {
     const t = Math.min(1, Math.max(0, (now - f.start) / f.ms));
     const k = f.ease(t);
     const mix = (a: number, b: number) => a + (b - a) * k;
-    // El zoom se interpola en proporción, para que se note igual de cerca que de lejos.
+    // Zoom is interpolated proportionally, so it feels the same up close as far away.
     const scale = f.from.scale * (f.to.scale / f.from.scale) ** k;
     this.setCamera(this.centered(mix(f.from.cx, f.to.cx), mix(f.from.cy, f.to.cy), scale));
     if (t === 1) this.flight = null;
@@ -303,7 +303,7 @@ export class WorldMap {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
-  // ------------------------------------------------------------ eventos
+  // ------------------------------------------------------------ events
   private onWheel(e: WheelEvent): void {
     if (!this.world) return;
     e.preventDefault();
@@ -311,7 +311,7 @@ export class WorldMap {
     this.zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
   }
 
-  /** Cambia el zoom dejando quieto el punto (px, py) de la pantalla. */
+  /** Changes the zoom keeping the screen point (px, py) fixed. */
   private zoomAt(px: number, py: number, factor: number): void {
     if (!this.world || this.scale === 0) return;
     this.flight = null;
@@ -323,7 +323,7 @@ export class WorldMap {
 
   private onDown(e: PointerEvent): void {
     if (e.button !== 0) return;
-    this.flight = null; // quien agarra el mapa manda
+    this.flight = null; // whoever grabs the map is in charge
     const p = this.local(e);
     this.drag = { x: p.x, y: p.y, ox: this.ox, oy: this.oy, moved: false };
     this.canvas.setPointerCapture(e.pointerId);
@@ -366,7 +366,7 @@ export class WorldMap {
     this.canvas.style.cursor = this.state.picking ? 'crosshair' : clickable ? 'pointer' : 'grab';
   }
 
-  /** Lo más cercano bajo el puntero, con un margen mínimo para tocar con el dedo. */
+  /** The closest thing under the pointer, with a minimum margin for finger taps. */
   private hitTest(px: number, py: number): Hit | null {
     if (!this.world) return null;
     const reach = Math.max(14, this.scale * 0.9);
@@ -405,12 +405,12 @@ export class WorldMap {
     }
     const at = h.kind === 'dungeon' ? h.d : h;
     const biome = BIOME_LABELS[worldTile(this.world, at.x, at.y)?.biome ?? 'FOREST'];
-    if (h.kind === 'official') this.cb.onHover(`Cripta de Pruebas · oficial · ${biome}`);
-    else if (h.kind === 'dungeon') this.cb.onHover(`${h.d.title} — ${h.d.ownerName ?? 'oficial'} · ${biome}`);
-    else this.cb.onHover(`${h.taken ? 'Parcela reservada (mazmorra sin publicar)' : 'Parcela libre'} · ${biome} · (${h.x}, ${h.y})`);
+    if (h.kind === 'official') this.cb.onHover(`Test Crypt · official · ${biome}`);
+    else if (h.kind === 'dungeon') this.cb.onHover(`${h.d.title} — ${h.d.ownerName ?? 'official'} · ${biome}`);
+    else this.cb.onHover(`${h.taken ? 'Reserved plot (unpublished dungeon)' : 'Free plot'} · ${biome} · (${h.x}, ${h.y})`);
   }
 
-  // ------------------------------------------------------------ dibujo
+  // ------------------------------------------------------------ drawing
   private redraw(): void {
     this.dirty = true;
     if (!this.frame) this.frame = requestAnimationFrame(this.tick);
@@ -418,7 +418,7 @@ export class WorldMap {
 
   private readonly tick = (now: number): void => {
     this.frame = 0;
-    // Oculto (en la bienvenida o jugando) no gasta nada; al volver, `resize` lo reanuda.
+    // Hidden (on the welcome screen or while playing) it costs nothing; on return, `resize` resumes it.
     if (this.canvas.clientWidth === 0) return;
     this.advanceFlight(now);
     if (this.dirty || now - this.lastDraw >= AMBIENT_FRAME_MS) {
@@ -431,7 +431,7 @@ export class WorldMap {
     if (motionOn() && !this.frame) this.frame = requestAnimationFrame(this.tick);
   };
 
-  /** Acerca el realce de cada marcador a su valor: 1 bajo el puntero o elegido, 0 si no. */
+  /** Moves each marker's emphasis toward its target: 1 under the pointer or picked, 0 otherwise. */
   private easeEmphasis(ms: number): void {
     const hover = this.hover?.kind === 'dungeon' ? this.hover.d.id : this.hover?.kind === 'official' ? '' : null;
     const k = motionOn() ? 1 - Math.exp(-ms / 70) : 1;
@@ -455,7 +455,7 @@ export class WorldMap {
     g.drawImage(this.terrain, this.ox, this.oy, this.world.width * s, this.world.height * s);
     const view: View = { scale: s, ox: this.ox, oy: this.oy, width: this.canvas.clientWidth, height: this.canvas.clientHeight };
     this.ambience.drawGround(g, view, t);
-    // Al elegir parcela mandan las parcelas.
+    // When picking a plot, the plots take priority.
     this.ambience.drawSky(g, view, t, this.state.picking ? 0.35 : 1);
     const cx = (x: number) => this.ox + (x + 0.5) * s;
     const cy = (y: number) => this.oy + (y + 0.5) * s;
@@ -466,7 +466,7 @@ export class WorldMap {
       return at.x === x && at.y === y;
     };
 
-    // Parcelas libres y reservadas: solo al elegir una
+    // Free and reserved plots: only when picking one
     const placed = new Set(this.state.dungeons.map((d) => `${d.x},${d.y}`));
     const r = Math.max(1.5, s * 0.32);
     for (const p of this.state.picking ? this.plots : []) {
@@ -487,7 +487,7 @@ export class WorldMap {
       g.stroke();
     }
 
-    // Mazmorras publicadas
+    // Published dungeons
     const dr = markerRadius(s, false);
     for (const d of this.state.dungeons) {
       const k = this.emphasis.get(d.id) ?? 0;
@@ -502,7 +502,7 @@ export class WorldMap {
       g.stroke();
     }
 
-    // Mazmorra oficial: rombo dorado
+    // Official dungeon: golden diamond
     if (this.official) {
       const o = this.official;
       const or = markerRadius(s, true) * (1 + 0.3 * (this.emphasis.get('') ?? 0));
@@ -520,7 +520,7 @@ export class WorldMap {
       g.stroke();
     }
 
-    // Nombres cuando hay sitio
+    // Names when there is room
     if (s >= 5) {
       g.font = `${Math.min(15, 10 + s * 0.25)}px Georgia, serif`;
       g.textAlign = 'center';
@@ -533,11 +533,11 @@ export class WorldMap {
         g.fillText(t, cx(x), cy(y) + dr + 3);
       };
       for (const d of this.state.dungeons) label(d.title, d.x, d.y);
-      if (this.official) label('Cripta de Pruebas', this.official.x, this.official.y);
+      if (this.official) label('Test Crypt', this.official.x, this.official.y);
     }
   }
 
-  /** Anillo del marcador: gira en el elegido; sin ninguno elegido, late para invitar a pulsar. */
+  /** Marker ring: spins on the picked one; with none picked, pulses to invite a click. */
   private beacon(g: CanvasRenderingContext2D, x: number, y: number, r: number, id: string, t: number, phase: number): void {
     g.lineWidth = 2;
     g.strokeStyle = '#fff6d0';

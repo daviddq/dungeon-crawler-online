@@ -12,9 +12,9 @@ The user felt it was time to simplify the start screen: too many responsibilitie
 
 ## What was done
 
-- **First visit:** a welcome panel with name, class and **Jugar**, straight into the crypt or the linked dungeon.
-- **Map as the menu:** full screen, with the character in a corner, a card for the selected dungeon, a list, zoom buttons (there was no way to zoom on a touch screen), "Crear" and ⚙.
-- **"Crear":** editor, account, own dungeons with their state, "Jugar y publicar" for drafts, and plots.
+- **First visit:** a welcome panel with name, class and **Play**, straight into the crypt or the linked dungeon.
+- **Map as the menu:** full screen, with the character in a corner, a card for the selected dungeon, a list, zoom buttons (there was no way to zoom on a touch screen), "Create" and ⚙.
+- **"Create":** editor, account, own dungeons with their state, "Play and publish" for drafts, and plots.
 - **World map component:** starts filling the screen, centred on the selected dungeon; plots are only drawn while choosing one; names show from 5 px per tile.
 - **Code:** `main.ts` went from about 500 lines to wiring; the rest is in `src/start/`.
 - **Fixed on the way:**
@@ -42,5 +42,5 @@ Pushed and deployed on 2026-12-15 at the user's request. Client only (`05f0dd6`)
 
 ## Pending
 
-- "Cripta de Pruebas" reads as unfinished to a newcomer. Renaming it was suggested, not decided.
+- "Test Crypt" reads as unfinished to a newcomer. Renaming it was suggested, not decided.
 - Deep links that skip the menu when the character is already set (see [[roadmap]]).

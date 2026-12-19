@@ -8,7 +8,7 @@ commits: [b34de72]
 
 ## Request
 
-"Mi nombre de usuario es daviddq, pero quiero que el personaje tenga otro nombre diferente." Signed-in players played with their username as the character name, and the name field was disabled. Done when:
+"My username is daviddq, but I want the character to have a different name." Signed-in players played with their username as the character name, and the name field was disabled. Done when:
 
 - a signed-in player can type a character name, and it is the one seen in the game (party panel, chat, log);
 - the account still identifies the player for draft validation, ignored accounts in join notices and `RoomInfo.account`.

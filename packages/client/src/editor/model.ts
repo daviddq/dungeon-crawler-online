@@ -1,5 +1,5 @@
-// Operaciones de edición sobre un DungeonMapData (mutan el mapa recibido).
-// Sin DOM: la interfaz vive en main.ts y el dibujo en draw.ts.
+// Editing operations on a DungeonMapData (they mutate the map they receive).
+// No DOM: the UI lives in main.ts and the drawing in draw.ts.
 import {
   DIRECTIONS,
   defaultWallSlide,
@@ -32,12 +32,12 @@ export type Tool =
   | 'SELECT'
   | 'ERASE';
 
-/** Herramientas que pintan casillas (admiten arrastrar). */
+/** Tools that paint tiles (they support dragging). */
 export const PAINT_TOOLS: readonly Tool[] = ['WALL', 'FLOOR', 'PIT'];
-/** Herramientas que admiten trazo libre y formas (rectángulo, contorno). */
+/** Tools that support freehand strokes and shapes (rectangle, outline). */
 export const SHAPE_TOOLS: readonly Tool[] = [...PAINT_TOOLS, 'ERASE'];
 
-/** Forma de pintado: a mano alzada, rectángulo relleno o solo su contorno. */
+/** Paint shape: freehand, filled rectangle or just its outline. */
 export type PaintShape = 'FREE' | 'RECT' | 'OUTLINE';
 export interface CellRect {
   x0: number;
@@ -46,7 +46,7 @@ export interface CellRect {
   y1: number;
 }
 
-/** Casillas de un rectángulo entre dos esquinas (en cualquier orden), relleno o solo el borde. */
+/** Tiles of a rectangle between two corners (in any order), filled or just the border. */
 export function rectCells(r: CellRect, outline: boolean): { x: number; y: number }[] {
   const [xa, xb] = r.x0 <= r.x1 ? [r.x0, r.x1] : [r.x1, r.x0];
   const [ya, yb] = r.y0 <= r.y1 ? [r.y0, r.y1] : [r.y1, r.y0];
@@ -59,7 +59,7 @@ export function rectCells(r: CellRect, outline: boolean): { x: number; y: number
   return out;
 }
 
-/** Variantes ("pinceles") de las herramientas que colocan cosas de varios tipos. */
+/** Variants ("brushes") of the tools that place things of several types. */
 export type DoorBrush = 'DOOR' | 'PORTCULLIS' | 'WALL';
 export type ItemBrush = 'GOLD' | 'POTION' | `KEY_${KeyColor}`;
 export interface Brushes {
@@ -71,7 +71,7 @@ export const DEFAULT_BRUSHES: Brushes = { DOOR: 'DOOR', ENEMY: 'SKELETON', ITEM:
 export const ITEM_BRUSHES: readonly ItemBrush[] = ['GOLD', 'POTION', ...KEY_COLORS.map((c) => `KEY_${c}` as const)];
 
 export const MIN_SIZE = 5;
-/** El mismo máximo que las reglas: el juego dibuja los mapas grandes por trozos. */
+/** The same maximum as the rules: the game draws large maps in chunks. */
 export const MAX_SIZE = MAX_MAP_SIZE;
 
 export type SelectionKind = 'door' | 'lever' | 'plate' | 'chest' | 'item' | 'enemy';
@@ -82,7 +82,7 @@ export interface Selection {
 
 export interface EditResult {
   changed: boolean;
-  /** Objeto seleccionado tras la acción (undefined = sin cambios; null = ninguno). */
+  /** Object selected after the action (undefined = unchanged; null = none). */
   select?: Selection | null;
   message?: string;
 }
@@ -91,7 +91,7 @@ const CW: Record<Direction, Direction> = { N: 'E', E: 'S', S: 'W', W: 'N' };
 
 type Lists = Required<Pick<DungeonMapData, 'torches' | 'levers' | 'plates' | 'doors' | 'traps' | 'enemies' | 'chests' | 'items'>>;
 
-export function newMap(width = 12, height = 12, name = 'Nueva mazmorra'): DungeonMapData {
+export function newMap(width = 12, height = 12, name = 'New dungeon'): DungeonMapData {
   const rows: string[] = [];
   for (let y = 0; y < height; y++) {
     let r = '';
@@ -122,7 +122,7 @@ export const isFloor = (m: DungeonMapData, x: number, y: number) => tileAt(m, x,
 const isWall = (m: DungeonMapData, x: number, y: number) => x >= 0 && y >= 0 && x < m.width && y < m.height && tileAt(m, x, y) === '#';
 const at = (x: number, y: number) => (o: { x: number; y: number }) => o.x === x && o.y === y;
 
-/** Caras de un muro que dan a suelo (donde puede ir una antorcha o palanca). */
+/** Faces of a wall that look onto floor (where a torch or lever can go). */
 export function validFaces(m: DungeonMapData, x: number, y: number): Direction[] {
   return DIRECTIONS.filter((d) => {
     const n = step(x, y, d);
@@ -151,19 +151,19 @@ export function nextId(m: DungeonMapData, prefix: string): string {
   return `${prefix}${n}`;
 }
 
-/** ¿Hay algo "de suelo" que impida colocar otro objeto de suelo aquí? */
+/** Is there a "floor" object that prevents placing another floor object here? */
 function floorOccupant(m: DungeonMapData, x: number, y: number): string | null {
-  if (m.spawn.x === x && m.spawn.y === y) return 'la entrada';
-  if (m.exit && m.exit.x === x && m.exit.y === y) return 'la salida';
-  if ((m.plates ?? []).some(at(x, y))) return 'una placa';
-  if ((m.doors ?? []).some(at(x, y))) return 'una puerta';
-  if ((m.traps ?? []).some(at(x, y))) return 'una trampa';
-  if ((m.chests ?? []).some(at(x, y))) return 'un cofre';
-  if ((m.items ?? []).some(at(x, y))) return 'un objeto';
+  if (m.spawn.x === x && m.spawn.y === y) return 'the entrance';
+  if (m.exit && m.exit.x === x && m.exit.y === y) return 'the exit';
+  if ((m.plates ?? []).some(at(x, y))) return 'a plate';
+  if ((m.doors ?? []).some(at(x, y))) return 'a door';
+  if ((m.traps ?? []).some(at(x, y))) return 'a trap';
+  if ((m.chests ?? []).some(at(x, y))) return 'a chest';
+  if ((m.items ?? []).some(at(x, y))) return 'an item';
   return null;
 }
 
-/** Quita un disparador de todas las puertas que dependen de él. */
+/** Removes a trigger from every door that depends on it. */
 function removeTrigger(m: DungeonMapData, id: string): void {
   for (const d of m.doors ?? []) {
     if (!d.lockedBy) continue;
@@ -175,7 +175,7 @@ function removeTrigger(m: DungeonMapData, id: string): void {
   }
 }
 
-/** Objeto seleccionable en una casilla (las palancas, en su muro). */
+/** Selectable object on a tile (levers, on their wall). */
 export function objectAt(m: DungeonMapData, x: number, y: number): Selection | null {
   const find = (kind: SelectionKind, list: { id: string; x: number; y: number }[] | undefined) => {
     const o = (list ?? []).find(at(x, y));
@@ -191,7 +191,7 @@ export function objectAt(m: DungeonMapData, x: number, y: number): Selection | n
   );
 }
 
-/** ¿Sigue existiendo el objeto seleccionado? */
+/** Does the selected object still exist? */
 export function selectionExists(m: DungeonMapData, sel: Selection | null): boolean {
   if (!sel) return false;
   const lists: Record<SelectionKind, { id: string }[] | undefined> = {
@@ -205,7 +205,7 @@ export function selectionExists(m: DungeonMapData, sel: Selection | null): boole
   return (lists[sel.kind] ?? []).some((o) => o.id === sel.id);
 }
 
-/** Borra el objeto seleccionado (y sus enlaces si es un disparador). */
+/** Deletes the selected object (and its links if it is a trigger). */
 export function removeObject(m: DungeonMapData, sel: Selection): boolean {
   const l = ensureLists(m);
   const lists: Record<SelectionKind, { id: string }[]> = {
@@ -224,7 +224,7 @@ export function removeObject(m: DungeonMapData, sel: Selection): boolean {
   return true;
 }
 
-/** Quita o recoloca lo que ya no encaja tras cambiar casillas o el tamaño. */
+/** Removes or repositions whatever no longer fits after changing tiles or the size. */
 export function cleanup(m: DungeonMapData): void {
   const l = ensureLists(m);
   const inside = (o: { x: number; y: number }) => o.x >= 0 && o.y >= 0 && o.x < m.width && o.y < m.height;
@@ -253,14 +253,14 @@ export function cleanup(m: DungeonMapData): void {
 
 function setTile(m: DungeonMapData, x: number, y: number, ch: string): EditResult {
   if (tileAt(m, x, y) === ch) return { changed: false };
-  if (ch !== '.' && m.spawn.x === x && m.spawn.y === y) return { changed: false, message: 'La entrada tiene que estar sobre suelo: muévela antes.' };
+  if (ch !== '.' && m.spawn.x === x && m.spawn.y === y) return { changed: false, message: 'The entrance must be on floor: move it first.' };
   const row = m.rows[y] as string;
   m.rows[y] = row.slice(0, x) + ch + row.slice(x + 1);
   cleanup(m);
   return { changed: true };
 }
 
-/** Ciclo de una antorcha/palanca: nueva → siguiente cara válida → … → quitar. */
+/** Cycle of a torch/lever: new → next valid face → … → remove. */
 function cycleWallObject<T extends { x: number; y: number; face: Direction }>(
   m: DungeonMapData,
   list: T[],
@@ -269,9 +269,9 @@ function cycleWallObject<T extends { x: number; y: number; face: Direction }>(
   create: (face: Direction) => T,
   onRemove?: (o: T) => void,
 ): { changed: boolean; message?: string; object?: T } {
-  if (!isWall(m, x, y)) return { changed: false, message: 'Va en un muro que dé a una casilla de suelo.' };
+  if (!isWall(m, x, y)) return { changed: false, message: 'It goes on a wall facing a floor tile.' };
   const faces = validFaces(m, x, y);
-  if (faces.length === 0) return { changed: false, message: 'Ese muro no da a ningún suelo.' };
+  if (faces.length === 0) return { changed: false, message: 'That wall does not face any floor.' };
   const existing = list.find(at(x, y));
   if (!existing) {
     const o = create(faces[0] as Direction);
@@ -288,34 +288,34 @@ function cycleWallObject<T extends { x: number; y: number; face: Direction }>(
   return { changed: true };
 }
 
-/** Comprobación común para colocar un objeto de suelo nuevo. */
+/** Shared check for placing a new floor object. */
 function canPlaceOnFloor(m: DungeonMapData, x: number, y: number, what: string): string | null {
-  if (!isFloor(m, x, y)) return `${what} va sobre suelo.`;
+  if (!isFloor(m, x, y)) return `${what} must go on floor.`;
   const occ = floorOccupant(m, x, y);
-  return occ ? `Ahí ya hay ${occ}.` : null;
+  return occ ? `Already occupied by ${occ}.` : null;
 }
 
 /**
- * Enlace de un disparador con una puerta. Cada clic avanza el ciclo:
- * sin enlace → debe estar activo → debe estar INACTIVO ("!id") → sin enlace.
+ * Link between a trigger and a door. Each click advances the cycle:
+ * no link → must be active → must be INACTIVE ("!id") → no link.
  */
 export function cycleLink(m: DungeonMapData, doorId: string, triggerId: string): EditResult {
   const l = ensureLists(m);
   const door = l.doors.find((d) => d.id === doorId);
-  if (!door) return { changed: false, message: 'Primero elige una puerta.' };
-  if (door.key) return { changed: false, message: 'Esta puerta tiene cerradura. Cámbiala a «Mecanismos» en el inspector para enlazarla.' };
+  if (!door) return { changed: false, message: 'Choose a door first.' };
+  if (door.key) return { changed: false, message: 'This door has a lock. Switch it to “Mechanisms” in the inspector to link it.' };
   const conds = [...(door.lockedBy ?? [])];
   const i = conds.findIndex((c) => parseCondition(c).id === triggerId);
   let message: string;
   if (i < 0) {
     conds.push(triggerId);
-    message = 'Enlazado: la puerta necesita este disparador ACTIVO.';
+    message = 'Linked: the door needs this trigger ACTIVE.';
   } else if (!(conds[i] as string).startsWith('!')) {
     conds[i] = `!${triggerId}`;
-    message = 'Invertido: la puerta necesita este disparador INACTIVO (p. ej. se cierra al pisar la placa).';
+    message = 'Inverted: the door needs this trigger INACTIVE (e.g. it closes when the plate is stepped on).';
   } else {
     conds.splice(i, 1);
-    message = 'Enlace quitado.';
+    message = 'Link removed.';
   }
   if (conds.length > 0) door.lockedBy = conds;
   else {
@@ -323,7 +323,7 @@ export function cycleLink(m: DungeonMapData, doorId: string, triggerId: string):
     delete door.logic;
   }
   delete door.isOpen;
-  // targetId es informativo: apunta a la última puerta enlazada.
+  // targetId is informational: it points to the last linked door.
   const trigger = l.levers.find((t) => t.id === triggerId) ?? l.plates.find((t) => t.id === triggerId);
   if (trigger) trigger.targetId = conds.some((c) => parseCondition(c).id === triggerId) ? door.id : '';
   return { changed: true, message };
@@ -351,18 +351,18 @@ export function applyTool(
         m.spawn.facing = CW[m.spawn.facing];
         return { changed: true };
       }
-      if (!isFloor(m, x, y)) return { changed: false, message: 'La entrada va sobre suelo.' };
+      if (!isFloor(m, x, y)) return { changed: false, message: 'The entrance goes on floor.' };
       const occ = floorOccupant(m, x, y);
-      if (occ) return { changed: false, message: `Ahí ya hay ${occ}.` };
-      if (l.enemies.some(at(x, y))) return { changed: false, message: 'Ahí hay un enemigo.' };
+      if (occ) return { changed: false, message: `Already occupied by ${occ}.` };
+      if (l.enemies.some(at(x, y))) return { changed: false, message: 'There is an enemy there.' };
       m.spawn = { x, y, facing: m.spawn.facing };
       return { changed: true };
     }
     case 'EXIT': {
-      if (!isFloor(m, x, y)) return { changed: false, message: 'La salida va sobre suelo.' };
+      if (!isFloor(m, x, y)) return { changed: false, message: 'The exit goes on floor.' };
       if (m.exit && m.exit.x === x && m.exit.y === y) return { changed: false };
       const occ = floorOccupant(m, x, y);
-      if (occ) return { changed: false, message: `Ahí ya hay ${occ}.` };
+      if (occ) return { changed: false, message: `Already occupied by ${occ}.` };
       m.exit = { x, y };
       return { changed: true };
     }
@@ -388,7 +388,7 @@ export function applyTool(
     case 'PLATE': {
       const p = l.plates.find(at(x, y));
       if (p) return { changed: false, select: { kind: 'plate', id: p.id } };
-      const bad = canPlaceOnFloor(m, x, y, 'Una placa');
+      const bad = canPlaceOnFloor(m, x, y, 'A plate');
       if (bad) return { changed: false, message: bad };
       const id = nextId(m, 'plate');
       l.plates.push({ id, x, y, targetId: '', mode: 'HOLD' });
@@ -397,9 +397,9 @@ export function applyTool(
     case 'DOOR': {
       const d = l.doors.find(at(x, y));
       if (d) return { changed: false, select: { kind: 'door', id: d.id } };
-      const bad = canPlaceOnFloor(m, x, y, 'Una puerta');
-      if (bad) return { changed: false, message: `${bad} Mejor en un hueco entre muros.` };
-      if (l.enemies.some(at(x, y))) return { changed: false, message: 'Ahí hay un enemigo.' };
+      const bad = canPlaceOnFloor(m, x, y, 'A door');
+      if (bad) return { changed: false, message: `${bad} Better in a gap between walls.` };
+      if (l.enemies.some(at(x, y))) return { changed: false, message: 'There is an enemy there.' };
       const id = nextId(m, brushes.DOOR === 'PORTCULLIS' ? 'gate' : brushes.DOOR === 'WALL' ? 'wall' : 'door');
       l.doors.push({ id, x, y, kind: brushes.DOOR, ...(brushes.DOOR === 'WALL' ? { slide: defaultWallSlide(m, x, y) } : {}) });
       return { changed: true, select: { kind: 'door', id } };
@@ -410,7 +410,7 @@ export function applyTool(
         l.traps.splice(l.traps.indexOf(t), 1);
         return { changed: true };
       }
-      const bad = canPlaceOnFloor(m, x, y, 'Una trampa');
+      const bad = canPlaceOnFloor(m, x, y, 'A trap');
       if (bad) return { changed: false, message: bad };
       l.traps.push({ x, y, type: 'SPIKES' });
       return { changed: true };
@@ -421,10 +421,10 @@ export function applyTool(
         e.facing = CW[e.facing];
         return { changed: true, select: { kind: 'enemy', id: e.id } };
       }
-      if (!isFloor(m, x, y)) return { changed: false, message: 'Los enemigos van sobre suelo.' };
-      if (m.spawn.x === x && m.spawn.y === y) return { changed: false, message: 'No en la entrada.' };
-      if (l.doors.some(at(x, y))) return { changed: false, message: 'No en una puerta.' };
-      if (l.chests.some(at(x, y))) return { changed: false, message: 'No encima de un cofre.' };
+      if (!isFloor(m, x, y)) return { changed: false, message: 'Enemies go on floor.' };
+      if (m.spawn.x === x && m.spawn.y === y) return { changed: false, message: 'Not on the entrance.' };
+      if (l.doors.some(at(x, y))) return { changed: false, message: 'Not on a door.' };
+      if (l.chests.some(at(x, y))) return { changed: false, message: 'Not on top of a chest.' };
       const type = ENEMY_TYPES.includes(brushes.ENEMY) ? brushes.ENEMY : 'SKELETON';
       const id = nextId(m, type.toLowerCase());
       l.enemies.push({ id, type, x, y, facing: 'S' });
@@ -436,9 +436,9 @@ export function applyTool(
         c.facing = CW[c.facing];
         return { changed: true, select: { kind: 'chest', id: c.id } };
       }
-      const bad = canPlaceOnFloor(m, x, y, 'Un cofre');
+      const bad = canPlaceOnFloor(m, x, y, 'A chest');
       if (bad) return { changed: false, message: bad };
-      if (l.enemies.some(at(x, y))) return { changed: false, message: 'Ahí hay un enemigo.' };
+      if (l.enemies.some(at(x, y))) return { changed: false, message: 'There is an enemy there.' };
       const id = nextId(m, 'chest');
       l.chests.push({ id, x, y, facing: 'S', gold: 50 });
       return { changed: true, select: { kind: 'chest', id } };
@@ -446,7 +446,7 @@ export function applyTool(
     case 'ITEM': {
       const it = l.items.find(at(x, y));
       if (it) return { changed: false, select: { kind: 'item', id: it.id } };
-      const bad = canPlaceOnFloor(m, x, y, 'Un objeto');
+      const bad = canPlaceOnFloor(m, x, y, 'An item');
       if (bad) return { changed: false, message: bad };
       const b = brushes.ITEM;
       const id = nextId(m, b.startsWith('KEY_') ? 'key' : b === 'POTION' ? 'potion' : 'gold');
@@ -461,8 +461,8 @@ export function applyTool(
       const door = l.doors.find(at(x, y));
       if (door) return { changed: false, select: selected?.kind === 'door' && selected.id === door.id ? null : { kind: 'door', id: door.id } };
       const trigger = l.levers.find(at(x, y)) ?? l.plates.find(at(x, y));
-      if (!trigger) return { changed: false, message: 'Elige una puerta y luego las palancas o placas que la controlan.' };
-      if (selected?.kind !== 'door') return { changed: false, message: 'Primero elige una puerta.' };
+      if (!trigger) return { changed: false, message: 'Choose a door, then the levers or plates that control it.' };
+      if (selected?.kind !== 'door') return { changed: false, message: 'Choose a door first.' };
       return cycleLink(m, selected.id, trigger.id);
     }
     case 'ERASE': {
@@ -490,7 +490,7 @@ export function applyTool(
   }
 }
 
-/** Cambia el tamaño conservando la esquina superior izquierda; lo nuevo es muro. */
+/** Resizes keeping the top-left corner; new area is wall. */
 export function resize(m: DungeonMapData, width: number, height: number): void {
   width = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(width)));
   height = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(height)));

@@ -2,7 +2,7 @@
   "name": "@dungeon/shared",
   "version": "0.1.0",
   "private": true,
-  "description": "Lógica pura compartida (tipos, mapas, movimiento, combate, IA, simulación). Sin DOM ni Node.",
+  "description": "Shared pure logic (types, maps, movement, combat, AI, simulation). No DOM, no Node.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

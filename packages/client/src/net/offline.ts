@@ -11,7 +11,7 @@ import {
 } from '@dungeon/shared';
 import type { ConnectionHandlers, GameConnection, JoinRequest } from './connection';
 
-/** MODO_OFFLINE: la misma simulación del servidor, corriendo en el navegador. */
+/** OFFLINE mode: the same simulation as the server, running in the browser. */
 export class OfflineConnection implements GameConnection {
   readonly mode = 'offline' as const;
   private sim: DungeonSimulation | null = null;
@@ -19,10 +19,10 @@ export class OfflineConnection implements GameConnection {
   private timer: number | undefined;
   private readonly playerId = 'local-player';
 
-  /** Sin mapa: la cripta de pruebas. Un mapa del editor no tiene parcela. */
+  /** No map: the test crypt. A map from the editor has no plot. */
   constructor(private readonly mapData: DungeonMapData = TEST_DUNGEON) {}
 
-  /** La cripta está en el centro del mundo; su bioma sale del mismo generador que siembra el servidor. */
+  /** The crypt is at the center of the world; its biome comes from the same generator that seeds the server. */
   private plot(): WorldPlot | null {
     if (this.mapData !== TEST_DUNGEON) return null;
     const tile = worldTile(generateWorld(), OFFICIAL_CRYPT_TILE.x, OFFICIAL_CRYPT_TILE.y);

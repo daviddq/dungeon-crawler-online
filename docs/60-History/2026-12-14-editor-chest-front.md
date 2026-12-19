@@ -8,7 +8,7 @@ commits: [058ea7e]
 
 ## Request
 
-"En el editor de mazmorras, un punto indica la orientación de los elementos (el cofre, por ejemplo). Cuando la celda tiene el cursor encima, éste impide ver ese punto"
+"In the dungeon editor, a dot shows the orientation of the elements (the chest, for example). When the cell has the cursor over it, the cursor hides that dot"
 
 ## What was done
 
